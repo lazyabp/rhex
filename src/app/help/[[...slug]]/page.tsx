@@ -95,7 +95,7 @@ export default async function HelpPage({ params }: HelpPageProps) {
             </main>
           )}
           rightSidebar={(
-            <aside className="mt-6 hidden pb-12 lg:block lg:h-full">
+            <aside className="mt-4 hidden pb-12 lg:block lg:h-full">
               <AddonSlotRenderer slot="help.sidebar.before" />
               <AddonSurfaceRenderer surface="help.sidebar" props={{ announcements, hotTopics, settings }}>
                 <div className="mobile-sidebar-stack flex min-w-0 w-full max-w-full flex-col gap-4 lg:isolate lg:h-full">

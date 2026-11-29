@@ -217,11 +217,20 @@ export function HeaderUserActions({ user: userOverride, messageEnabled = true }:
             <User className="h-4 w-4" />
           </Button>
         </Link>
-        <Link href={loginHref} className="hidden sm:block">
-          <Button variant="ghost" size="icon" className="size-8 rounded-md">
-            <User className="h-4 w-4" />
-          </Button>
-        </Link>
+        <div className="hidden items-center gap-2 sm:flex">
+          <Link
+            href="/register"
+            className="rounded-full px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            注册
+          </Link>
+          <Link
+            href={loginHref}
+            className="rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+          >
+            登录
+          </Link>
+        </div>
       </>
     )
   }

@@ -257,7 +257,7 @@ export default async function BadgeDetailPage(props: BadgeDetailPageProps) {
             </main>
           )}
           rightSidebar={(
-            <aside className="mt-6 hidden pb-12 lg:block">
+            <aside className="mt-4 hidden pb-12 lg:block">
               <AddonSlotRenderer slot="badge.sidebar.before" />
               <AddonSurfaceRenderer surface="badge.sidebar" props={{ announcements, hotTopics, settings }}>
                 <HomeSidebarPanels

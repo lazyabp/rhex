@@ -39,7 +39,7 @@ export function ForumPostStreamView({
   const shouldShowLatestContentHeader = Boolean(sortLinks) || shouldShowPinnedDivider
 
   return (
-    <div className="overflow-hidden rounded-md bg-background">
+    <div className="nodeloc-post-stream overflow-hidden rounded-xl border border-border/80 bg-background shadow-sm">
       <div className={cn(!isGalleryMode && "lg:pl-4")}>
         {displayPinnedPosts.map((post, index) => (
           <ForumPostListItem

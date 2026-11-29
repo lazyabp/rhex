@@ -231,7 +231,7 @@ export default async function AboutPage() {
             </main>
           )}
           rightSidebar={(
-            <aside className="mt-6 hidden pb-12 lg:block">
+            <aside className="mt-4 hidden pb-12 lg:block">
               <AddonSlotRenderer slot="about.sidebar.before" />
               <AddonSurfaceRenderer surface="about.sidebar" props={{ announcements, hotTopics, settings }}>
                 <HomeSidebarPanels user={null} currentUserSettings={buildHomeSidebarCurrentUserSettings(settings)} hotTopics={hotTopics} announcements={announcements}

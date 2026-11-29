@@ -273,7 +273,7 @@ export default async function ZonePage(props: PageProps<"/zones/[slug]">) {
               </main>
             )}
             rightSidebar={(
-              <aside className="mt-6 hidden pb-12 lg:block">
+              <aside className="mt-4 hidden pb-12 lg:block">
               <AddonSlotRenderer slot="zone.sidebar.before" props={zoneSlotProps} />
               <AddonSurfaceRenderer surface="zone.sidebar" props={zoneSlotProps}>
                 <HomeSidebarPanels

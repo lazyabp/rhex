@@ -239,7 +239,7 @@ export default async function VipPage() {
     </main>
   )
   const vipRightSidebar = (
-    <aside className="mt-6 hidden pb-12 lg:block">
+    <aside className="mt-4 hidden pb-12 lg:block">
       <AddonSurfaceRenderer surface="vip.sidebar" props={{ ...vipPageProps, hotTopics, announcements }}>
         <HomeSidebarPanels
           user={sidebarUser}

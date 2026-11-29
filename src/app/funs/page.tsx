@@ -76,7 +76,7 @@ export default async function FunsPage() {
             </main>
           )}
           rightSidebar={(
-            <aside className="mt-6 hidden pb-12 lg:block">
+            <aside className="mt-4 hidden pb-12 lg:block">
               <AddonSlotRenderer slot="funs.sidebar.before" />
               <AddonSurfaceRenderer surface="funs.sidebar" props={{ announcements, hotTopics, settings }}>
                 <HomeSidebarPanels

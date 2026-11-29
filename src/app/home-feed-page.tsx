@@ -340,7 +340,7 @@ export async function HomeFeedPage({
   }
 
   const feedPanel = (
-    <div className="overflow-hidden rounded-md bg-background">
+    <div className="nodeloc-feed-panel overflow-hidden rounded-xl border border-border/80 bg-background shadow-sm">
       <HomeFeedTabs currentKey={currentTabKey} tabs={homeFeedTabs} />
 
       {currentAddonTab ? (
@@ -460,7 +460,7 @@ export async function HomeFeedPage({
             zones={zones}
             boards={boards}
             main={(
-              <div className="pb-12 py-1">
+              <div className="pb-12 py-1 lg:pt-4">
                 {currentSort ? <AddonSlotRenderer slot={sortBeforeSlot} props={feedSlotProps} /> : null}
                 {currentSort ? (
                   <AddonSurfaceRenderer
@@ -490,7 +490,7 @@ export async function HomeFeedPage({
               </div>
             )}
             rightSidebar={(
-              <div className="mt-6 hidden pb-12 lg:block">
+              <div className="mt-4 hidden pb-12 lg:block">
                 <AddonSlotRenderer slot="feed.sidebar.before" props={feedSlotProps} />
                 <AddonSurfaceRenderer
                   surface="feed.sidebar"

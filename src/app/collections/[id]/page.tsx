@@ -93,7 +93,7 @@ export default async function FavoriteCollectionDetailPage(props: {
             </div>
           )}
           rightSidebar={(
-            <div className="mt-6 hidden pb-12 lg:block">
+            <div className="mt-4 hidden pb-12 lg:block">
               <AddonSlotRenderer slot="collection.sidebar.before" />
               <AddonSurfaceRenderer surface="collection.sidebar" props={{ announcements, friendLinks, hotTopics, settings, sidebarStats }}>
                 <HomeSidebarPanels

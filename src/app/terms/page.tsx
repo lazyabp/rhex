@@ -284,7 +284,7 @@ export default async function TermsPage() {
             </main>
           )}
           rightSidebar={(
-            <aside className="mt-6 hidden pb-12 lg:block">
+            <aside className="mt-4 hidden pb-12 lg:block">
               <AddonSlotRenderer slot="terms.sidebar.before" />
               <AddonSurfaceRenderer surface="terms.sidebar" props={{ announcements, hotTopics, settings }}>
                 <HomeSidebarPanels user={null} currentUserSettings={buildHomeSidebarCurrentUserSettings(settings)} hotTopics={hotTopics} announcements={announcements}

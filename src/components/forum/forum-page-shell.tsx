@@ -154,7 +154,7 @@ export function ForumPageShell({
       ) : null}
 
       <div
-        className="forum-page-shell grid grid-cols-1 gap-6"
+        className="forum-page-shell nodeloc-forum-shell grid grid-cols-1 gap-5"
         data-sidebar-display-mode={getSidebarNavigationDisplayModeAttribute(resolvedLeftSidebarDisplayMode)}
         data-has-right-sidebar={hasRightSidebar ? "true" : "false"}
       >

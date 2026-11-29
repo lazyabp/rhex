@@ -829,7 +829,7 @@ export default async function PostPage(props: PageProps<"/posts/[slug]">) {
             </article>
           )}
           rightSidebar={(
-            <aside className="mt-6 hidden pb-12 lg:block lg:h-full">
+            <aside className="mt-4 hidden pb-12 lg:block lg:h-full">
               <PostSidebarPanels
                 postId={basePost.id}
                 currentUser={sidebarUser}

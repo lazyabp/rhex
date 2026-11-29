@@ -30,7 +30,7 @@ export default async function FaqLayout({ children }: { children: ReactNode }) {
           boards={boards}
           main={<main className="py-1 pb-12">{children}</main>}
           rightSidebar={(
-            <aside className="mt-6 hidden pb-12 lg:block">
+            <aside className="mt-4 hidden pb-12 lg:block">
               <HomeSidebarPanels user={null} currentUserSettings={buildHomeSidebarCurrentUserSettings(settings)} hotTopics={hotTopics} announcements={announcements}
                 showAnnouncements={settings.homeSidebarAnnouncementsEnabled} createPostHref="/write" siteName={settings.siteName} siteDescription={settings.siteDescription} siteLogoPath={settings.siteLogoPath} siteIconPath={settings.siteIconPath} />
             </aside>

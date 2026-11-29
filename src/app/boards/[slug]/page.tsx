@@ -278,7 +278,7 @@ export default async function BoardPage(props: PageProps<"/boards/[slug]">) {
             </main>
           )}
           rightSidebar={(
-            <aside className="mt-6 hidden pb-12 lg:block">
+            <aside className="mt-4 hidden pb-12 lg:block">
               <AddonSlotRenderer slot="board.sidebar.before" />
               <AddonSurfaceRenderer surface="board.sidebar" props={{ announcements, board, hotTopics, moderators: moderatorGroups.boardModerators, zoneModerators: moderatorGroups.zoneModerators, settings }}>
                 <BoardSidebarPanels

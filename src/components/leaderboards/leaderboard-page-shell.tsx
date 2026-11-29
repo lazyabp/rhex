@@ -328,7 +328,7 @@ export function LeaderboardPageShell<TEntry extends LeaderboardShellEntry>({
               </main>
             )}
             rightSidebar={(
-              <aside className="mt-6 hidden pb-12 lg:block">
+              <aside className="mt-4 hidden pb-12 lg:block">
               <AddonSlotRenderer slot="leaderboard.sidebar.before" props={leaderboardSlotProps} />
               <AddonSurfaceRenderer surface="leaderboard.sidebar" props={leaderboardSlotProps}>
                 <HomeSidebarPanels

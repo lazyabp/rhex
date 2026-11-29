@@ -649,7 +649,7 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
               </main>
             )}
             rightSidebar={(
-              <aside className={cn("mt-6 hidden pb-12 lg:block", isRestrictedUser && "grayscale")}>
+              <aside className={cn("mt-4 hidden pb-12 lg:block", isRestrictedUser && "grayscale")}>
                 <AddonSlotRenderer slot="user.sidebar.before" props={userSlotProps} />
                 <AddonSurfaceRenderer surface="user.sidebar" props={{ ...userSlotProps, badgeCount: badgeItems.length }}>
                   <section className="sticky top-20 overflow-hidden rounded-xl border border-border bg-card shadow-xs">

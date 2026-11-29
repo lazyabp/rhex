@@ -311,7 +311,7 @@ export default async function PrisonPage(props: PageProps<"/prison">) {
               </main>
             )}
             rightSidebar={(
-              <aside className="mt-6 hidden pb-12 lg:block">
+              <aside className="mt-4 hidden pb-12 lg:block">
                 <AddonSlotRenderer slot="prison.sidebar.before" />
                 <AddonSurfaceRenderer surface="prison.sidebar" props={{ announcements, hotTopics, settings }}>
                   <div className="rounded-[26px]">

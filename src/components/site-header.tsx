@@ -48,8 +48,8 @@ export async function SiteHeader() {
   const [settings, zones, boards] = await Promise.all([getSiteSettings(), getZones(), getBoards()])
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/70 bg-background/80 backdrop-blur-sm supports-backdrop-filter:bg-background/60">
-      <div className="mx-auto max-w-[1200px] px-1">
+    <header className="nodeloc-site-header sticky top-0 z-50 w-full border-b border-border/70 bg-white/95 backdrop-blur-sm supports-backdrop-filter:bg-white/85 dark:bg-zinc-950/95 dark:supports-backdrop-filter:bg-zinc-950/85">
+      <div className="w-full px-4 sm:px-6">
         <AddonSlotRenderer slot="layout.header.before" props={{ settings }} />
         <AddonSurfaceRenderer surface="layout.header" props={{ settings }}>
           <div className="grid h-14 grid-cols-1 gap-6 lg:grid-cols-12">

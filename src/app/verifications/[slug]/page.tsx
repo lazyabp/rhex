@@ -200,7 +200,7 @@ export default async function VerificationDetailPage(props: VerificationDetailPa
             </main>
           )}
           rightSidebar={(
-            <aside className="mt-6 hidden pb-12 lg:block">
+            <aside className="mt-4 hidden pb-12 lg:block">
               <AddonSlotRenderer slot="verification.sidebar.before" props={verificationSlotProps} />
               <AddonSurfaceRenderer surface="verification.sidebar" props={{ ...verificationSlotProps, announcements, hotTopics, settings }}>
               <HomeSidebarPanels

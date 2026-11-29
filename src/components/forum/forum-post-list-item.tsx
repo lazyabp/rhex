@@ -121,7 +121,7 @@ export function ForumPostListItem({
     <div className={cn(
       compactFirstItem ? "flex gap-2.5 pb-3 sm:gap-3" : "flex gap-2.5 py-3 sm:gap-3",
       hideDivider ? "border-b-0" : "border-b last:border-b-0",
-      "px-1.5 transition-all duration-150 hover:bg-accent hover:shadow-xs sm:px-3",
+      "nodeloc-post-row mx-1.5 rounded-lg px-2.5 transition-colors duration-150 hover:bg-slate-50 sm:mx-2.5 sm:px-3 dark:hover:bg-white/[0.03]",
     )}>
       <UserProfilePreviewCardTrigger
         username={item.authorUsername}

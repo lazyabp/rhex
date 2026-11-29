@@ -32,7 +32,7 @@ export function HomeFeedTabs({
           <Link
             key={tab.key}
             href={tab.href}
-            className={active ? "flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-accent px-3 py-1.5 text-[13px] font-medium text-foreground sm:px-4 sm:py-2 sm:text-sm lg:gap-2" : "flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-accent/50 sm:px-4 sm:py-2 sm:text-sm lg:gap-2"}
+            className={active ? "flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-blue-50 px-3 py-1.5 text-[13px] font-semibold text-blue-700 sm:px-4 sm:py-2 sm:text-sm lg:gap-2 dark:bg-blue-500/15 dark:text-blue-200" : "flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-accent/50 sm:px-4 sm:py-2 sm:text-sm lg:gap-2"}
           >
             <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span>{tab.label}</span>

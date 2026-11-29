@@ -128,7 +128,7 @@ export default async function TagPage(props: PageProps<"/tags/[slug]">) {
             </main>
           )}
           rightSidebar={(
-            <aside className="mt-6 hidden pb-12 lg:block">
+            <aside className="mt-4 hidden pb-12 lg:block">
               <AddonSlotRenderer slot="tag.sidebar.before" />
               <AddonSurfaceRenderer surface="tag.sidebar" props={{ hotTopics, settings, tag }}>
                 <HomeSidebarPanels user={sidebarUser} hotTopics={hotTopics} siteName={settings.siteName} siteDescription={settings.siteDescription} siteLogoPath={settings.siteLogoPath} siteIconPath={settings.siteIconPath} />
