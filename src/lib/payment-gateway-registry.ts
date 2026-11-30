@@ -7,6 +7,7 @@ import { runWithAddonExecutionScope } from "@/addons-host/runtime/execution-scop
 import {
   listAddonProviderRuntimeItems,
 } from "@/lib/addon-provider-registry"
+import { CRYPTO_PAYMENT_CHANNEL_DEFINITIONS } from "@/lib/payment-gateway-crypto"
 import type {
   PaymentGatewayChannelDefinition,
   PaymentGatewayPresentationType,
@@ -94,6 +95,7 @@ const BUILTIN_PAYMENT_GATEWAY_CHANNEL_DEFINITIONS = [
     clientTypes: ["WEB_DESKTOP", "WEB_MOBILE"],
     presentationType: "REDIRECT",
   },
+  ...CRYPTO_PAYMENT_CHANNEL_DEFINITIONS,
 ] as const satisfies readonly PaymentGatewayChannelDefinition[]
 
 const BUILTIN_PAYMENT_GATEWAY_PROVIDER_ENTRIES = [
@@ -119,6 +121,14 @@ const BUILTIN_PAYMENT_GATEWAY_PROVIDER_ENTRIES = [
     description: "通过 Stripe Checkout 托管收银台收款。",
     source: "builtin",
     settingsHref: "/admin/apps/payment-gateway/stripe",
+    settingsLabel: "打开接口配置",
+  },
+  {
+    code: "crypto",
+    label: "USDT / USDC",
+    description: "支持稳定币钱包扫码支付及链上到账确认。",
+    source: "builtin",
+    settingsHref: "/admin/apps/payment-gateway/crypto",
     settingsLabel: "打开接口配置",
   },
 ] as const satisfies readonly PaymentGatewayProviderAdminEntry[]
@@ -222,7 +232,7 @@ export async function listAddonPaymentProviders(): Promise<LoadedAddonPaymentPro
 
 export async function findAddonPaymentProviderByCode(providerCode: string) {
   const normalizedCode = providerCode.trim()
-  if (!normalizedCode || normalizedCode === "alipay" || normalizedCode === "epay" || normalizedCode === "stripe") {
+  if (!normalizedCode || normalizedCode === "alipay" || normalizedCode === "epay" || normalizedCode === "stripe" || normalizedCode === "crypto") {
     return null
   }
 
@@ -306,7 +316,7 @@ export async function findPaymentGatewayChannelDefinition(channelCode: string) {
     return null
   }
 
-  if (normalizedCode.startsWith("alipay.") || normalizedCode.startsWith("epay.") || normalizedCode.startsWith("stripe.")) {
+  if (normalizedCode.startsWith("alipay.") || normalizedCode.startsWith("epay.") || normalizedCode.startsWith("stripe.") || normalizedCode.startsWith("crypto.")) {
     return findBuiltinPaymentGatewayChannelDefinition(normalizedCode)
   }
 

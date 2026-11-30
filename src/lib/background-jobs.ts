@@ -211,6 +211,7 @@ export interface BackgroundJobPayloadMap {
     bonusPoints?: number | null
     totalPoints?: number | null
   }
+  "payment.crypto.scan": Record<string, never>
 }
 
 export type BackgroundJobName = keyof BackgroundJobPayloadMap

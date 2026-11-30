@@ -27,6 +27,14 @@ import {
   isStripeConfigRunnable,
   queryStripeCheckoutSession,
 } from "@/lib/payment-gateway-stripe"
+import {
+  buildCryptoPaymentUri,
+  calculateCryptoBaseAmountUnits,
+  formatCryptoAmountUnits,
+  parseCryptoPaymentChannel,
+  toCryptoAtomicAmount,
+  type CryptoAsset,
+} from "@/lib/payment-gateway-crypto"
 import { getPaymentGatewayConfig, getServerPaymentGatewayConfig } from "@/lib/payment-gateway-config"
 import { PaymentCallbackUrlError, resolvePaymentCallbackUrl } from "@/lib/payment-callback-origin"
 import { getPaymentOrderTransitionSourceStatuses } from "@/lib/payment-order-transition"
@@ -50,17 +58,31 @@ import { POINT_LOG_EVENT_TYPES } from "@/lib/point-log-events"
 import { applyPointDelta } from "@/lib/point-center"
 import type {
   PaymentGatewayAdminData,
+  PaymentGatewayCheckoutPresentation,
   PaymentGatewayCheckoutResult,
   PaymentGatewayCheckoutMethodOption,
   PaymentGatewayClientType,
   PaymentGatewayRouteRule,
   ServerPaymentGatewayConfigData,
+  PaymentCryptoNetworkCode,
 } from "@/lib/payment-gateway.types"
 import { getSiteSettings } from "@/lib/site-settings"
 import { revalidateUserSurfaceCache } from "@/lib/user-surface"
 import { requireSiteAdminActor } from "@/lib/moderator-permissions"
 
 const PAYMENT_GATEWAY_ADMIN_RECENT_ORDERS_PAGE_SIZE = 12
+const CRYPTO_PAYMENT_UNIQUE_AMOUNT_SLOTS = BigInt(1000)
+
+export interface CryptoPaymentTransfer {
+  networkCode: PaymentCryptoNetworkCode
+  asset: CryptoAsset
+  transferId: string
+  transactionHash: string
+  receiveAddress: string
+  amountAtomic: string
+  blockTime: Date
+  payload: unknown
+}
 
 async function ensureCanManagePaymentGatewayAdmin() {
   await ensureAdminActorPermission(
@@ -122,11 +144,46 @@ async function isProviderRunnable(config: ServerPaymentGatewayConfigData, provid
   if (providerCode === "stripe") {
     return isStripeConfigRunnable(config.stripe)
   }
+  if (providerCode === "crypto") {
+    return config.crypto.networks.some((network) => (
+      network.enabled
+      && network.receiveAddress
+      && network.rpcUrl
+      && (Number(config.crypto.usdtCnyRate) > 0 || Number(config.crypto.usdcCnyRate) > 0)
+    ))
+  }
 
   try {
     return await isAddonPaymentProviderRunnable(providerCode)
   } catch {
     return false
+  }
+}
+
+function getCryptoChannelConfig(config: ServerPaymentGatewayConfigData, channelCode: string) {
+  const parsed = parseCryptoPaymentChannel(channelCode)
+  if (!parsed) {
+    return null
+  }
+  const networkConfig = config.crypto.networks.find((item) => item.networkCode === parsed.network.networkCode)
+  const rateCny = parsed.token.asset === "USDT"
+    ? config.crypto.usdtCnyRate
+    : config.crypto.usdcCnyRate
+
+  if (
+    !networkConfig?.enabled
+    || !networkConfig.receiveAddress
+    || !networkConfig.rpcUrl
+    || !Number.isFinite(Number(rateCny))
+    || Number(rateCny) <= 0
+  ) {
+    return null
+  }
+
+  return {
+    ...parsed,
+    networkConfig,
+    rateCny,
   }
 }
 
@@ -153,7 +210,13 @@ async function listCheckoutMethodOptionsForScene(config: ServerPaymentGatewayCon
 
   for (const route of config.routes) {
     const sceneWeight = buildRouteSceneWeight(route, scene)
-    if (!route.enabled || sceneWeight < 0 || !enabledChannels.has(route.channelCode) || !runnableProviderMap.get(route.providerCode)) {
+    if (
+      !route.enabled
+      || sceneWeight < 0
+      || !enabledChannels.has(route.channelCode)
+      || !runnableProviderMap.get(route.providerCode)
+      || (route.providerCode === "crypto" && !getCryptoChannelConfig(config, route.channelCode))
+    ) {
       continue
     }
 
@@ -226,6 +289,12 @@ async function resolveProviderDefaultPaths(config: ServerPaymentGatewayConfigDat
       notifyPath: config.stripe.notifyPath,
       returnPath: config.stripe.returnPath,
     }
+    if (providerCode === "crypto") {
+      return {
+        notifyPath: null,
+        returnPath: config.defaultReturnPath,
+      }
+    }
   }
 
   return getAddonPaymentProviderDefaultPaths(providerCode)
@@ -265,6 +334,115 @@ function resolvePaymentRoute(
     })
 
   return candidates[0]?.route ?? null
+}
+
+async function createCryptoPaymentCheckoutPresentation(input: {
+  orderId: string
+  channelCode: string
+  merchantOrderNo: string
+  amountFen: number
+  expiresAt: Date
+  config: ServerPaymentGatewayConfigData
+}) {
+  const channelConfig = getCryptoChannelConfig(input.config, input.channelCode)
+  if (!channelConfig) {
+    throw new Error("稳定币收款地址、RPC 地址或固定汇率未配置")
+  }
+
+  const { network, token, networkConfig, rateCny } = channelConfig
+  const receiveAddress = network.kind === "EVM"
+    ? networkConfig.receiveAddress.toLowerCase()
+    : networkConfig.receiveAddress
+  const baseUnits = calculateCryptoBaseAmountUnits(input.amountFen, rateCny)
+  const quote = await prisma.$transaction(async (tx) => {
+    const quoteLockKey = `${network.networkCode}:${token.asset}:${receiveAddress}`
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${quoteLockKey}))`
+    const existingInvoices = await tx.cryptoPaymentInvoice.findMany({
+      where: {
+        network: network.networkCode,
+        asset: token.asset,
+        receiveAddress,
+        expiresAt: { gt: new Date() },
+        paymentOrder: {
+          status: { in: [PaymentOrderStatus.PENDING, PaymentOrderStatus.WAIT_BUYER_PAY] },
+        },
+      },
+      select: { amountAtomic: true },
+    })
+    const usedAmountUnits = new Set(
+      existingInvoices.map((invoice) => BigInt(invoice.amountAtomic) / (BigInt(10) ** BigInt(token.decimals - 6))),
+    )
+
+    let amountUnits: bigint | null = null
+    for (let suffix = BigInt(1); suffix <= CRYPTO_PAYMENT_UNIQUE_AMOUNT_SLOTS; suffix += BigInt(1)) {
+      const candidate = baseUnits + suffix
+      if (!usedAmountUnits.has(candidate)) {
+        amountUnits = candidate
+        break
+      }
+    }
+    if (amountUnits === null) {
+      throw new Error("当前相同金额的待支付订单过多，请稍后重试")
+    }
+
+    const amountAtomic = toCryptoAtomicAmount(amountUnits, token.decimals)
+    const amountDisplay = formatCryptoAmountUnits(amountUnits)
+    await tx.cryptoPaymentInvoice.create({
+      data: {
+        paymentOrderId: input.orderId,
+        network: network.networkCode,
+        asset: token.asset,
+        receiveAddress,
+        tokenAddress: token.contractAddress,
+        amountAtomic: amountAtomic.toString(),
+        amountDisplay,
+        rateCny,
+        expiresAt: input.expiresAt,
+      },
+    })
+    return { amountAtomic, amountDisplay }
+  })
+  const { amountAtomic, amountDisplay } = quote
+  const transferUri = buildCryptoPaymentUri({
+    network,
+    token,
+    receiveAddress: networkConfig.receiveAddress,
+    amount: amountDisplay,
+    amountAtomic: amountAtomic.toString(),
+  })
+
+  const presentation: PaymentGatewayCheckoutPresentation = {
+    type: "QR_CODE" as const,
+    qrCode: transferUri,
+    cryptoPayment: {
+      networkCode: network.networkCode,
+      asset: token.asset,
+      tokenAddress: token.contractAddress,
+      receiveAddress: networkConfig.receiveAddress,
+      amount: amountDisplay,
+      expiresAt: input.expiresAt.toISOString(),
+    },
+  }
+
+  return {
+    presentation,
+    requestPayload: {
+      merchantOrderNo: input.merchantOrderNo,
+      network: network.networkCode,
+      asset: token.asset,
+      tokenAddress: token.contractAddress,
+      receiveAddress: networkConfig.receiveAddress,
+      amountAtomic: amountAtomic.toString(),
+      rateCny,
+    },
+    responsePayload: {
+      amount: amountDisplay,
+      network: network.networkCode,
+      asset: token.asset,
+    },
+    providerTradeNo: null,
+    providerTraceId: null,
+  }
 }
 
 function createMerchantOrderNo() {
@@ -697,13 +875,17 @@ export async function createPaymentCheckout(input: {
   }
 
   const providerRunnable = await isProviderRunnable(config, route.providerCode)
-  if (!providerRunnable) {
+  const cryptoChannelRunnable = route.providerCode !== "crypto"
+    || Boolean(getCryptoChannelConfig(config, route.channelCode))
+  if (!providerRunnable || !cryptoChannelRunnable) {
     apiError(400, route.providerCode === "alipay"
       ? "支付宝配置不完整，请联系管理员补全密钥或证书"
       : route.providerCode === "epay"
         ? "易支付配置不完整，请联系管理员检查商户 ID 和密钥"
         : route.providerCode === "stripe"
           ? "Stripe 配置不完整，请联系管理员检查 API 密钥和 Webhook 签名密钥"
+          : route.providerCode === "crypto"
+            ? "当前稳定币网络未完成收款地址、RPC 地址或汇率配置"
       : `支付提供方 ${route.providerCode} 尚未完成配置，请联系管理员检查插件设置`)
   }
 
@@ -741,11 +923,11 @@ export async function createPaymentCheckout(input: {
   // Validate before creating an order: a bad canonical origin is a deployment
   // configuration error, not a payment attempt to preserve as FAILED.
   const notifyTarget = providerPaths.notifyPath?.trim()
-  if (!notifyTarget) {
+  if (!notifyTarget && route.providerCode !== "crypto") {
     apiError(400, `支付提供方 ${route.providerCode} 未提供异步通知地址`)
   }
 
-  const notifyUrl = resolvePaymentAbsoluteUrl(notifyTarget)
+  const notifyUrl = notifyTarget ? resolvePaymentAbsoluteUrl(notifyTarget) : ""
   const returnUrl = resolvePaymentAbsoluteUrl(effectiveReturnTarget)
 
   const order = await prisma.paymentOrder.create({
@@ -808,6 +990,15 @@ export async function createPaymentCheckout(input: {
               timeoutMinutes: orderExpireMinutes,
               config: config.stripe,
             })
+          : route.providerCode === "crypto"
+            ? await createCryptoPaymentCheckoutPresentation({
+                orderId: order.id,
+                channelCode: route.channelCode,
+                merchantOrderNo,
+                amountFen: input.amountFen,
+                expiresAt: expiredAt,
+                config,
+              })
       : await createAddonPaymentCheckout(route.providerCode, {
           merchantOrderNo,
           channelCode: route.channelCode,
@@ -820,17 +1011,34 @@ export async function createPaymentCheckout(input: {
           timeoutMinutes: orderExpireMinutes,
         })
 
-    await prisma.$transaction([
-      prisma.paymentOrder.update({
-        where: { id: order.id },
-        data: {
-          status: PaymentOrderStatus.WAIT_BUYER_PAY,
-          providerTradeNo: presentation.providerTradeNo,
-          lastErrorCode: null,
-          lastErrorMessage: null,
-        },
-      }),
-      prisma.paymentAttempt.create({
+    await prisma.$transaction(async (tx) => {
+      const updateData = {
+        status: PaymentOrderStatus.WAIT_BUYER_PAY,
+        providerTradeNo: presentation.providerTradeNo,
+        lastErrorCode: null,
+        lastErrorMessage: null,
+      }
+      if (route.providerCode === "crypto") {
+        const transitioned = await tx.paymentOrder.updateMany({
+          where: { id: order.id, status: PaymentOrderStatus.PENDING },
+          data: updateData,
+        })
+        if (transitioned.count === 0) {
+          const currentOrder = await tx.paymentOrder.findUnique({
+            where: { id: order.id },
+            select: { status: true },
+          })
+          if (!currentOrder || currentOrder.status !== PaymentOrderStatus.PAID) {
+            throw new Error("稳定币支付订单状态已发生变化，请重新查询订单")
+          }
+        }
+      } else {
+        await tx.paymentOrder.update({
+          where: { id: order.id },
+          data: updateData,
+        })
+      }
+      await tx.paymentAttempt.create({
         data: {
           orderId: order.id,
           attemptNo: 1,
@@ -847,8 +1055,8 @@ export async function createPaymentCheckout(input: {
           qrCode: presentation.presentation.qrCode ?? null,
           providerTradeNo: presentation.providerTradeNo,
         },
-      }),
-    ])
+      })
+    })
 
     return {
       orderId: order.id,
@@ -1098,6 +1306,9 @@ export async function syncPaymentOrderStatusByQuery(merchantOrderNo: string) {
 
   if (!order) {
     apiError(404, "支付订单不存在")
+  }
+  if (order.providerCode === "crypto") {
+    apiError(400, "稳定币订单由链上扫描器自动确认")
   }
 
   const attemptNo = await prisma.paymentAttempt.count({
@@ -1795,6 +2006,143 @@ export async function handleStripePaymentNotification(request: Request) {
   return true
 }
 
+export async function processCryptoPaymentTransfer(input: CryptoPaymentTransfer) {
+  const channelCode = `crypto.${input.networkCode.toLowerCase()}.${input.asset.toLowerCase()}`
+  const previousNotification = await prisma.paymentNotification.findFirst({
+    where: {
+      providerCode: "crypto",
+      notifyId: input.transferId,
+    },
+    select: { id: true },
+  })
+  if (previousNotification) {
+    return
+  }
+
+  const matchingInvoices = await prisma.cryptoPaymentInvoice.findMany({
+    where: {
+      network: input.networkCode,
+      asset: input.asset,
+      receiveAddress: input.receiveAddress,
+      amountAtomic: input.amountAtomic,
+      createdAt: { lte: input.blockTime },
+      expiresAt: { gte: input.blockTime },
+      transferId: null,
+      paymentOrder: {
+        providerCode: "crypto",
+        channelCode,
+        status: { in: [PaymentOrderStatus.PENDING, PaymentOrderStatus.WAIT_BUYER_PAY] },
+      },
+    },
+    take: 2,
+    select: {
+      id: true,
+      paymentOrderId: true,
+      transferId: true,
+      paymentOrder: {
+        select: {
+          merchantOrderNo: true,
+          bizScene: true,
+          userId: true,
+          amountFen: true,
+          currency: true,
+          status: true,
+          providerCode: true,
+          channelCode: true,
+        },
+      },
+    },
+  })
+
+  if (matchingInvoices.length !== 1) {
+    await prisma.paymentNotification.create({
+      data: {
+        providerCode: "crypto",
+        channelCode,
+        notifyType: input.networkCode,
+        notifyId: input.transferId,
+        providerTradeNo: input.transactionHash,
+        tradeStatus: "confirmed",
+        verified: true,
+        handled: false,
+        payloadJson: toJsonValue(input.payload) ?? Prisma.JsonNull,
+        errorMessage: matchingInvoices.length > 1
+          ? "链上转账金额匹配多个待支付订单，需要人工核对"
+          : "未找到金额和有效期均匹配的待支付订单",
+      },
+    })
+    return
+  }
+
+  const invoice = matchingInvoices[0]
+  const order = invoice.paymentOrder
+  const result = await prisma.$transaction(async (tx) => {
+    const transitionedToPaid = await advancePaymentOrderStatus(tx, {
+      orderId: invoice.paymentOrderId,
+      requestedStatus: PaymentOrderStatus.PAID,
+      data: {
+        providerTradeNo: input.transferId,
+        paidAt: input.blockTime,
+        rawSuccessPayloadJson: toJsonValue(input.payload),
+        lastErrorCode: null,
+        lastErrorMessage: null,
+      },
+    })
+    if (!transitionedToPaid) {
+      return false
+    }
+
+    const invoiceClaim = await tx.cryptoPaymentInvoice.updateMany({
+      where: {
+        id: invoice.id,
+        transferId: null,
+      },
+      data: {
+        transferId: input.transferId,
+        transactionHash: input.transactionHash,
+        paidAt: input.blockTime,
+      },
+    })
+    if (invoiceClaim.count !== 1) {
+      throw new Error("稳定币支付发票已被其他转账占用")
+    }
+
+    await tx.paymentNotification.create({
+      data: {
+        orderId: invoice.paymentOrderId,
+        providerCode: "crypto",
+        channelCode,
+        notifyType: input.networkCode,
+        notifyId: input.transferId,
+        merchantOrderNo: order.merchantOrderNo,
+        providerTradeNo: input.transactionHash,
+        tradeStatus: "confirmed",
+        verified: true,
+        handled: true,
+        handledAt: new Date(),
+        payloadJson: toJsonValue(input.payload) ?? Prisma.JsonNull,
+      },
+    })
+    return true
+  })
+
+  if (!result) {
+    return
+  }
+
+  await fulfillPaymentOrderIfNeeded(invoice.paymentOrderId)
+  await emitAddonPaymentPaidEvent({
+    orderId: invoice.paymentOrderId,
+    merchantOrderNo: order.merchantOrderNo,
+    bizScene: order.bizScene,
+    providerCode: order.providerCode,
+    channelCode: order.channelCode,
+    userId: order.userId,
+    amountFen: order.amountFen,
+    currency: order.currency,
+  })
+}
+
 export async function handleAddonPaymentProviderNotification(providerCode: string, request: Request) {
   const notificationResult = await handleAddonPaymentNotification(providerCode, request)
   const merchantOrderNo = notificationResult.merchantOrderNo
@@ -2055,7 +2403,10 @@ export async function getPaymentOrderStatusForUser(userId: number, merchantOrder
     apiError(404, "支付订单不存在")
   }
 
-  if (order.status === PaymentOrderStatus.PENDING || order.status === PaymentOrderStatus.WAIT_BUYER_PAY) {
+  if (
+    (order.status === PaymentOrderStatus.PENDING || order.status === PaymentOrderStatus.WAIT_BUYER_PAY)
+    && order.providerCode !== "crypto"
+  ) {
     try {
       await syncPaymentOrderStatusByQuery(order.merchantOrderNo)
     } catch {

@@ -28,6 +28,7 @@ export async function registerDefaultBackgroundJobHandlers() {
     import("@/lib/user-notification-delivery"),
     import("@/lib/post-auctions"),
     import("@/lib/payment-gateway-email-notifications"),
+    import("@/lib/payment-gateway-crypto-scanner"),
   ])
 
   globalForBackgroundJobHandlers.__bbsBackgroundJobHandlersRegistered = true

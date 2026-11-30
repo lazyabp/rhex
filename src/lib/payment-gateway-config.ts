@@ -11,6 +11,7 @@ import {
   PAYMENT_GATEWAY_KEY_TYPES,
   PAYMENT_GATEWAY_SENSITIVE_KEY,
   PAYMENT_GATEWAY_SIGN_MODES,
+  PAYMENT_CRYPTO_NETWORK_CODES,
   SITE_SETTINGS_SENSITIVE_KEY,
   type PaymentGatewayChannelToggle,
   type PaymentGatewayClientType,
@@ -21,6 +22,12 @@ import {
   type PaymentGatewayTopupPackage,
   type ServerPaymentGatewayConfigData,
 } from "@/lib/payment-gateway.types"
+import {
+  calculateCryptoBaseAmountUnits,
+  getCryptoNetworkDefinition,
+  isSafeCryptoRpcUrl,
+  normalizeCryptoReceiveAddress,
+} from "@/lib/payment-gateway-crypto"
 
 type PaymentGatewayStateRecord = {
   AppId: string
@@ -175,6 +182,20 @@ function buildDefaultServerConfig(channelDefinitions: PaymentGatewayChannelDefin
       secretKeyConfigured: false,
       webhookSecretConfigured: false,
     },
+    crypto: {
+      usdtCnyRate: "0",
+      usdcCnyRate: "0",
+      networks: PAYMENT_CRYPTO_NETWORK_CODES.map((networkCode) => ({
+        networkCode,
+        enabled: false,
+        receiveAddress: "",
+        rpcUrl: "",
+        apiKey: null,
+        receiveAddressConfigured: false,
+        rpcUrlConfigured: false,
+        apiKeyConfigured: false,
+      })),
+    },
   }
 }
 
@@ -265,6 +286,17 @@ function isValidEmailAddress(value: string) {
 function normalizeCurrency(value: unknown, fallback: string) {
   const resolved = normalizeString(value, fallback, 8).toUpperCase()
   return resolved || fallback
+}
+
+function normalizeCryptoRate(value: unknown, fallback: string) {
+  const resolved = typeof value === "number" && Number.isFinite(value)
+    ? String(value)
+    : typeof value === "string"
+      ? value.trim()
+      : fallback
+  return /^(?:0|[1-9]\d{0,7})(?:\.\d{1,6})?$/.test(resolved)
+    ? resolved
+    : fallback
 }
 
 function normalizePathOrUrl(value: unknown, fallback: string) {
@@ -439,6 +471,7 @@ function normalizeServerConfig(
   const alipayConfig = isRecord(config.alipay) ? config.alipay : {}
   const epayConfig = isRecord(config.epay) ? config.epay : {}
   const stripeConfig = isRecord(config.stripe) ? config.stripe : {}
+  const cryptoConfig = isRecord(config.crypto) ? config.crypto : {}
   const sensitiveState = readSensitiveState(sensitiveStateJson)
   const paymentSensitiveState = isRecord(sensitiveState[PAYMENT_GATEWAY_SENSITIVE_KEY])
     ? sensitiveState[PAYMENT_GATEWAY_SENSITIVE_KEY]
@@ -452,6 +485,17 @@ function normalizeServerConfig(
   const stripeSensitiveConfig = isRecord(paymentSensitiveState.stripe)
     ? paymentSensitiveState.stripe
     : {}
+  const cryptoSensitiveConfig = isRecord(paymentSensitiveState.crypto)
+    ? paymentSensitiveState.crypto
+    : {}
+  const cryptoSensitiveNetworks = isRecord(cryptoSensitiveConfig.networks)
+    ? cryptoSensitiveConfig.networks
+    : {}
+  const cryptoNetworkConfig = new Map(
+    (Array.isArray(cryptoConfig.networks) ? cryptoConfig.networks : [])
+      .filter(isRecord)
+      .map((item) => [item.networkCode, item]),
+  )
 
   const privateKey = normalizeNullableSecret(alipaySensitiveConfig.privateKey)
   const alipayPublicKey = normalizeNullableSecret(alipaySensitiveConfig.alipayPublicKey)
@@ -461,6 +505,26 @@ function normalizeServerConfig(
   const epayKey = normalizeNullableSecret(epaySensitiveConfig.key)
   const stripeSecretKey = normalizeNullableSecret(stripeSensitiveConfig.secretKey)
   const stripeWebhookSecret = normalizeNullableSecret(stripeSensitiveConfig.webhookSecret)
+  const cryptoNetworks = PAYMENT_CRYPTO_NETWORK_CODES.map((networkCode) => {
+    const networkConfig = cryptoNetworkConfig.get(networkCode) ?? {}
+    const sensitiveNetwork = isRecord(cryptoSensitiveNetworks[networkCode])
+      ? cryptoSensitiveNetworks[networkCode]
+      : {}
+    const receiveAddress = normalizeOptionalString(sensitiveNetwork.receiveAddress, "", 200)
+    const rpcUrl = normalizeOptionalString(sensitiveNetwork.rpcUrl, "", 1000)
+    const apiKey = normalizeNullableSecret(sensitiveNetwork.apiKey)
+
+    return {
+      networkCode,
+      enabled: normalizeBoolean(networkConfig.enabled, false),
+      receiveAddress,
+      rpcUrl,
+      apiKey,
+      receiveAddressConfigured: Boolean(receiveAddress),
+      rpcUrlConfigured: Boolean(rpcUrl),
+      apiKeyConfigured: Boolean(apiKey),
+    }
+  })
 
   return {
     enabled: normalizeBoolean(record?.enabled, defaultConfig.enabled),
@@ -519,6 +583,11 @@ function normalizeServerConfig(
       secretKeyConfigured: Boolean(stripeSecretKey),
       webhookSecretConfigured: Boolean(stripeWebhookSecret),
     },
+    crypto: {
+      usdtCnyRate: normalizeCryptoRate(cryptoConfig.usdtCnyRate, defaultConfig.crypto.usdtCnyRate),
+      usdcCnyRate: normalizeCryptoRate(cryptoConfig.usdcCnyRate, defaultConfig.crypto.usdcCnyRate),
+      networks: cryptoNetworks,
+    },
   }
 }
 
@@ -563,6 +632,17 @@ function toPublicConfig(config: ServerPaymentGatewayConfigData): PaymentGatewayC
       notifyPath: config.stripe.notifyPath,
       secretKeyConfigured: config.stripe.secretKeyConfigured,
       webhookSecretConfigured: config.stripe.webhookSecretConfigured,
+    },
+    crypto: {
+      usdtCnyRate: config.crypto.usdtCnyRate,
+      usdcCnyRate: config.crypto.usdcCnyRate,
+      networks: config.crypto.networks.map((network) => ({
+        networkCode: network.networkCode,
+        enabled: network.enabled,
+        receiveAddressConfigured: network.receiveAddressConfigured,
+        rpcUrlConfigured: network.rpcUrlConfigured,
+        apiKeyConfigured: network.apiKeyConfigured,
+      })),
     },
   }
 }
@@ -644,6 +724,11 @@ function buildNextStateRecord(existing: PaymentGatewayStateRecord | null, config
         returnPath: config.stripe.returnPath,
         notifyPath: config.stripe.notifyPath,
       },
+      crypto: {
+        usdtCnyRate: config.crypto.usdtCnyRate,
+        usdcCnyRate: config.crypto.usdcCnyRate,
+        networks: config.crypto.networks.map(({ networkCode, enabled }) => ({ networkCode, enabled })),
+      },
     },
     status: "active",
     version: existing?.version ?? "hosted",
@@ -690,6 +775,16 @@ function mergePaymentGatewaySensitiveState(
         secretKey: normalizeNullableSecret(config.stripe.secretKey),
         webhookSecret: normalizeNullableSecret(config.stripe.webhookSecret),
       },
+      crypto: {
+        networks: Object.fromEntries(config.crypto.networks.map((network) => [
+          network.networkCode,
+          {
+            receiveAddress: network.receiveAddress,
+            rpcUrl: network.rpcUrl,
+            apiKey: normalizeNullableSecret(network.apiKey),
+          },
+        ])),
+      },
     },
   }
 
@@ -728,6 +823,16 @@ function hasEffectiveStripeRoute(config: ServerPaymentGatewayConfigData) {
   )
 
   return config.routes.some((item) => item.enabled && item.providerCode === "stripe" && enabledChannels.has(item.channelCode))
+}
+
+function hasEffectiveCryptoRoute(config: ServerPaymentGatewayConfigData) {
+  const enabledChannels = new Set(
+    config.channels
+      .filter((item) => item.enabled && item.channelCode.startsWith("crypto."))
+      .map((item) => item.channelCode),
+  )
+
+  return config.routes.some((item) => item.enabled && item.providerCode === "crypto" && enabledChannels.has(item.channelCode))
 }
 
 function assertRuntimeConfig(config: ServerPaymentGatewayConfigData) {
@@ -769,18 +874,59 @@ function assertRuntimeConfig(config: ServerPaymentGatewayConfigData) {
     if (!config.epay.key) {
       apiError(400, "易支付商户密钥不能为空")
     }
+  }
 
-    if (hasEffectiveStripeRoute(config)) {
-      if (config.defaultCurrency !== "CNY") {
-        apiError(400, "Stripe Checkout 当前仅支持人民币订单")
+  if (hasEffectiveStripeRoute(config)) {
+    if (config.defaultCurrency !== "CNY") {
+      apiError(400, "Stripe Checkout 当前仅支持人民币订单")
+    }
+
+    if (!config.stripe.secretKey) {
+      apiError(400, "Stripe 密钥不能为空")
+    }
+
+    if (!config.stripe.webhookSecret) {
+      apiError(400, "Stripe Webhook 签名密钥不能为空")
+    }
+  }
+
+  if (hasEffectiveCryptoRoute(config)) {
+    if (config.defaultCurrency !== "CNY") {
+      apiError(400, "USDT / USDC 固定汇率支付当前仅支持人民币订单")
+    }
+
+    for (const route of config.routes.filter((item) => item.enabled && item.providerCode === "crypto")) {
+      const channelEnabled = config.channels.some((item) => item.channelCode === route.channelCode && item.enabled)
+      if (!channelEnabled) {
+        continue
       }
 
-      if (!config.stripe.secretKey) {
-        apiError(400, "Stripe 密钥不能为空")
-      }
+      const [providerCode, networkSlug, asset] = route.channelCode.split(".")
+      const network = PAYMENT_CRYPTO_NETWORK_CODES.find((item) => item.toLowerCase() === networkSlug)
+      const definition = network ? getCryptoNetworkDefinition(network) : null
+      const networkConfig = network
+        ? config.crypto.networks.find((item) => item.networkCode === network)
+        : null
+      const rate = asset === "usdt" ? config.crypto.usdtCnyRate : config.crypto.usdcCnyRate
 
-      if (!config.stripe.webhookSecret) {
-        apiError(400, "Stripe Webhook 签名密钥不能为空")
+      if (!network || !definition || providerCode !== "crypto" || !definition.tokens.some((item) => item.asset.toLowerCase() === asset)) {
+        apiError(400, `不支持的稳定币支付通道：${route.channelCode}`)
+      }
+      if (!networkConfig?.enabled || !networkConfig.receiveAddress || !networkConfig.rpcUrl) {
+        apiError(400, `请先配置并启用 ${definition.label} 的收款地址与 RPC 地址`)
+      }
+      if (!isSafeCryptoRpcUrl(networkConfig.rpcUrl)) {
+        apiError(400, `${definition.label} RPC 地址必须是有效的 HTTPS 公网地址`)
+      }
+      try {
+        normalizeCryptoReceiveAddress(network, networkConfig.receiveAddress)
+      } catch {
+        apiError(400, `${definition.label} 收款地址格式无效`)
+      }
+      try {
+        calculateCryptoBaseAmountUnits(100, rate)
+      } catch {
+        apiError(400, `${asset.toUpperCase()} 人民币汇率必须是大于 0 的有效数字`)
       }
     }
   }
@@ -859,6 +1005,7 @@ export async function resolvePaymentGatewayConfigDraftFromAdminInput(body: JsonO
     },
     epay: current.epay,
     stripe: current.stripe,
+    crypto: current.crypto,
   }
 
   const secretUpdates = {
@@ -1123,6 +1270,67 @@ export async function resolvePaymentGatewayStripeConfigDraftFromAdminInput(body:
   }
 }
 
+export async function resolvePaymentGatewayCryptoConfigDraftFromAdminInput(body: JsonObject): Promise<ResolvedPaymentGatewayConfigDraft> {
+  const record = await getOrCreatePaymentGatewaySettingsRecord()
+  const current = await getServerPaymentGatewayConfig()
+  const configInput = isRecord(body.config) ? body.config : {}
+  const secretInput = isRecord(body.secret) ? body.secret : {}
+  const cryptoConfigInput = isRecord(configInput.crypto) ? configInput.crypto : {}
+  const secretCryptoInput = isRecord(secretInput.crypto) ? secretInput.crypto : {}
+  const rawNetworkConfigs = Array.isArray(cryptoConfigInput.networks) ? cryptoConfigInput.networks : []
+  const networkConfigMap = new Map(
+    rawNetworkConfigs.filter(isRecord).map((item) => [item.networkCode, item]),
+  )
+  const rawSensitiveNetworks = isRecord(secretCryptoInput.networks) ? secretCryptoInput.networks : {}
+
+  const nextConfig: ServerPaymentGatewayConfigData = {
+    ...current,
+    crypto: {
+      ...current.crypto,
+      usdtCnyRate: normalizeCryptoRate(cryptoConfigInput.usdtCnyRate, current.crypto.usdtCnyRate),
+      usdcCnyRate: normalizeCryptoRate(cryptoConfigInput.usdcCnyRate, current.crypto.usdcCnyRate),
+      networks: current.crypto.networks.map((network) => {
+        const networkInput = networkConfigMap.get(network.networkCode) ?? {}
+        const sensitiveNetworkInput = rawSensitiveNetworks[network.networkCode]
+        const sensitiveInput = isRecord(sensitiveNetworkInput)
+          ? sensitiveNetworkInput
+          : {}
+        const apiKeyUpdate = normalizeNullableSecret(sensitiveInput.apiKey)
+        const clearReceiveAddress = normalizeBoolean(sensitiveInput.clearReceiveAddress, false)
+        const clearRpcUrl = normalizeBoolean(sensitiveInput.clearRpcUrl, false)
+
+        return {
+          ...network,
+          enabled: normalizeBoolean(networkInput.enabled, network.enabled),
+          receiveAddress: clearReceiveAddress
+            ? ""
+            : normalizeOptionalString(sensitiveInput.receiveAddress, network.receiveAddress, 200),
+          rpcUrl: clearRpcUrl
+            ? ""
+            : normalizeOptionalString(sensitiveInput.rpcUrl, network.rpcUrl, 1000),
+          apiKey: normalizeBoolean(sensitiveInput.clearApiKey, false)
+            ? null
+            : (apiKeyUpdate || network.apiKey),
+          receiveAddressConfigured: clearReceiveAddress
+            ? false
+            : Boolean(normalizeOptionalString(sensitiveInput.receiveAddress, network.receiveAddress, 200)),
+          rpcUrlConfigured: clearRpcUrl
+            ? false
+            : Boolean(normalizeOptionalString(sensitiveInput.rpcUrl, network.rpcUrl, 1000)),
+          apiKeyConfigured: Boolean(normalizeBoolean(sensitiveInput.clearApiKey, false) ? null : apiKeyUpdate || network.apiKey),
+        }
+      }),
+    },
+  }
+
+  assertRuntimeConfig(nextConfig)
+
+  return {
+    record,
+    config: nextConfig,
+  }
+}
+
 export async function updatePaymentGatewayConfigFromAdminInput(body: JsonObject) {
   await ensureCanManagePaymentGatewayConfig()
 
@@ -1151,4 +1359,10 @@ export async function updatePaymentGatewayStripeConfigFromAdminInput(body: JsonO
   await ensureCanManagePaymentGatewayConfig()
 
   return persistResolvedPaymentGatewayConfigDraft(await resolvePaymentGatewayStripeConfigDraftFromAdminInput(body))
+}
+
+export async function updatePaymentGatewayCryptoConfigFromAdminInput(body: JsonObject) {
+  await ensureCanManagePaymentGatewayConfig()
+
+  return persistResolvedPaymentGatewayConfigDraft(await resolvePaymentGatewayCryptoConfigDraftFromAdminInput(body))
 }

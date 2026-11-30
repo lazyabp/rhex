@@ -2456,6 +2456,7 @@ model PaymentOrder {
   attempts                PaymentAttempt[]
   notifications           PaymentNotification[]
   refunds                 PaymentRefund[]
+  cryptoPaymentInvoice    CryptoPaymentInvoice?
 
   @@index([bizScene, bizOrderId, createdAt])
   @@index([userId, createdAt])
@@ -2489,6 +2490,34 @@ model PaymentAttempt {
   @@unique([orderId, attemptNo])
   @@index([orderId, createdAt])
   @@index([providerCode, channelCode, createdAt])
+}
+
+model CryptoPaymentInvoice {
+  id              String       @id @default(cuid())
+  paymentOrderId  String       @unique
+  network         String
+  asset           String
+  receiveAddress  String
+  tokenAddress    String
+  amountAtomic    String
+  amountDisplay   String
+  rateCny         String
+  expiresAt       DateTime     @db.Timestamptz(3)
+  transferId      String?      @unique
+  transactionHash String?
+  paidAt          DateTime?    @db.Timestamptz(3)
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
+  paymentOrder    PaymentOrder @relation(fields: [paymentOrderId], references: [id], onDelete: Cascade)
+
+  @@index([network, asset, receiveAddress, amountAtomic, expiresAt])
+  @@index([network, asset, expiresAt])
+}
+
+model PaymentCryptoScanCursor {
+  cursorKey   String   @id
+  cursorValue String
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
 }
 
 model PaymentNotification {

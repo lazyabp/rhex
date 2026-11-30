@@ -30,6 +30,16 @@ export type PaymentGatewayChannelCode = string
 export type PaymentGatewayProviderCode = string
 export type PaymentGatewayPresentationType = "HTML_FORM" | "QR_CODE" | "REDIRECT"
 
+export const PAYMENT_CRYPTO_NETWORK_CODES = [
+  "TRON_TRON20",
+  "ETHEREUM_ERC20",
+  "BSC_BEP20",
+  "POLYGON",
+  "SOLANA",
+] as const
+
+export type PaymentCryptoNetworkCode = (typeof PAYMENT_CRYPTO_NETWORK_CODES)[number]
+
 export interface PaymentGatewayCheckoutMethodOption {
   id: string
   providerCode: string
@@ -131,6 +141,39 @@ export interface ServerPaymentGatewayStripeConfigData extends PaymentGatewayStri
   webhookSecret: string | null
 }
 
+export interface PaymentGatewayCryptoNetworkConfigData {
+  networkCode: PaymentCryptoNetworkCode
+  enabled: boolean
+  receiveAddressConfigured: boolean
+  rpcUrlConfigured: boolean
+  apiKeyConfigured: boolean
+}
+
+export interface ServerPaymentGatewayCryptoNetworkConfigData extends PaymentGatewayCryptoNetworkConfigData {
+  receiveAddress: string
+  rpcUrl: string
+  apiKey: string | null
+}
+
+export interface PaymentGatewayCryptoConfigData {
+  usdtCnyRate: string
+  usdcCnyRate: string
+  networks: PaymentGatewayCryptoNetworkConfigData[]
+}
+
+export interface ServerPaymentGatewayCryptoConfigData extends Omit<PaymentGatewayCryptoConfigData, "networks"> {
+  networks: ServerPaymentGatewayCryptoNetworkConfigData[]
+}
+
+export interface PaymentGatewayCryptoPaymentDetails {
+  networkCode: PaymentCryptoNetworkCode
+  asset: "USDT" | "USDC"
+  tokenAddress: string
+  receiveAddress: string
+  amount: string
+  expiresAt: string
+}
+
 export interface PaymentGatewayConfigData {
   enabled: boolean
   orderExpireMinutes: number
@@ -149,12 +192,14 @@ export interface PaymentGatewayConfigData {
   alipay: PaymentGatewayAlipayConfigData
   epay: PaymentGatewayEpayConfigData
   stripe: PaymentGatewayStripeConfigData
+  crypto: PaymentGatewayCryptoConfigData
 }
 
-export interface ServerPaymentGatewayConfigData extends Omit<PaymentGatewayConfigData, "alipay" | "epay" | "stripe"> {
+export interface ServerPaymentGatewayConfigData extends Omit<PaymentGatewayConfigData, "alipay" | "epay" | "stripe" | "crypto"> {
   alipay: ServerPaymentGatewayAlipayConfigData
   epay: ServerPaymentGatewayEpayConfigData
   stripe: ServerPaymentGatewayStripeConfigData
+  crypto: ServerPaymentGatewayCryptoConfigData
 }
 
 export interface PaymentGatewayCheckoutPresentation {
@@ -162,6 +207,7 @@ export interface PaymentGatewayCheckoutPresentation {
   html?: string
   qrCode?: string
   redirectUrl?: string
+  cryptoPayment?: PaymentGatewayCryptoPaymentDetails
 }
 
 export interface PaymentGatewayCheckoutResult {

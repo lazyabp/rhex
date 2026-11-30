@@ -18,6 +18,7 @@ import { formatCompactPointValue } from "@/lib/formatters"
 import type {
   PaymentGatewayCheckoutMethodOption,
   PaymentGatewayClientType,
+  PaymentGatewayCryptoPaymentDetails,
   PaymentGatewayTopupPackage,
 } from "@/lib/payment-gateway.types"
 
@@ -44,12 +45,20 @@ interface PendingTopupOrderState {
   paymentMethodLabel: string
   qrCode: string
   qrDataUrl: string | null
+  cryptoPayment: PaymentGatewayCryptoPaymentDetails | null
   statusText: string
 }
 
 type WebRuntimeClientType = Extract<PaymentGatewayClientType, "WEB_DESKTOP" | "WEB_MOBILE">
 const TOPUP_PRIMARY_BUTTON_CLASS = "h-11 rounded-2xl bg-foreground px-5 text-background hover:bg-foreground/90"
 const TOPUP_INPUT_GROUP_CLASS = "h-11 rounded-2xl bg-background/80"
+const CRYPTO_NETWORK_LABELS: Record<PaymentGatewayCryptoPaymentDetails["networkCode"], string> = {
+  TRON_TRON20: "Tron（TRC20）",
+  ETHEREUM_ERC20: "Ethereum（ERC20）",
+  BSC_BEP20: "BNB Smart Chain（BEP20）",
+  POLYGON: "Polygon PoS",
+  SOLANA: "Solana",
+}
 
 function submitCheckoutForm(html: string) {
   const container = document.createElement("div")
@@ -311,6 +320,7 @@ export function PointsTopupCard({
           html?: string
           qrCode?: string
           redirectUrl?: string
+          cryptoPayment?: PaymentGatewayCryptoPaymentDetails
         }
       }
 
@@ -338,6 +348,7 @@ export function PointsTopupCard({
           paymentMethodLabel: summary.paymentMethodLabel,
           qrCode: order.presentation.qrCode,
           qrDataUrl,
+          cryptoPayment: order.presentation.cryptoPayment ?? null,
           statusText: `请使用 ${summary.paymentMethodLabel} 完成支付，支付成功后会自动跳转结果页。`,
         })
         return
@@ -569,6 +580,27 @@ export function PointsTopupCard({
                   unoptimized
                   className="h-60 w-60 rounded-2xl border border-border bg-white p-3"
                 />
+              </div>
+            ) : null}
+
+            {pendingOrder.cryptoPayment ? (
+              <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
+                <p className="font-semibold">
+                  {pendingOrder.cryptoPayment.amount} {pendingOrder.cryptoPayment.asset}
+                </p>
+                <p>网络：{CRYPTO_NETWORK_LABELS[pendingOrder.cryptoPayment.networkCode]}</p>
+                <p className="break-all">
+                  收款地址：<span className="select-all font-mono text-xs">{pendingOrder.cryptoPayment.receiveAddress}</span>
+                </p>
+                <p className="break-all text-xs text-muted-foreground">
+                  代币合约：{pendingOrder.cryptoPayment.tokenAddress}
+                </p>
+                <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                  请仅通过上述网络发送准确的 {pendingOrder.cryptoPayment.asset} 金额；发送其他网络或代币可能导致资产无法找回。
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  有效期至 {new Date(pendingOrder.cryptoPayment.expiresAt).toLocaleString()}
+                </p>
               </div>
             ) : null}
 
