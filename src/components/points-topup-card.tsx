@@ -128,6 +128,10 @@ function getPaymentMethodDisplayPriority(method: PaymentGatewayCheckoutMethodOpt
     return 20
   }
 
+  if (method.presentationType === "REDIRECT") {
+    return 20
+  }
+
   if (method.checkoutClientType === "QR_CODE") {
     return 10
   }
@@ -303,10 +307,16 @@ export function PointsTopupCard({
       const order = result.data as {
         merchantOrderNo: string
         presentation: {
-          type: "HTML_FORM" | "QR_CODE"
+          type: "HTML_FORM" | "QR_CODE" | "REDIRECT"
           html?: string
           qrCode?: string
+          redirectUrl?: string
         }
+      }
+
+      if (order.presentation.type === "REDIRECT" && order.presentation.redirectUrl) {
+        window.location.assign(order.presentation.redirectUrl)
+        return
       }
 
       if (order.presentation.type === "HTML_FORM" && order.presentation.html) {

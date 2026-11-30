@@ -42,6 +42,7 @@ export interface LoadedAddonPaymentProvider {
 const PAYMENT_GATEWAY_PRESENTATION_TYPES = [
   "HTML_FORM",
   "QR_CODE",
+  "REDIRECT",
 ] as const satisfies readonly PaymentGatewayPresentationType[]
 
 const BUILTIN_PAYMENT_GATEWAY_CHANNEL_DEFINITIONS = [
@@ -85,6 +86,14 @@ const BUILTIN_PAYMENT_GATEWAY_CHANNEL_DEFINITIONS = [
     clientTypes: ["WEB_DESKTOP", "WEB_MOBILE", "QR_CODE"],
     presentationType: "HTML_FORM",
   },
+  {
+    channelCode: "stripe.checkout",
+    providerCode: "stripe",
+    label: "Stripe Checkout",
+    description: "跳转 Stripe 安全托管收银台，支持桌面和移动浏览器。",
+    clientTypes: ["WEB_DESKTOP", "WEB_MOBILE"],
+    presentationType: "REDIRECT",
+  },
 ] as const satisfies readonly PaymentGatewayChannelDefinition[]
 
 const BUILTIN_PAYMENT_GATEWAY_PROVIDER_ENTRIES = [
@@ -102,6 +111,14 @@ const BUILTIN_PAYMENT_GATEWAY_PROVIDER_ENTRIES = [
     description: "内置易支付接口，支持支付宝和微信支付。",
     source: "builtin",
     settingsHref: "/admin/apps/payment-gateway/epay",
+    settingsLabel: "打开接口配置",
+  },
+  {
+    code: "stripe",
+    label: "Stripe",
+    description: "通过 Stripe Checkout 托管收银台收款。",
+    source: "builtin",
+    settingsHref: "/admin/apps/payment-gateway/stripe",
     settingsLabel: "打开接口配置",
   },
 ] as const satisfies readonly PaymentGatewayProviderAdminEntry[]
@@ -205,7 +222,7 @@ export async function listAddonPaymentProviders(): Promise<LoadedAddonPaymentPro
 
 export async function findAddonPaymentProviderByCode(providerCode: string) {
   const normalizedCode = providerCode.trim()
-  if (!normalizedCode || normalizedCode === "alipay" || normalizedCode === "epay") {
+  if (!normalizedCode || normalizedCode === "alipay" || normalizedCode === "epay" || normalizedCode === "stripe") {
     return null
   }
 
@@ -289,7 +306,7 @@ export async function findPaymentGatewayChannelDefinition(channelCode: string) {
     return null
   }
 
-  if (normalizedCode.startsWith("alipay.") || normalizedCode.startsWith("epay.")) {
+  if (normalizedCode.startsWith("alipay.") || normalizedCode.startsWith("epay.") || normalizedCode.startsWith("stripe.")) {
     return findBuiltinPaymentGatewayChannelDefinition(normalizedCode)
   }
 

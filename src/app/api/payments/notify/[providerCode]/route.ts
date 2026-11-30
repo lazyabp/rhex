@@ -1,6 +1,7 @@
 import {
   handleAddonPaymentProviderNotification,
   handleEpayPaymentNotification,
+  handleStripePaymentNotification,
 } from "@/lib/payment-gateway"
 
 export const dynamic = "force-dynamic"
@@ -20,13 +21,28 @@ function buildCallbackResponse(success: boolean) {
   })
 }
 
+function buildStripeCallbackResponse(success: boolean) {
+  return new Response(success ? "success" : "failure", {
+    status: success ? 200 : 500,
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+    },
+  })
+}
+
 async function handleProviderNotification(request: Request, context: PaymentNotifyRouteContext) {
+  let normalizedProviderCode = ""
+
   try {
     const { providerCode } = await context.params
-    const normalizedProviderCode = providerCode.trim()
+    normalizedProviderCode = providerCode.trim()
 
     if (!normalizedProviderCode || normalizedProviderCode === "alipay") {
       return buildCallbackResponse(false)
+    }
+
+    if (normalizedProviderCode === "stripe") {
+      return buildStripeCallbackResponse(await handleStripePaymentNotification(request))
     }
 
     const success = normalizedProviderCode === "epay"
@@ -35,7 +51,9 @@ async function handleProviderNotification(request: Request, context: PaymentNoti
     return buildCallbackResponse(success)
   } catch (error) {
     console.error("[api/payments/notify/[providerCode]] unexpected error", error)
-    return buildCallbackResponse(false)
+    return normalizedProviderCode === "stripe"
+      ? buildStripeCallbackResponse(false)
+      : buildCallbackResponse(false)
   }
 }
 

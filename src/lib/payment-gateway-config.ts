@@ -167,6 +167,14 @@ function buildDefaultServerConfig(channelDefinitions: PaymentGatewayChannelDefin
       key: null,
       keyConfigured: false,
     },
+    stripe: {
+      returnPath: "/topup/result",
+      notifyPath: "/api/payments/notify/stripe",
+      secretKey: null,
+      webhookSecret: null,
+      secretKeyConfigured: false,
+      webhookSecretConfigured: false,
+    },
   }
 }
 
@@ -430,6 +438,7 @@ function normalizeServerConfig(
   const config = record?.config ?? {}
   const alipayConfig = isRecord(config.alipay) ? config.alipay : {}
   const epayConfig = isRecord(config.epay) ? config.epay : {}
+  const stripeConfig = isRecord(config.stripe) ? config.stripe : {}
   const sensitiveState = readSensitiveState(sensitiveStateJson)
   const paymentSensitiveState = isRecord(sensitiveState[PAYMENT_GATEWAY_SENSITIVE_KEY])
     ? sensitiveState[PAYMENT_GATEWAY_SENSITIVE_KEY]
@@ -440,6 +449,9 @@ function normalizeServerConfig(
   const epaySensitiveConfig = isRecord(paymentSensitiveState.epay)
     ? paymentSensitiveState.epay
     : {}
+  const stripeSensitiveConfig = isRecord(paymentSensitiveState.stripe)
+    ? paymentSensitiveState.stripe
+    : {}
 
   const privateKey = normalizeNullableSecret(alipaySensitiveConfig.privateKey)
   const alipayPublicKey = normalizeNullableSecret(alipaySensitiveConfig.alipayPublicKey)
@@ -447,6 +459,8 @@ function normalizeServerConfig(
   const alipayPublicCertContent = normalizeNullableSecret(alipaySensitiveConfig.alipayPublicCertContent)
   const alipayRootCertContent = normalizeNullableSecret(alipaySensitiveConfig.alipayRootCertContent)
   const epayKey = normalizeNullableSecret(epaySensitiveConfig.key)
+  const stripeSecretKey = normalizeNullableSecret(stripeSensitiveConfig.secretKey)
+  const stripeWebhookSecret = normalizeNullableSecret(stripeSensitiveConfig.webhookSecret)
 
   return {
     enabled: normalizeBoolean(record?.enabled, defaultConfig.enabled),
@@ -497,6 +511,14 @@ function normalizeServerConfig(
       key: epayKey,
       keyConfigured: Boolean(epayKey),
     },
+    stripe: {
+      returnPath: normalizePathOrUrl(stripeConfig.returnPath, defaultConfig.stripe.returnPath),
+      notifyPath: normalizePathOrUrl(stripeConfig.notifyPath, defaultConfig.stripe.notifyPath),
+      secretKey: stripeSecretKey,
+      webhookSecret: stripeWebhookSecret,
+      secretKeyConfigured: Boolean(stripeSecretKey),
+      webhookSecretConfigured: Boolean(stripeWebhookSecret),
+    },
   }
 }
 
@@ -535,6 +557,12 @@ function toPublicConfig(config: ServerPaymentGatewayConfigData): PaymentGatewayC
       returnPath: config.epay.returnPath,
       notifyPath: config.epay.notifyPath,
       keyConfigured: config.epay.keyConfigured,
+    },
+    stripe: {
+      returnPath: config.stripe.returnPath,
+      notifyPath: config.stripe.notifyPath,
+      secretKeyConfigured: config.stripe.secretKeyConfigured,
+      webhookSecretConfigured: config.stripe.webhookSecretConfigured,
     },
   }
 }
@@ -612,6 +640,10 @@ function buildNextStateRecord(existing: PaymentGatewayStateRecord | null, config
         returnPath: config.epay.returnPath,
         notifyPath: config.epay.notifyPath,
       },
+      stripe: {
+        returnPath: config.stripe.returnPath,
+        notifyPath: config.stripe.notifyPath,
+      },
     },
     status: "active",
     version: existing?.version ?? "hosted",
@@ -654,6 +686,10 @@ function mergePaymentGatewaySensitiveState(
       epay: {
         key: normalizeNullableSecret(config.epay.key),
       },
+      stripe: {
+        secretKey: normalizeNullableSecret(config.stripe.secretKey),
+        webhookSecret: normalizeNullableSecret(config.stripe.webhookSecret),
+      },
     },
   }
 
@@ -682,6 +718,16 @@ function hasEffectiveEpayRoute(config: ServerPaymentGatewayConfigData) {
   )
 
   return config.routes.some((item) => item.enabled && item.providerCode === "epay" && enabledChannels.has(item.channelCode))
+}
+
+function hasEffectiveStripeRoute(config: ServerPaymentGatewayConfigData) {
+  const enabledChannels = new Set(
+    config.channels
+      .filter((item) => item.enabled && item.channelCode.startsWith("stripe."))
+      .map((item) => item.channelCode),
+  )
+
+  return config.routes.some((item) => item.enabled && item.providerCode === "stripe" && enabledChannels.has(item.channelCode))
 }
 
 function assertRuntimeConfig(config: ServerPaymentGatewayConfigData) {
@@ -722,6 +768,20 @@ function assertRuntimeConfig(config: ServerPaymentGatewayConfigData) {
 
     if (!config.epay.key) {
       apiError(400, "易支付商户密钥不能为空")
+    }
+
+    if (hasEffectiveStripeRoute(config)) {
+      if (config.defaultCurrency !== "CNY") {
+        apiError(400, "Stripe Checkout 当前仅支持人民币订单")
+      }
+
+      if (!config.stripe.secretKey) {
+        apiError(400, "Stripe 密钥不能为空")
+      }
+
+      if (!config.stripe.webhookSecret) {
+        apiError(400, "Stripe Webhook 签名密钥不能为空")
+      }
     }
   }
 }
@@ -798,6 +858,7 @@ export async function resolvePaymentGatewayConfigDraftFromAdminInput(body: JsonO
       alipayRootCertConfigured: current.alipay.alipayRootCertConfigured,
     },
     epay: current.epay,
+    stripe: current.stripe,
   }
 
   const secretUpdates = {
@@ -1027,6 +1088,41 @@ export async function resolvePaymentGatewayEpayConfigDraftFromAdminInput(body: J
   }
 }
 
+export async function resolvePaymentGatewayStripeConfigDraftFromAdminInput(body: JsonObject): Promise<ResolvedPaymentGatewayConfigDraft> {
+  const record = await getOrCreatePaymentGatewaySettingsRecord()
+  const current = await getServerPaymentGatewayConfig()
+
+  const rawConfig = body.config
+  const rawSecret = body.secret
+  const configInput = isRecord(rawConfig) ? rawConfig : {}
+  const secretInput = isRecord(rawSecret) ? rawSecret : {}
+  const stripeConfigInput = isRecord(configInput.stripe) ? configInput.stripe : {}
+
+  const nextConfig: ServerPaymentGatewayConfigData = {
+    ...current,
+    stripe: {
+      ...current.stripe,
+      returnPath: normalizePathOrUrl(stripeConfigInput.returnPath, current.stripe.returnPath),
+      notifyPath: normalizePathOrUrl(stripeConfigInput.notifyPath, current.stripe.notifyPath),
+    },
+  }
+  nextConfig.stripe.secretKey = normalizeBoolean(secretInput.clearSecretKey, false)
+    ? null
+    : (normalizeNullableSecret(secretInput.secretKey) || current.stripe.secretKey)
+  nextConfig.stripe.webhookSecret = normalizeBoolean(secretInput.clearWebhookSecret, false)
+    ? null
+    : (normalizeNullableSecret(secretInput.webhookSecret) || current.stripe.webhookSecret)
+  nextConfig.stripe.secretKeyConfigured = Boolean(nextConfig.stripe.secretKey)
+  nextConfig.stripe.webhookSecretConfigured = Boolean(nextConfig.stripe.webhookSecret)
+
+  assertRuntimeConfig(nextConfig)
+
+  return {
+    record,
+    config: nextConfig,
+  }
+}
+
 export async function updatePaymentGatewayConfigFromAdminInput(body: JsonObject) {
   await ensureCanManagePaymentGatewayConfig()
 
@@ -1049,4 +1145,10 @@ export async function updatePaymentGatewayEpayConfigFromAdminInput(body: JsonObj
   await ensureCanManagePaymentGatewayConfig()
 
   return persistResolvedPaymentGatewayConfigDraft(await resolvePaymentGatewayEpayConfigDraftFromAdminInput(body))
+}
+
+export async function updatePaymentGatewayStripeConfigFromAdminInput(body: JsonObject) {
+  await ensureCanManagePaymentGatewayConfig()
+
+  return persistResolvedPaymentGatewayConfigDraft(await resolvePaymentGatewayStripeConfigDraftFromAdminInput(body))
 }

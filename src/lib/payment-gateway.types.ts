@@ -28,7 +28,7 @@ export const PAYMENT_GATEWAY_KEY_TYPES = [
 export type PaymentGatewayKeyType = (typeof PAYMENT_GATEWAY_KEY_TYPES)[number]
 export type PaymentGatewayChannelCode = string
 export type PaymentGatewayProviderCode = string
-export type PaymentGatewayPresentationType = "HTML_FORM" | "QR_CODE"
+export type PaymentGatewayPresentationType = "HTML_FORM" | "QR_CODE" | "REDIRECT"
 
 export interface PaymentGatewayCheckoutMethodOption {
   id: string
@@ -119,6 +119,18 @@ export interface ServerPaymentGatewayEpayConfigData extends PaymentGatewayEpayCo
   key: string | null
 }
 
+export interface PaymentGatewayStripeConfigData {
+  returnPath: string
+  notifyPath: string
+  secretKeyConfigured: boolean
+  webhookSecretConfigured: boolean
+}
+
+export interface ServerPaymentGatewayStripeConfigData extends PaymentGatewayStripeConfigData {
+  secretKey: string | null
+  webhookSecret: string | null
+}
+
 export interface PaymentGatewayConfigData {
   enabled: boolean
   orderExpireMinutes: number
@@ -136,17 +148,20 @@ export interface PaymentGatewayConfigData {
   routes: PaymentGatewayRouteRule[]
   alipay: PaymentGatewayAlipayConfigData
   epay: PaymentGatewayEpayConfigData
+  stripe: PaymentGatewayStripeConfigData
 }
 
-export interface ServerPaymentGatewayConfigData extends Omit<PaymentGatewayConfigData, "alipay" | "epay"> {
+export interface ServerPaymentGatewayConfigData extends Omit<PaymentGatewayConfigData, "alipay" | "epay" | "stripe"> {
   alipay: ServerPaymentGatewayAlipayConfigData
   epay: ServerPaymentGatewayEpayConfigData
+  stripe: ServerPaymentGatewayStripeConfigData
 }
 
 export interface PaymentGatewayCheckoutPresentation {
   type: PaymentGatewayPresentationType
   html?: string
   qrCode?: string
+  redirectUrl?: string
 }
 
 export interface PaymentGatewayCheckoutResult {

@@ -385,7 +385,11 @@ export function PaymentGatewayAdminPage({ initialData }: PaymentGatewayAdminPage
                   <span className="rounded-full border border-border px-3 py-1">{definition.channelCode}</span>
                   <span className="rounded-full border border-border px-3 py-1">{definition.clientTypes.join(" / ")}</span>
                   <span className="rounded-full border border-border px-3 py-1">
-                    {definition.presentationType === "QR_CODE" ? "二维码展示" : "跳转表单"}
+                    {definition.presentationType === "QR_CODE"
+                      ? "二维码展示"
+                      : definition.presentationType === "REDIRECT"
+                        ? "跳转收银台"
+                        : "跳转表单"}
                   </span>
                 </div>
               </div>

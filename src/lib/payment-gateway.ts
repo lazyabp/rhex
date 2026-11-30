@@ -20,6 +20,13 @@ import {
   queryEpayOrder,
   verifyEpaySignature,
 } from "@/lib/payment-gateway-epay"
+import {
+  assertStripeCheckoutSessionMatchesOrder,
+  constructStripeWebhookEvent,
+  createStripeCheckoutPresentation,
+  isStripeConfigRunnable,
+  queryStripeCheckoutSession,
+} from "@/lib/payment-gateway-stripe"
 import { getPaymentGatewayConfig, getServerPaymentGatewayConfig } from "@/lib/payment-gateway-config"
 import { PaymentCallbackUrlError, resolvePaymentCallbackUrl } from "@/lib/payment-callback-origin"
 import { getPaymentOrderTransitionSourceStatuses } from "@/lib/payment-order-transition"
@@ -111,6 +118,9 @@ async function isProviderRunnable(config: ServerPaymentGatewayConfigData, provid
   }
   if (providerCode === "epay") {
     return isEpayConfigRunnable(config.epay)
+  }
+  if (providerCode === "stripe") {
+    return isStripeConfigRunnable(config.stripe)
   }
 
   try {
@@ -209,6 +219,12 @@ async function resolveProviderDefaultPaths(config: ServerPaymentGatewayConfigDat
     return {
       notifyPath: config.epay.notifyPath,
       returnPath: config.epay.returnPath,
+    }
+  }
+  if (providerCode === "stripe") {
+    return {
+      notifyPath: config.stripe.notifyPath,
+      returnPath: config.stripe.returnPath,
     }
   }
 
@@ -686,6 +702,8 @@ export async function createPaymentCheckout(input: {
       ? "支付宝配置不完整，请联系管理员补全密钥或证书"
       : route.providerCode === "epay"
         ? "易支付配置不完整，请联系管理员检查商户 ID 和密钥"
+        : route.providerCode === "stripe"
+          ? "Stripe 配置不完整，请联系管理员检查 API 密钥和 Webhook 签名密钥"
       : `支付提供方 ${route.providerCode} 尚未完成配置，请联系管理员检查插件设置`)
   }
 
@@ -709,7 +727,10 @@ export async function createPaymentCheckout(input: {
   }
 
   const merchantOrderNo = createMerchantOrderNo()
-  const expiredAt = new Date(Date.now() + config.orderExpireMinutes * 60_000)
+  const orderExpireMinutes = route.providerCode === "stripe"
+    ? Math.max(31, Math.min(1439, config.orderExpireMinutes))
+    : config.orderExpireMinutes
+  const expiredAt = new Date(Date.now() + orderExpireMinutes * 60_000)
   const providerPaths = await resolveProviderDefaultPaths(config, route.providerCode)
   const effectiveReturnTarget = input.returnPathTemplate?.trim()
     ? input.returnPathTemplate.trim().replaceAll("{merchantOrderNo}", encodeURIComponent(merchantOrderNo))
@@ -778,6 +799,15 @@ export async function createPaymentCheckout(input: {
             returnUrl,
             config: config.epay,
           })
+        : route.providerCode === "stripe"
+          ? await createStripeCheckoutPresentation({
+              merchantOrderNo,
+              amountFen: input.amountFen,
+              subject,
+              returnUrl,
+              timeoutMinutes: orderExpireMinutes,
+              config: config.stripe,
+            })
       : await createAddonPaymentCheckout(route.providerCode, {
           merchantOrderNo,
           channelCode: route.channelCode,
@@ -787,7 +817,7 @@ export async function createPaymentCheckout(input: {
           notifyUrl,
           returnUrl,
           requestIp: input.requestIp,
-          timeoutMinutes: config.orderExpireMinutes,
+          timeoutMinutes: orderExpireMinutes,
         })
 
     await prisma.$transaction([
@@ -1062,6 +1092,7 @@ export async function syncPaymentOrderStatusByQuery(merchantOrderNo: string) {
       fulfilledAt: true,
       providerCode: true,
       channelCode: true,
+      providerTradeNo: true,
     },
   })
 
@@ -1203,6 +1234,21 @@ export async function syncPaymentOrderStatusByQuery(merchantOrderNo: string) {
       merchantOrderNo,
       expectedAmountFen: order.amountFen,
       channelCode: order.channelCode,
+    })
+  } else if (order.providerCode === "stripe") {
+    const config = await getServerPaymentGatewayConfig()
+    if (!isStripeConfigRunnable(config.stripe)) {
+      apiError(400, "Stripe 配置不完整，无法查询订单")
+    }
+    if (!order.providerTradeNo) {
+      apiError(400, "Stripe Checkout Session 不存在，无法查询订单")
+    }
+    result = await queryStripeCheckoutSession({
+      config: config.stripe,
+      sessionId: order.providerTradeNo,
+      merchantOrderNo,
+      amountFen: order.amountFen,
+      currency: order.currency,
     })
   } else {
     result = await queryAddonPaymentOrder(order.providerCode, {
@@ -1568,6 +1614,162 @@ export async function handleEpayPaymentNotification(request: Request) {
         handled: true,
         handledAt: new Date(),
         errorMessage: requestedStatus ? null : "Unsupported payment status",
+      },
+    })
+
+    return didTransition
+  })
+
+  if (requestedStatus === PaymentOrderStatus.PAID) {
+    await fulfillPaymentOrderIfNeeded(order.id)
+    if (transitionedToPaid) {
+      await emitAddonPaymentPaidEvent({
+        orderId: order.id,
+        merchantOrderNo: order.merchantOrderNo,
+        bizScene: order.bizScene,
+        providerCode: order.providerCode,
+        channelCode: order.channelCode,
+        userId: order.userId,
+        amountFen: order.amountFen,
+        currency: order.currency,
+      })
+    }
+  }
+
+  return true
+}
+
+export async function handleStripePaymentNotification(request: Request) {
+  const config = await getServerPaymentGatewayConfig()
+  const signature = request.headers.get("stripe-signature")
+  if (!signature) {
+    return false
+  }
+
+  const event = constructStripeWebhookEvent({
+    rawBody: await request.text(),
+    signature,
+    config: config.stripe,
+  })
+  const session = event.data.object.object === "checkout.session"
+    ? event.data.object
+    : null
+  const merchantOrderNo = session?.metadata?.merchantOrderNo?.trim()
+    || session?.client_reference_id?.trim()
+    || null
+  const order = merchantOrderNo
+    ? await prisma.paymentOrder.findUnique({
+        where: { merchantOrderNo },
+        select: {
+          id: true,
+          merchantOrderNo: true,
+          bizScene: true,
+          userId: true,
+          amountFen: true,
+          currency: true,
+          status: true,
+          providerCode: true,
+          channelCode: true,
+          providerTradeNo: true,
+        },
+      })
+    : null
+
+  const notification = await prisma.paymentNotification.create({
+    data: {
+      orderId: order?.id ?? null,
+      providerCode: "stripe",
+      channelCode: order?.channelCode ?? null,
+      notifyType: event.type,
+      notifyId: event.id,
+      merchantOrderNo,
+      providerTradeNo: session?.id ?? null,
+      tradeStatus: session?.payment_status ?? session?.status ?? null,
+      verified: true,
+      handled: false,
+      payloadJson: toJsonValue(event) ?? Prisma.JsonNull,
+    },
+    select: { id: true },
+  })
+
+  const shouldProcessPayment = event.type === "checkout.session.completed"
+    || event.type === "checkout.session.async_payment_succeeded"
+  const shouldCloseOrder = event.type === "checkout.session.expired"
+  if (!shouldProcessPayment && !shouldCloseOrder) {
+    await prisma.paymentNotification.update({
+      where: { id: notification.id },
+      data: { handled: true, handledAt: new Date() },
+    })
+    return true
+  }
+
+  if (!session || !order) {
+    await prisma.paymentNotification.update({
+      where: { id: notification.id },
+      data: { errorMessage: "Stripe Webhook 未关联到支付订单" },
+    })
+    return false
+  }
+  if (
+    order.providerCode !== "stripe"
+    || order.channelCode !== "stripe.checkout"
+    || order.providerTradeNo !== session.id
+    || session.metadata?.merchantOrderNo !== order.merchantOrderNo
+    || session.client_reference_id !== order.merchantOrderNo
+  ) {
+    await prisma.paymentNotification.update({
+      where: { id: notification.id },
+      data: { errorMessage: "Stripe Checkout Session 与本地订单不匹配" },
+    })
+    return false
+  }
+
+  try {
+    assertStripeCheckoutSessionMatchesOrder({
+      session,
+      merchantOrderNo: order.merchantOrderNo,
+      amountFen: order.amountFen,
+      currency: order.currency,
+    })
+  } catch (error) {
+    await prisma.paymentNotification.update({
+      where: { id: notification.id },
+      data: {
+        errorMessage: error instanceof Error ? error.message : "Stripe Checkout Session 与本地订单不匹配",
+      },
+    })
+    return false
+  }
+
+  const requestedStatus = shouldCloseOrder
+    ? PaymentOrderStatus.CLOSED
+    : session.payment_status === "paid"
+      ? PaymentOrderStatus.PAID
+      : null
+  const transitionedToPaid = await prisma.$transaction(async (tx) => {
+    const didTransition = requestedStatus
+      ? await advancePaymentOrderStatus(tx, {
+          orderId: order.id,
+          requestedStatus,
+          data: {
+            providerTradeNo: session.id,
+            paidAt: requestedStatus === PaymentOrderStatus.PAID ? new Date(event.created * 1000) : undefined,
+            closedAt: requestedStatus === PaymentOrderStatus.CLOSED ? new Date(event.created * 1000) : undefined,
+            rawSuccessPayloadJson: toJsonValue(event),
+            lastErrorCode: null,
+            lastErrorMessage: null,
+          },
+        })
+      : false
+
+    await tx.paymentNotification.update({
+      where: { id: notification.id },
+      data: {
+        handled: true,
+        handledAt: new Date(),
+        errorMessage: requestedStatus || (shouldProcessPayment && session.payment_status !== "paid")
+          ? null
+          : "Unsupported Stripe Checkout status",
       },
     })
 
