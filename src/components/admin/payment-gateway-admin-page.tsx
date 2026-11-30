@@ -326,7 +326,7 @@ export function PaymentGatewayAdminPage({ initialData }: PaymentGatewayAdminPage
         <CardHeader className="border-b">
           <CardTitle>支付提供方</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-4 py-5 md:grid-cols-2 xl:grid-cols-3">
+        <CardContent className="grid gap-4 py-5 md:grid-cols-2 xl:grid-cols-4">
           {data.providerEntries.length > 0 ? data.providerEntries.map((provider) => (
             <div key={provider.code} className="rounded-xl border border-border p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
