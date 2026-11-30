@@ -14,6 +14,12 @@ import {
   toAlipayResultError,
   verifyAlipayNotifySignature,
 } from "@/lib/payment-gateway-alipay"
+import {
+  createEpayCheckoutPresentation,
+  isEpayConfigRunnable,
+  queryEpayOrder,
+  verifyEpaySignature,
+} from "@/lib/payment-gateway-epay"
 import { getPaymentGatewayConfig, getServerPaymentGatewayConfig } from "@/lib/payment-gateway-config"
 import { PaymentCallbackUrlError, resolvePaymentCallbackUrl } from "@/lib/payment-callback-origin"
 import { getPaymentOrderTransitionSourceStatuses } from "@/lib/payment-order-transition"
@@ -102,6 +108,9 @@ function buildRouteSceneWeight(route: PaymentGatewayRouteRule, scene: string) {
 async function isProviderRunnable(config: ServerPaymentGatewayConfigData, providerCode: string) {
   if (providerCode === "alipay") {
     return isAlipayConfigRunnable(config.alipay)
+  }
+  if (providerCode === "epay") {
+    return isEpayConfigRunnable(config.epay)
   }
 
   try {
@@ -194,6 +203,12 @@ async function resolveProviderDefaultPaths(config: ServerPaymentGatewayConfigDat
     return {
       notifyPath: config.alipay.notifyPath,
       returnPath: config.alipay.returnPath,
+    }
+  }
+  if (providerCode === "epay") {
+    return {
+      notifyPath: config.epay.notifyPath,
+      returnPath: config.epay.returnPath,
     }
   }
 
@@ -669,6 +684,8 @@ export async function createPaymentCheckout(input: {
   if (!providerRunnable) {
     apiError(400, route.providerCode === "alipay"
       ? "支付宝配置不完整，请联系管理员补全密钥或证书"
+      : route.providerCode === "epay"
+        ? "易支付配置不完整，请联系管理员检查商户 ID 和密钥"
       : `支付提供方 ${route.providerCode} 尚未完成配置，请联系管理员检查插件设置`)
   }
 
@@ -751,6 +768,16 @@ export async function createPaymentCheckout(input: {
           timeoutMinutes: config.orderExpireMinutes,
           config: config.alipay,
         })
+      : route.providerCode === "epay"
+        ? await createEpayCheckoutPresentation({
+            channelCode: route.channelCode,
+            merchantOrderNo,
+            amountFen: input.amountFen,
+            subject,
+            notifyUrl,
+            returnUrl,
+            config: config.epay,
+          })
       : await createAddonPaymentCheckout(route.providerCode, {
           merchantOrderNo,
           channelCode: route.channelCode,
@@ -1165,10 +1192,24 @@ export async function syncPaymentOrderStatusByQuery(merchantOrderNo: string) {
     return result
   }
 
-  const result = await queryAddonPaymentOrder(order.providerCode, {
-    merchantOrderNo,
-    currentStatus: order.status,
-  })
+  let result: Awaited<ReturnType<typeof queryAddonPaymentOrder>>
+  if (order.providerCode === "epay") {
+    const config = await getServerPaymentGatewayConfig()
+    if (!isEpayConfigRunnable(config.epay)) {
+      apiError(400, "易支付配置不完整，无法查询订单")
+    }
+    result = await queryEpayOrder({
+      config: config.epay,
+      merchantOrderNo,
+      expectedAmountFen: order.amountFen,
+      channelCode: order.channelCode,
+    })
+  } else {
+    result = await queryAddonPaymentOrder(order.providerCode, {
+      merchantOrderNo,
+      currentStatus: order.status,
+    })
+  }
 
   if (!result.ok) {
     await createCheckoutAttempt({
@@ -1367,6 +1408,153 @@ export async function handleAlipayPaymentNotification(payload: Record<string, st
             closedAt: requestedStatus === PaymentOrderStatus.CLOSED
               ? (tradeTime ?? new Date())
               : undefined,
+            rawSuccessPayloadJson: toJsonValue(payload),
+            lastErrorCode: null,
+            lastErrorMessage: null,
+          },
+        })
+      : false
+
+    await tx.paymentNotification.update({
+      where: { id: notification.id },
+      data: {
+        handled: true,
+        handledAt: new Date(),
+        errorMessage: requestedStatus ? null : "Unsupported payment status",
+      },
+    })
+
+    return didTransition
+  })
+
+  if (requestedStatus === PaymentOrderStatus.PAID) {
+    await fulfillPaymentOrderIfNeeded(order.id)
+    if (transitionedToPaid) {
+      await emitAddonPaymentPaidEvent({
+        orderId: order.id,
+        merchantOrderNo: order.merchantOrderNo,
+        bizScene: order.bizScene,
+        providerCode: order.providerCode,
+        channelCode: order.channelCode,
+        userId: order.userId,
+        amountFen: order.amountFen,
+        currency: order.currency,
+      })
+    }
+  }
+
+  return true
+}
+
+function getEpayNotificationPayload(request: Request) {
+  if (request.method === "GET") {
+    return Object.fromEntries(new URL(request.url).searchParams.entries())
+  }
+
+  return request.text().then((body) => Object.fromEntries(new URLSearchParams(body).entries()))
+}
+
+function readEpayNotificationTime(value: string | undefined) {
+  const normalized = value?.trim() ?? ""
+  if (!normalized) {
+    return null
+  }
+  const parsed = new Date(normalized.replace(" ", "T"))
+  return Number.isNaN(parsed.getTime()) ? null : parsed
+}
+
+export async function handleEpayPaymentNotification(request: Request) {
+  const [config, payload] = await Promise.all([
+    getServerPaymentGatewayConfig(),
+    getEpayNotificationPayload(request),
+  ])
+  const verified = verifyEpaySignature(payload, config.epay.key ?? "")
+    && payload.pid === config.epay.merchantId
+  const channelCode = payload.type === "alipay"
+    ? "epay.alipay"
+    : payload.type === "wxpay"
+      ? "epay.wxpay"
+      : null
+  const merchantOrderNo = payload.out_trade_no?.trim() || null
+
+  const order = merchantOrderNo
+    ? await prisma.paymentOrder.findUnique({
+        where: { merchantOrderNo },
+        select: {
+          id: true,
+          merchantOrderNo: true,
+          bizScene: true,
+          userId: true,
+          amountFen: true,
+          currency: true,
+          status: true,
+          providerCode: true,
+          channelCode: true,
+        },
+      })
+    : null
+
+  const notification = await prisma.paymentNotification.create({
+    data: {
+      orderId: order?.id ?? null,
+      providerCode: "epay",
+      channelCode: channelCode ?? order?.channelCode ?? null,
+      notifyType: payload.trade_status?.trim() || null,
+      notifyId: payload.trade_no?.trim() || null,
+      merchantOrderNo,
+      providerTradeNo: payload.trade_no?.trim() || null,
+      tradeStatus: payload.trade_status?.trim() || null,
+      verified,
+      handled: false,
+      payloadJson: toJsonValue(payload) ?? Prisma.JsonNull,
+    },
+    select: { id: true },
+  })
+
+  if (!verified) {
+    await prisma.paymentNotification.update({
+      where: { id: notification.id },
+      data: { errorMessage: "易支付异步通知验签失败或商户 ID 不匹配" },
+    })
+    return false
+  }
+  if (!order) {
+    await prisma.paymentNotification.update({
+      where: { id: notification.id },
+      data: { errorMessage: "未找到对应支付订单" },
+    })
+    return false
+  }
+  if (order.providerCode !== "epay" || !channelCode || order.channelCode !== channelCode) {
+    await prisma.paymentNotification.update({
+      where: { id: notification.id },
+      data: { errorMessage: "异步通知的支付提供方或通道与订单记录不匹配" },
+    })
+    return false
+  }
+
+  const requestedStatus = mapTradeStatusToOrderStatus(payload.trade_status?.trim() ?? "")
+  const amountError = requestedStatus === PaymentOrderStatus.PAID
+    ? validatePaidNotificationAmount(parsePositiveCnyAmountFen(payload.money), order.amountFen)
+    : null
+  if (amountError) {
+    await prisma.paymentNotification.update({
+      where: { id: notification.id },
+      data: { errorMessage: "异步通知金额与订单金额不匹配" },
+    })
+    return false
+  }
+
+  const tradeTime = readEpayNotificationTime(payload.endtime)
+  const transitionedToPaid = await prisma.$transaction(async (tx) => {
+    const didTransition = requestedStatus
+      ? await advancePaymentOrderStatus(tx, {
+          orderId: order.id,
+          requestedStatus,
+          data: {
+            providerTradeNo: payload.trade_no?.trim() || null,
+            paidAt: requestedStatus === PaymentOrderStatus.PAID ? (tradeTime ?? new Date()) : undefined,
+            closedAt: requestedStatus === PaymentOrderStatus.CLOSED ? (tradeTime ?? new Date()) : undefined,
             rawSuccessPayloadJson: toJsonValue(payload),
             lastErrorCode: null,
             lastErrorMessage: null,

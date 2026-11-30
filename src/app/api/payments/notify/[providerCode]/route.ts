@@ -1,4 +1,7 @@
-import { handleAddonPaymentProviderNotification } from "@/lib/payment-gateway"
+import {
+  handleAddonPaymentProviderNotification,
+  handleEpayPaymentNotification,
+} from "@/lib/payment-gateway"
 
 export const dynamic = "force-dynamic"
 
@@ -26,7 +29,9 @@ async function handleProviderNotification(request: Request, context: PaymentNoti
       return buildCallbackResponse(false)
     }
 
-    const success = await handleAddonPaymentProviderNotification(normalizedProviderCode, request)
+    const success = normalizedProviderCode === "epay"
+      ? await handleEpayPaymentNotification(request)
+      : await handleAddonPaymentProviderNotification(normalizedProviderCode, request)
     return buildCallbackResponse(success)
   } catch (error) {
     console.error("[api/payments/notify/[providerCode]] unexpected error", error)

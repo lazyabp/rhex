@@ -69,6 +69,22 @@ const BUILTIN_PAYMENT_GATEWAY_CHANNEL_DEFINITIONS = [
     clientTypes: ["QR_CODE", "WEB_DESKTOP", "WEB_MOBILE"],
     presentationType: "QR_CODE",
   },
+  {
+    channelCode: "epay.alipay",
+    providerCode: "epay",
+    label: "易支付 - 支付宝",
+    description: "通过易支付统一收银台使用支付宝完成付款。",
+    clientTypes: ["WEB_DESKTOP", "WEB_MOBILE", "QR_CODE"],
+    presentationType: "HTML_FORM",
+  },
+  {
+    channelCode: "epay.wxpay",
+    providerCode: "epay",
+    label: "易支付 - 微信支付",
+    description: "通过易支付统一收银台使用微信支付完成付款。",
+    clientTypes: ["WEB_DESKTOP", "WEB_MOBILE", "QR_CODE"],
+    presentationType: "HTML_FORM",
+  },
 ] as const satisfies readonly PaymentGatewayChannelDefinition[]
 
 const BUILTIN_PAYMENT_GATEWAY_PROVIDER_ENTRIES = [
@@ -78,6 +94,14 @@ const BUILTIN_PAYMENT_GATEWAY_PROVIDER_ENTRIES = [
     description: "内置支付宝接口，支持网页、H5 与扫码预下单。",
     source: "builtin",
     settingsHref: "/admin/apps/payment-gateway/alipay",
+    settingsLabel: "打开接口配置",
+  },
+  {
+    code: "epay",
+    label: "易支付",
+    description: "内置易支付接口，支持支付宝和微信支付。",
+    source: "builtin",
+    settingsHref: "/admin/apps/payment-gateway/epay",
     settingsLabel: "打开接口配置",
   },
 ] as const satisfies readonly PaymentGatewayProviderAdminEntry[]
@@ -181,7 +205,7 @@ export async function listAddonPaymentProviders(): Promise<LoadedAddonPaymentPro
 
 export async function findAddonPaymentProviderByCode(providerCode: string) {
   const normalizedCode = providerCode.trim()
-  if (!normalizedCode || normalizedCode === "alipay") {
+  if (!normalizedCode || normalizedCode === "alipay" || normalizedCode === "epay") {
     return null
   }
 
@@ -265,7 +289,7 @@ export async function findPaymentGatewayChannelDefinition(channelCode: string) {
     return null
   }
 
-  if (normalizedCode.startsWith("alipay.")) {
+  if (normalizedCode.startsWith("alipay.") || normalizedCode.startsWith("epay.")) {
     return findBuiltinPaymentGatewayChannelDefinition(normalizedCode)
   }
 

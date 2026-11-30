@@ -160,6 +160,13 @@ function buildDefaultServerConfig(channelDefinitions: PaymentGatewayChannelDefin
       alipayPublicCertConfigured: false,
       alipayRootCertConfigured: false,
     },
+    epay: {
+      merchantId: "",
+      returnPath: "/topup/result",
+      notifyPath: "/api/payments/notify/epay",
+      key: null,
+      keyConfigured: false,
+    },
   }
 }
 
@@ -422,6 +429,7 @@ function normalizeServerConfig(
   const defaultConfig = buildDefaultServerConfig(channelDefinitions)
   const config = record?.config ?? {}
   const alipayConfig = isRecord(config.alipay) ? config.alipay : {}
+  const epayConfig = isRecord(config.epay) ? config.epay : {}
   const sensitiveState = readSensitiveState(sensitiveStateJson)
   const paymentSensitiveState = isRecord(sensitiveState[PAYMENT_GATEWAY_SENSITIVE_KEY])
     ? sensitiveState[PAYMENT_GATEWAY_SENSITIVE_KEY]
@@ -429,12 +437,16 @@ function normalizeServerConfig(
   const alipaySensitiveConfig = isRecord(paymentSensitiveState.alipay)
     ? paymentSensitiveState.alipay
     : {}
+  const epaySensitiveConfig = isRecord(paymentSensitiveState.epay)
+    ? paymentSensitiveState.epay
+    : {}
 
   const privateKey = normalizeNullableSecret(alipaySensitiveConfig.privateKey)
   const alipayPublicKey = normalizeNullableSecret(alipaySensitiveConfig.alipayPublicKey)
   const appCertContent = normalizeNullableSecret(alipaySensitiveConfig.appCertContent)
   const alipayPublicCertContent = normalizeNullableSecret(alipaySensitiveConfig.alipayPublicCertContent)
   const alipayRootCertContent = normalizeNullableSecret(alipaySensitiveConfig.alipayRootCertContent)
+  const epayKey = normalizeNullableSecret(epaySensitiveConfig.key)
 
   return {
     enabled: normalizeBoolean(record?.enabled, defaultConfig.enabled),
@@ -478,6 +490,13 @@ function normalizeServerConfig(
       alipayPublicCertConfigured: Boolean(alipayPublicCertContent),
       alipayRootCertConfigured: Boolean(alipayRootCertContent),
     },
+    epay: {
+      merchantId: normalizeOptionalString(epayConfig.merchantId, defaultConfig.epay.merchantId, 32),
+      returnPath: normalizePathOrUrl(epayConfig.returnPath, defaultConfig.epay.returnPath),
+      notifyPath: normalizePathOrUrl(epayConfig.notifyPath, defaultConfig.epay.notifyPath),
+      key: epayKey,
+      keyConfigured: Boolean(epayKey),
+    },
   }
 }
 
@@ -510,6 +529,12 @@ function toPublicConfig(config: ServerPaymentGatewayConfigData): PaymentGatewayC
       appCertConfigured: config.alipay.appCertConfigured,
       alipayPublicCertConfigured: config.alipay.alipayPublicCertConfigured,
       alipayRootCertConfigured: config.alipay.alipayRootCertConfigured,
+    },
+    epay: {
+      merchantId: config.epay.merchantId,
+      returnPath: config.epay.returnPath,
+      notifyPath: config.epay.notifyPath,
+      keyConfigured: config.epay.keyConfigured,
     },
   }
 }
@@ -582,6 +607,11 @@ function buildNextStateRecord(existing: PaymentGatewayStateRecord | null, config
         returnPath: config.alipay.returnPath,
         notifyPath: config.alipay.notifyPath,
       },
+      epay: {
+        merchantId: config.epay.merchantId,
+        returnPath: config.epay.returnPath,
+        notifyPath: config.epay.notifyPath,
+      },
     },
     status: "active",
     version: existing?.version ?? "hosted",
@@ -613,12 +643,16 @@ function mergePaymentGatewaySensitiveState(
   root[SITE_SETTINGS_SENSITIVE_KEY] = {
     ...state,
     [PAYMENT_GATEWAY_SENSITIVE_KEY]: {
+      ...(isRecord(state[PAYMENT_GATEWAY_SENSITIVE_KEY]) ? state[PAYMENT_GATEWAY_SENSITIVE_KEY] : {}),
       alipay: {
         privateKey: normalizeNullableSecret(config.alipay.privateKey),
         alipayPublicKey: normalizeNullableSecret(config.alipay.alipayPublicKey),
         appCertContent: normalizeNullableSecret(config.alipay.appCertContent),
         alipayPublicCertContent: normalizeNullableSecret(config.alipay.alipayPublicCertContent),
         alipayRootCertContent: normalizeNullableSecret(config.alipay.alipayRootCertContent),
+      },
+      epay: {
+        key: normalizeNullableSecret(config.epay.key),
       },
     },
   }
@@ -640,6 +674,16 @@ function hasEffectiveAlipayRoute(config: ServerPaymentGatewayConfigData) {
   return config.routes.some((item) => item.enabled && item.providerCode === "alipay" && enabledChannels.has(item.channelCode))
 }
 
+function hasEffectiveEpayRoute(config: ServerPaymentGatewayConfigData) {
+  const enabledChannels = new Set(
+    config.channels
+      .filter((item) => item.enabled && item.channelCode.startsWith("epay."))
+      .map((item) => item.channelCode),
+  )
+
+  return config.routes.some((item) => item.enabled && item.providerCode === "epay" && enabledChannels.has(item.channelCode))
+}
+
 function assertRuntimeConfig(config: ServerPaymentGatewayConfigData) {
   if (config.paymentSuccessEmailNotificationEnabled && !config.paymentSuccessEmailRecipient) {
     apiError(400, "开启支付成功邮件通知时，必须填写接收邮箱")
@@ -653,24 +697,32 @@ function assertRuntimeConfig(config: ServerPaymentGatewayConfigData) {
     return
   }
 
-  if (!hasEffectiveAlipayRoute(config)) {
-    return
+  if (hasEffectiveAlipayRoute(config)) {
+    if (!config.alipay.appId) {
+      apiError(400, "支付宝 AppId 不能为空")
+    }
+
+    if (!config.alipay.privateKey) {
+      apiError(400, "支付宝应用私钥不能为空")
+    }
+
+    if (config.alipay.signMode === "PUBLIC_KEY" && !config.alipay.alipayPublicKey) {
+      apiError(400, "公钥模式下必须填写支付宝公钥")
+    }
+
+    if (config.alipay.signMode === "CERT" && (!config.alipay.appCertContent || !config.alipay.alipayPublicCertContent || !config.alipay.alipayRootCertContent)) {
+      apiError(400, "证书模式下必须完整填写应用公钥证书、支付宝公钥证书和支付宝根证书")
+    }
   }
 
-  if (!config.alipay.appId) {
-    apiError(400, "支付宝 AppId 不能为空")
-  }
+  if (hasEffectiveEpayRoute(config)) {
+    if (!/^\d+$/.test(config.epay.merchantId)) {
+      apiError(400, "易支付商户 ID 必须为数字")
+    }
 
-  if (!config.alipay.privateKey) {
-    apiError(400, "支付宝应用私钥不能为空")
-  }
-
-  if (config.alipay.signMode === "PUBLIC_KEY" && !config.alipay.alipayPublicKey) {
-    apiError(400, "公钥模式下必须填写支付宝公钥")
-  }
-
-  if (config.alipay.signMode === "CERT" && (!config.alipay.appCertContent || !config.alipay.alipayPublicCertContent || !config.alipay.alipayRootCertContent)) {
-    apiError(400, "证书模式下必须完整填写应用公钥证书、支付宝公钥证书和支付宝根证书")
+    if (!config.epay.key) {
+      apiError(400, "易支付商户密钥不能为空")
+    }
   }
 }
 
@@ -745,6 +797,7 @@ export async function resolvePaymentGatewayConfigDraftFromAdminInput(body: JsonO
       alipayPublicCertConfigured: current.alipay.alipayPublicCertConfigured,
       alipayRootCertConfigured: current.alipay.alipayRootCertConfigured,
     },
+    epay: current.epay,
   }
 
   const secretUpdates = {
@@ -941,6 +994,39 @@ export async function resolvePaymentGatewayAlipayConfigDraftFromAdminInput(body:
   }
 }
 
+export async function resolvePaymentGatewayEpayConfigDraftFromAdminInput(body: JsonObject): Promise<ResolvedPaymentGatewayConfigDraft> {
+  const record = await getOrCreatePaymentGatewaySettingsRecord()
+  const current = await getServerPaymentGatewayConfig()
+
+  const rawConfig = body.config
+  const rawSecret = body.secret
+  const configInput = isRecord(rawConfig) ? rawConfig : {}
+  const secretInput = isRecord(rawSecret) ? rawSecret : {}
+  const epayConfigInput = isRecord(configInput.epay) ? configInput.epay : {}
+
+  const nextConfig: ServerPaymentGatewayConfigData = {
+    ...current,
+    epay: {
+      ...current.epay,
+      merchantId: normalizeOptionalString(epayConfigInput.merchantId, current.epay.merchantId, 32),
+      returnPath: normalizePathOrUrl(epayConfigInput.returnPath, current.epay.returnPath),
+      notifyPath: normalizePathOrUrl(epayConfigInput.notifyPath, current.epay.notifyPath),
+    },
+  }
+  const keyUpdate = normalizeNullableSecret(secretInput.key)
+  nextConfig.epay.key = normalizeBoolean(secretInput.clearKey, false)
+    ? null
+    : (keyUpdate || current.epay.key)
+  nextConfig.epay.keyConfigured = Boolean(nextConfig.epay.key)
+
+  assertRuntimeConfig(nextConfig)
+
+  return {
+    record,
+    config: nextConfig,
+  }
+}
+
 export async function updatePaymentGatewayConfigFromAdminInput(body: JsonObject) {
   await ensureCanManagePaymentGatewayConfig()
 
@@ -957,4 +1043,10 @@ export async function updatePaymentGatewayAlipayConfigFromAdminInput(body: JsonO
   await ensureCanManagePaymentGatewayConfig()
 
   return persistResolvedPaymentGatewayConfigDraft(await resolvePaymentGatewayAlipayConfigDraftFromAdminInput(body))
+}
+
+export async function updatePaymentGatewayEpayConfigFromAdminInput(body: JsonObject) {
+  await ensureCanManagePaymentGatewayConfig()
+
+  return persistResolvedPaymentGatewayConfigDraft(await resolvePaymentGatewayEpayConfigDraftFromAdminInput(body))
 }
