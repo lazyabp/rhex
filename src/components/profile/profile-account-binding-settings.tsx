@@ -9,6 +9,9 @@ import { Button } from "@/components/ui/rbutton"
 import { toast } from "@/components/ui/toast"
 import { clearAccountBindingFlashOnClient, readAccountBindingFlashOnClient } from "@/lib/account-binding-flash"
 import { formatDateTime } from "@/lib/formatters"
+import { useTranslations } from "next-intl"
+
+type MemberTranslator = ReturnType<typeof useTranslations<"member">>
 
 interface ProviderBindingItem {
   provider: string
@@ -58,19 +61,19 @@ interface ProfileAccountBindingSettingsProps {
 
 const ACCOUNT_BINDINGS_REDIRECT_PATH = "/settings?tab=profile&profileTab=accounts"
 
-function formatBindingDateTime(value: string | null) {
+function formatBindingDateTime(value: string | null, t: MemberTranslator) {
   if (!value) {
-    return "未记录"
+    return t("bindings.unrecorded")
   }
 
   return formatDateTime(value)
 }
 
-function buildProviderMeta(binding: ProviderBindingItem) {
+function buildProviderMeta(binding: ProviderBindingItem, t: MemberTranslator) {
   return binding.displayName?.trim()
     || binding.providerUsername?.trim()
     || binding.providerEmail?.trim()
-    || "已绑定"
+    || t("bindings.bound")
 }
 
 function isBuiltinProvider(provider: ProviderBindingItem["provider"]): provider is "github" | "google" {
@@ -90,6 +93,7 @@ function getProviderIcon(provider: ProviderBindingItem["provider"]) {
 }
 
 export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAccountBindingSettingsProps) {
+  const t = useTranslations("member")
   const router = useRouter()
   const supportPasskey = useSyncExternalStore(
     subscribeToWebAuthnSupport,
@@ -122,17 +126,17 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
       clearAccountBindingFlashOnClient()
 
       if (nextFlash.type === "success") {
-        toast.success(nextFlash.message, "账号绑定")
+        toast.success(nextFlash.message, t("bindings.title"))
         return
       }
 
-      toast.error(nextFlash.message, "账号绑定")
+      toast.error(nextFlash.message, t("bindings.title"))
     })
 
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [t])
 
   async function unlinkProvider(provider: string, label: string) {
     setActiveProvider(provider)
@@ -148,13 +152,13 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.message ?? `${label} 解绑失败`)
+        throw new Error(result.message ?? t("bindings.unbindFailed", { label }))
       }
 
-      toast.success(result.message ?? `${label} 已解绑`, "账号绑定")
+      toast.success(result.message ?? t("bindings.unbound", { label }), t("bindings.title"))
       router.refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : `${label} 解绑失败`, "账号绑定")
+      toast.error(error instanceof Error ? error.message : t("bindings.unbindFailed", { label }), t("bindings.title"))
     } finally {
       setActiveProvider(null)
     }
@@ -180,7 +184,7 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
       const optionsResult = await optionsResponse.json()
 
       if (!optionsResponse.ok) {
-        throw new Error(optionsResult.message ?? "获取 Passkey 绑定选项失败")
+        throw new Error(optionsResult.message ?? t("bindings.getPasskeyOptionsFailed"))
       }
 
       const registration = await startRegistration({
@@ -197,13 +201,13 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
       const verifyResult = await verifyResponse.json()
 
       if (!verifyResponse.ok) {
-        throw new Error(verifyResult.message ?? "绑定 Passkey 失败")
+        throw new Error(verifyResult.message ?? t("bindings.bindPasskeyFailed"))
       }
 
-      toast.success(verifyResult.message ?? "Passkey 已绑定", "账号绑定")
+      toast.success(verifyResult.message ?? t("bindings.bound"), t("bindings.title"))
       router.refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "绑定 Passkey 失败", "账号绑定")
+      toast.error(error instanceof Error ? error.message : t("bindings.bindPasskeyFailed"), t("bindings.title"))
     } finally {
       setBindingPasskey(false)
     }
@@ -223,13 +227,13 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.message ?? "Passkey 解绑失败")
+        throw new Error(result.message ?? t("bindings.unbindPasskeyFailed"))
       }
 
-      toast.success(result.message ?? "Passkey 已解绑", "账号绑定")
+      toast.success(result.message ?? t("bindings.unbound", { label: "Passkey" }), t("bindings.title"))
       router.refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Passkey 解绑失败", "账号绑定")
+      toast.error(error instanceof Error ? error.message : t("bindings.unbindPasskeyFailed"), t("bindings.title"))
     } finally {
       setUnlinkingPasskeyId(null)
     }
@@ -255,9 +259,9 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
               <Link2 className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold">第三方账号</p>
+              <p className="text-sm font-semibold">{t("bindings.connectedTitle")}</p>
               <p className="mt-2 text-xs leading-6 text-muted-foreground">
-                绑定后可以直接使用对应渠道登录当前站内账户。内置渠道支持在这里直接发起绑定；插件追加渠道会在绑定成功后显示，并支持在这里解绑。
+                {t("bindings.bindingHint")}
               </p>
             </div>
           </div>
@@ -269,20 +273,20 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
                   <div>
                     <p className="text-sm font-semibold">{binding.label}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {binding.connected ? buildProviderMeta(binding) : "当前未绑定"}
+                      {binding.connected ? buildProviderMeta(binding, t) : t("bindings.notBound")}
                     </p>
                   </div>
                   <span className={binding.connected ? "rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-700" : "rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground"}>
-                    {binding.connected ? "已绑定" : "未绑定"}
+                    {binding.connected ? t("bindings.bound") : t("bindings.notBound")}
                   </span>
                 </div>
 
                 {binding.connected ? (
                   <div className="mt-4 space-y-1 text-xs leading-6 text-muted-foreground">
-                    {binding.providerUsername ? <p>用户名：{binding.providerUsername}</p> : null}
-                    {binding.providerEmail ? <p>邮箱：{binding.providerEmail}</p> : null}
-                    {!isBuiltinProvider(binding.provider) ? <p>渠道标识：{binding.provider}</p> : null}
-                    <p>绑定时间：{formatBindingDateTime(binding.connectedAt)}</p>
+                    {binding.providerUsername ? <p>{t("bindings.username", { username: binding.providerUsername })}</p> : null}
+                    {binding.providerEmail ? <p>{t("bindings.email", { email: binding.providerEmail })}</p> : null}
+                    {!isBuiltinProvider(binding.provider) ? <p>{t("bindings.channel", { provider: binding.provider })}</p> : null}
+                    <p>{t("bindings.boundAt", { date: formatBindingDateTime(binding.connectedAt, t) })}</p>
                   </div>
                 ) : null}
 
@@ -296,7 +300,7 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
                       onClick={() => void unlinkProvider(binding.provider, binding.label)}
                     >
                       {getProviderIcon(binding.provider)}
-                      {activeProvider === binding.provider ? "解绑中..." : `解绑 ${binding.label}`}
+                      {activeProvider === binding.provider ? t("bindings.unbinding") : t("bindings.unbind", { label: binding.label })}
                     </Button>
                   ) : binding.connectMode === "url" && binding.connectUrl ? (
                     <Button
@@ -306,7 +310,7 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
                       onClick={() => connectProvider(binding)}
                     >
                       {getProviderIcon(binding.provider)}
-                      {activeProvider === binding.provider ? "跳转中..." : `绑定 ${binding.label}`}
+                      {activeProvider === binding.provider ? t("bindings.redirecting") : t("bindings.bind", { label: binding.label })}
                     </Button>
                   ) : (
                     <Button
@@ -316,7 +320,7 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
                       disabled
                     >
                       {getProviderIcon(binding.provider)}
-                      当前仅支持显示与解绑
+                      {t("bindings.displayOnly")}
                     </Button>
                   )}
                 </div>
@@ -335,7 +339,7 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
             <div className="min-w-0">
               <p className="text-sm font-semibold">Passkey</p>
               <p className="mt-2 text-xs leading-6 text-muted-foreground">
-                Passkey 可以绑定多把钥匙，适合不同设备分别录入。绑定后可直接免密码登录。
+                {t("bindings.passkeyHint")}
               </p>
             </div>
           </div>
@@ -343,27 +347,27 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
           <div className="mt-5 rounded-xl bg-background p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-sm font-semibold">Passkey 列表</p>
+                <p className="text-sm font-semibold">{t("bindings.passkeyList")}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {`当前共绑定 ${passkey.items.length} 把 Passkey`}
+                  {t("bindings.passkeyCount", { count: passkey.items.length })}
                 </p>
               </div>
               <Button type="button" className="gap-2 sm:min-w-[140px]" disabled={!supportPasskey || bindingPasskey} onClick={() => void bindPasskey()}>
                 <KeyRound className="h-4 w-4" />
-                {bindingPasskey ? "绑定中..." : "新增 Passkey"}
+                {bindingPasskey ? t("bindings.redirecting") : t("bindings.addPasskey")}
               </Button>
             </div>
 
             {!supportPasskey ? (
               <p className="mt-4 rounded-[18px] border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-700">
-                当前浏览器不支持 WebAuthn / Passkey，请更换现代浏览器后再绑定。
+                {t("bindings.webauthnUnsupported")}
               </p>
             ) : null}
 
             <div className="mt-4 space-y-3">
               {passkey.items.length === 0 ? (
                 <div className="rounded-[18px] border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
-                  当前还没有绑定任何 Passkey。
+                  {t("bindings.noPasskeys")}
                 </div>
               ) : passkey.items.map((item) => (
                 <div key={item.id} className="rounded-[18px] px-4 py-4">
@@ -371,10 +375,10 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
                     <div className="min-w-0">
                       <p className="text-sm font-semibold">{item.name}</p>
                       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs leading-6 text-muted-foreground">
-                        <span>设备：{item.deviceType || "未知设备"}</span>
-                        <span>备份：{item.backedUp ? "已备份" : "未备份"}</span>
-                        <span>创建：{formatBindingDateTime(item.createdAt)}</span>
-                        <span>最近使用：{formatBindingDateTime(item.lastUsedAt)}</span>
+                        <span>{t("bindings.device", { device: item.deviceType || t("bindings.unknownDevice") })}</span>
+                        <span>{t("bindings.backup", { status: item.backedUp ? t("bindings.backedUp") : t("bindings.notBackedUp") })}</span>
+                        <span>{t("bindings.created", { date: formatBindingDateTime(item.createdAt, t) })}</span>
+                        <span>{t("bindings.lastUsed", { date: formatBindingDateTime(item.lastUsedAt, t) })}</span>
                       </div>
                     </div>
                     <Button
@@ -385,7 +389,7 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
                       onClick={() => void unlinkPasskey(item.id)}
                     >
                       <KeyRound className="h-4 w-4" />
-                      {unlinkingPasskeyId === item.id ? "解绑中..." : "解绑"}
+                      {unlinkingPasskeyId === item.id ? t("bindings.unbinding") : t("bindings.removePasskey")}
                     </Button>
                   </div>
                 </div>
@@ -398,7 +402,7 @@ export function ProfileAccountBindingSettings({ providers, passkey }: ProfileAcc
       {showEmptyState ? (
         <div className="rounded-xl bg-card p-5">
           <div className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
-            当前站点未开启可管理的登录方式。
+            {t("bindings.noMethods")}
           </div>
         </div>
       ) : null}

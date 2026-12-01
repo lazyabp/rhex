@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getTranslations } from "next-intl/server"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { FavoriteCollectionDetail } from "@/components/collection/favorite-collection-detail"
@@ -26,6 +27,7 @@ export async function generateMetadata(props: {
   searchParams?: Promise<{ page?: string | string[]; pendingPage?: string | string[] }>
 }): Promise<Metadata> {
   const { id } = await props.params
+  const t = await getTranslations("community")
   const searchParams = props.searchParams ? await props.searchParams : undefined
   const [settings, currentUser] = await Promise.all([getSiteSettings(), getCurrentUser()])
   const data = await getFavoriteCollectionDetailPage({
@@ -37,7 +39,7 @@ export async function generateMetadata(props: {
 
   return {
     title: `${settings.siteName} - ${data.title}`,
-    description: data.description ?? `${data.ownerName} 创建的收藏合集`,
+    description: data.description ?? t("collections.ownerCreated", { name: data.ownerName }),
   }
 }
 

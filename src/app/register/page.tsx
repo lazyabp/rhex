@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import type { ReactNode } from "react"
+import { getTranslations } from "next-intl/server"
 
 import {
   AddonRenderBlock,
@@ -18,15 +19,17 @@ import { getSiteSettings } from "@/lib/site-settings"
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings()
+  const t = await getTranslations("auth")
 
   return {
-    title: `注册 - ${settings.siteName}`,
-    description: `注册 ${settings.siteName} 账户，加入社区讨论并建立你的个人主页。`,
+    title: t("register.metaTitle", { siteName: settings.siteName }),
+    description: t("register.metaDescription", { siteName: settings.siteName }),
   }
 }
 
 export default async function RegisterPage(props: PageProps<"/register">) {
   const searchParams = await props.searchParams
+  const t = await getTranslations("auth")
   const [
     user,
     settings,
@@ -67,20 +70,20 @@ export default async function RegisterPage(props: PageProps<"/register">) {
       <AuthShell
         showcaseName={settings.authPageShowcaseText || settings.siteName}
         showShowcase={settings.authPageShowcaseEnabled}
-        panelTitle="注册暂未开放"
-        panelDescription="稍后再回来看看，或先使用现有账号继续访问社区。"
+        panelTitle={t("register.closedTitle")}
+        panelDescription={t("register.closedDescription")}
         panelBefore={<AddonSlotRenderer slot="auth.register.panel.before" props={authSlotProps} />}
         panelAfter={<AddonSlotRenderer slot="auth.register.panel.after" props={authSlotProps} />}
         panelSurface="auth.register.panel"
         surfaceProps={authSlotProps}
         footer={(
           <p className="text-sm text-muted-foreground">
-            已有账户？<Link href="/login" className="font-medium text-foreground hover:underline">去登录</Link>
+            {t("register.closedFooterPrompt")}<Link href="/login" className="font-medium text-foreground hover:underline">{t("register.loginLink")}</Link>
           </p>
         )}
       >
-        <AuthPanelNotice title="当前无法创建新账户">
-          当前站点已关闭新用户注册，请稍后再试或联系管理员。
+        <AuthPanelNotice title={t("register.closedNoticeTitle")}>
+          {t("register.closedNotice")}
         </AuthPanelNotice>
       </AuthShell>
     )
@@ -100,30 +103,30 @@ export default async function RegisterPage(props: PageProps<"/register">) {
     <AuthShell
       showcaseName={settings.authPageShowcaseText || settings.siteName}
       showShowcase={settings.authPageShowcaseEnabled}
-      panelTitle="创建账户"
-      panelDescription="花一分钟创建账户，马上开始你的浏览、回复和收藏。"
+      panelTitle={t("register.panelTitle")}
+      panelDescription={t("register.panelDescription")}
       panelBefore={<AddonSlotRenderer slot="auth.register.panel.before" props={registerSlotProps} />}
       panelAfter={<AddonSlotRenderer slot="auth.register.panel.after" props={registerSlotProps} />}
       panelSurface="auth.register.panel"
       surfaceProps={registerSlotProps}
       beforeForm={(
         <>
-          {authError ? <AuthPanelNotice tone="destructive" title="注册未完成">{authError}</AuthPanelNotice> : null}
+          {authError ? <AuthPanelNotice tone="destructive" title={t("register.incompleteTitle")}>{authError}</AuthPanelNotice> : null}
           {inviterUsername ? (
-            <AuthPanelNotice title="邀请关系已带入">
-              当前通过用户 <span className="font-medium text-foreground">{inviterUsername}</span> 的邀请进入注册。
+            <AuthPanelNotice title={t("register.inviterNoticeTitle")}>
+              {t("register.inviterNotice", { username: inviterUsername })}
             </AuthPanelNotice>
           ) : null}
           {inviteCode ? (
-            <AuthPanelNotice title="邀请码已带入">
-              当前注册链接已带入邀请码 <span className="font-mono font-medium text-foreground">{inviteCode}</span>。
+            <AuthPanelNotice title={t("register.inviteNoticeTitle")}>
+              {t("register.inviteNotice", { code: inviteCode })}
             </AuthPanelNotice>
           ) : null}
         </>
       )}
       footer={(
         <p className="text-sm text-muted-foreground">
-          已有账户？<Link href="/login" className="font-medium text-foreground hover:underline">去登录</Link>
+          {t("register.footerPrompt")}<Link href="/login" className="font-medium text-foreground hover:underline">{t("register.loginLink")}</Link>
         </p>
       )}
     >

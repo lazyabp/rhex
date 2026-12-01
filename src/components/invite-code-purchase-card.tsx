@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
+import { useTranslations } from "next-intl"
 
 import { Modal } from "@/components/ui/modal"
 import { Button } from "@/components/ui/rbutton"
@@ -65,6 +66,7 @@ function buildPageTokens(page: number, totalPages: number): PaginationToken[] {
 }
 
 export function InviteCodePurchaseCard({ enabled, price, priceDescription, pointName }: InviteCodePurchaseCardProps) {
+  const t = useTranslations("member")
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [latestBalance, setLatestBalance] = useState<number | null>(null)
@@ -93,13 +95,13 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
       const result = await response.json().catch(() => null)
 
       if (!response.ok) {
-        setHistoryError(typeof result?.message === "string" ? result.message : "加载已购买邀请码失败")
+        setHistoryError(typeof result?.message === "string" ? result.message : t("inviteCodes.historyLoadFailed"))
         return
       }
 
       setHistoryData(result?.data ?? null)
     } catch {
-      setHistoryError("加载已购买邀请码失败，请稍后重试")
+      setHistoryError(t("inviteCodes.historyLoadRetry"))
     } finally {
       setHistoryLoading(false)
     }
@@ -121,7 +123,7 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
       const result = await response.json().catch(() => null)
 
       if (!response.ok) {
-        toast.error(typeof result?.message === "string" ? result.message : "邀请码购买失败", "购买失败")
+        toast.error(typeof result?.message === "string" ? result.message : t("inviteCodes.purchaseFailed"), t("inviteCodes.purchaseFailed"))
         return
       }
 
@@ -133,14 +135,14 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
           : []
       setLatestCodes(codes)
       setLatestBalance(typeof result?.data?.balance === "number" ? result.data.balance : null)
-      toast.success(typeof result?.message === "string" ? result.message : "邀请码购买成功", "购买成功")
+      toast.success(typeof result?.message === "string" ? result.message : t("inviteCodes.purchaseSuccess"), t("inviteCodes.purchaseSuccess"))
       router.refresh()
 
       if (historyOpen) {
         void loadPurchasedInviteCodes(1, historyFilter)
       }
     } catch {
-      toast.error("邀请码购买失败，请稍后重试", "购买失败")
+      toast.error(t("inviteCodes.purchaseFailedRetry"), t("inviteCodes.purchaseFailed"))
     } finally {
       setLoading(false)
     }
@@ -193,14 +195,14 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
         throw new Error("fallback copy failed")
       }
 
-      toast.success("邀请码已复制", "复制成功")
+      toast.success(t("inviteCodes.copySuccess"), t("inviteCodes.copySuccess"))
     } catch {
       if (copyTextWithFallback(code)) {
-        toast.success("邀请码已复制", "复制成功")
+        toast.success(t("inviteCodes.copySuccess"), t("inviteCodes.copySuccess"))
         return
       }
 
-      toast.error(`复制失败，请手动复制：${code}`, "复制失败")
+      toast.error(t("inviteCodes.copyFailed", { code }), t("profile.changeFailed"))
     }
   }
 
@@ -219,7 +221,7 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
       const firstResult = await firstResponse.json().catch(() => null)
 
       if (!firstResponse.ok) {
-        toast.error(typeof firstResult?.message === "string" ? firstResult.message : "导出邀请码失败", "导出失败")
+        toast.error(typeof firstResult?.message === "string" ? firstResult.message : t("inviteCodes.exportFailed"), t("inviteCodes.exportFailed"))
         return
       }
 
@@ -239,7 +241,7 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
         const result = await response.json().catch(() => null)
 
         if (!response.ok) {
-          toast.error(typeof result?.message === "string" ? result.message : "导出邀请码失败", "导出失败")
+          toast.error(typeof result?.message === "string" ? result.message : t("inviteCodes.exportFailed"), t("inviteCodes.exportFailed"))
           return
         }
 
@@ -250,7 +252,7 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
       }
 
       if (codes.size === 0) {
-        toast.info("当前没有未使用的邀请码可导出", "无需导出")
+        toast.info(t("inviteCodes.nothingToExport"), t("inviteCodes.exportUnused"))
         return
       }
 
@@ -263,9 +265,9 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
       link.click()
       link.remove()
       URL.revokeObjectURL(url)
-      toast.success(`已导出 ${formatNumber(codes.size)} 个未使用邀请码`, "导出成功")
+      toast.success(t("inviteCodes.exportSuccess", { count: formatNumber(codes.size) }), t("inviteCodes.exportUnused"))
     } catch {
-      toast.error("导出邀请码失败，请稍后重试", "导出失败")
+      toast.error(t("inviteCodes.exportFailedRetry"), t("inviteCodes.exportFailed"))
     } finally {
       setExportingUnused(false)
     }
@@ -279,15 +281,15 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
     <>
       <div className="space-y-3 rounded-xl border border-border px-4 py-4">
         <div>
-          <p className="font-medium">购买邀请码</p>
-          <p className="mt-1 text-sm text-muted-foreground">每个邀请码售价 {formatCompactPointValue(price)} {pointName}，购买后可分享给好友注册使用。</p>
-          <p className="mt-1 text-xs text-muted-foreground">一次最多购买10个邀请码，最多持有100个未使用邀请码。</p>
+          <p className="font-medium">{t("inviteCodes.purchaseTitle")}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("inviteCodes.priceDescription", { price: formatCompactPointValue(price), pointName })}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t("inviteCodes.limits", { maximum: MAX_PURCHASE_COUNT, limit: 100 })}</p>
           {priceDescription ? <p className="mt-1 text-xs text-muted-foreground">{priceDescription}</p> : null}
         </div>
 
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-sm">
-            <span className="text-xs text-muted-foreground">购买数量</span>
+            <span className="text-xs text-muted-foreground">{t("inviteCodes.quantity")}</span>
             <input
               type="number"
               min={1}
@@ -300,17 +302,17 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
           </label>
           <Button type="button" onClick={handlePurchase} disabled={loading} className="rounded-full">
             {loading
-              ? "购买中..."
-              : `花费 ${formatCompactPointValue(price * purchaseCount)} ${pointName} 购买 ${purchaseCount} 个邀请码`}
+              ? t("inviteCodes.purchaseLoading")
+              : t("inviteCodes.purchaseButton", { cost: formatCompactPointValue(price * purchaseCount), pointName, count: purchaseCount })}
           </Button>
           <Button type="button" variant="outline" onClick={handleOpenHistory} disabled={historyLoading} className="rounded-full">
-            {historyLoading && !historyOpen ? "加载中..." : "我购买的邀请码"}
+            {historyLoading && !historyOpen ? t("inviteCodes.loading") : t("inviteCodes.myCodes")}
           </Button>
         </div>
 
         {latestCodes.length > 0 ? (
           <div className="space-y-2 text-sm">
-            <p>最新邀请码：</p>
+            <p>{t("inviteCodes.latestCodes")}</p>
             <div className="flex flex-wrap gap-2">
               {latestCodes.map((code) => (
                 <span key={code} className="rounded-full bg-secondary px-3 py-1 font-mono font-semibold">
@@ -321,7 +323,7 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
           </div>
         ) : null}
         {latestBalance !== null ? (
-          <p className="text-sm text-muted-foreground">当前余额已更新为 <span className="font-semibold text-foreground">{formatCompactPointValue(latestBalance)}</span> {pointName}</p>
+          <p className="text-sm text-muted-foreground">{t("inviteCodes.currentBalance", { balance: formatCompactPointValue(latestBalance), pointName })}</p>
         ) : null}
       </div>
 
@@ -329,22 +331,22 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
         size="lg"
-        title="我购买的邀请码"
+        title={t("inviteCodes.myCodes")}
         hideHeaderCloseButtonOnMobile
-        description="查看你已购买的邀请码及当前使用情况。"
+        description={t("inviteCodes.historyDescription")}
       >
         <div className="space-y-4">
           {historyData ? (
             <p className="text-xs text-muted-foreground">
-              共 {formatNumber(historyData.pagination.total)} 个邀请码，第 {historyData.pagination.page} / {historyData.pagination.totalPages} 页
+              {t("inviteCodes.pageSummary", { total: formatNumber(historyData.pagination.total), page: historyData.pagination.page, totalPages: historyData.pagination.totalPages })}
             </p>
           ) : null}
 
           <div className="flex flex-col gap-3 rounded-[18px] border border-border bg-secondary/20 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-2">
-              <InviteCodeFilterButton active={historyFilter === "all"} disabled={historyLoading} onClick={() => handleChangeHistoryFilter("all")}>全部</InviteCodeFilterButton>
-              <InviteCodeFilterButton active={historyFilter === "unused"} disabled={historyLoading} onClick={() => handleChangeHistoryFilter("unused")}>未使用</InviteCodeFilterButton>
-              <InviteCodeFilterButton active={historyFilter === "used"} disabled={historyLoading} onClick={() => handleChangeHistoryFilter("used")}>已使用</InviteCodeFilterButton>
+              <InviteCodeFilterButton active={historyFilter === "all"} disabled={historyLoading} onClick={() => handleChangeHistoryFilter("all")}>{t("inviteCodes.all")}</InviteCodeFilterButton>
+              <InviteCodeFilterButton active={historyFilter === "unused"} disabled={historyLoading} onClick={() => handleChangeHistoryFilter("unused")}>{t("inviteCodes.unused")}</InviteCodeFilterButton>
+              <InviteCodeFilterButton active={historyFilter === "used"} disabled={historyLoading} onClick={() => handleChangeHistoryFilter("used")}>{t("inviteCodes.used")}</InviteCodeFilterButton>
             </div>
             <Button
               type="button"
@@ -353,7 +355,7 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
               onClick={handleExportUnusedInviteCodes}
               disabled={exportingUnused}
             >
-              {exportingUnused ? "导出中..." : "导出未使用邀请码"}
+              {exportingUnused ? t("inviteCodes.exportLoading") : t("inviteCodes.exportUnused")}
             </Button>
           </div>
 
@@ -367,17 +369,17 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
                 onClick={() => void loadPurchasedInviteCodes(historyData?.pagination.page ?? 1)}
                 disabled={historyLoading}
               >
-                重新加载
+                {t("inviteCodes.reload")}
               </Button>
             </div>
           ) : null}
 
           {!historyError && historyLoading && !historyData ? (
-            <p className="rounded-[18px] border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">加载中...</p>
+            <p className="rounded-[18px] border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">{t("inviteCodes.loading")}</p>
           ) : null}
 
           {!historyError && historyData && historyData.items.length === 0 ? (
-            <p className="rounded-[18px] border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">你还没有购买过邀请码。</p>
+            <p className="rounded-[18px] border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">{t("inviteCodes.nonePurchased")}</p>
           ) : null}
 
           {!historyError && historyData && historyData.items.length > 0 ? (
@@ -394,19 +396,19 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
                           className="h-7 rounded-full px-3 text-xs"
                           onClick={() => void handleCopyInviteCode(item.code)}
                         >
-                          复制
+                          {t("inviteCodes.copy")}
                         </Button>
                       </div>
-                      <p className="mt-1 text-xs text-muted-foreground">购买于 {formatDateTime(item.createdAt)}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{t("inviteCodes.purchasedAt", { date: formatDateTime(item.createdAt) })}</p>
                     </div>
                     <span className={item.usedByUsername ? "rounded-full bg-secondary px-3 py-1 text-xs text-foreground" : "rounded-full border border-dashed border-border px-3 py-1 text-xs text-muted-foreground"}>
-                      {item.usedByUsername ? "已使用" : "未使用"}
+                      {item.usedByUsername ? t("inviteCodes.used") : t("inviteCodes.unused")}
                     </span>
                   </div>
 
                   <div className="mt-3 grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
-                    <p>使用用户：{item.usedByUsername ? `@${item.usedByUsername}` : "暂无"}</p>
-                    <p>使用时间：{item.usedAt ? formatDateTime(item.usedAt) : "未使用"}</p>
+                    <p>{t("inviteCodes.usedBy", { username: item.usedByUsername ? `@${item.usedByUsername}` : t("inviteCodes.noUser") })}</p>
+                    <p>{t("inviteCodes.usedAt", { date: item.usedAt ? formatDateTime(item.usedAt) : t("inviteCodes.unused") })}</p>
                   </div>
                 </div>
               ))}
@@ -426,7 +428,7 @@ export function InviteCodePurchaseCard({ enabled, price, priceDescription, point
               className="w-full rounded-full"
               onClick={() => setHistoryOpen(false)}
             >
-              关闭
+              {t("inviteCodes.close")}
             </Button>
           </div>
         </div>
@@ -468,6 +470,7 @@ function InviteCodeHistoryPagination({
   loading: boolean
   onChange: (page: number) => void
 }) {
+  const t = useTranslations("member")
   if (!pagination || pagination.totalPages <= 1) {
     return null
   }
@@ -484,7 +487,7 @@ function InviteCodeHistoryPagination({
           disabled={!pagination.hasPrevPage || loading}
           onClick={() => onChange(pagination.page - 1)}
         >
-          上一页
+          {t("inviteCodes.previous")}
         </Button>
         {tokens.map((token, index) => token === "ellipsis" ? (
           <span key={`ellipsis-${index}`} className="px-1 text-sm text-muted-foreground">...</span>
@@ -507,7 +510,7 @@ function InviteCodeHistoryPagination({
           disabled={!pagination.hasNextPage || loading}
           onClick={() => onChange(pagination.page + 1)}
         >
-          下一页
+          {t("inviteCodes.next")}
         </Button>
       </div>
     </div>

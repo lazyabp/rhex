@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getTranslations } from "next-intl/server"
 import Link from "next/link"
 import { MessageCircle } from "lucide-react"
 import { cookies } from "next/headers"
@@ -62,6 +63,7 @@ import { readSearchParam } from "@/lib/search-params"
 import { getSiteSettings } from "@/lib/site-settings"
 import { BROWSING_PREFERENCES_COOKIE_NAME, resolveBrowsingPreferencesSnapshot } from "@/lib/browsing-preferences"
 import { toAbsoluteSiteUrl } from "@/lib/site-origin"
+import { getLocaleAlternates } from "@/lib/i18n/metadata"
 
 import { getZones } from "@/lib/zones"
 import { getCanonicalPostPath } from "@/lib/post-links"
@@ -105,28 +107,28 @@ function buildUrlSearchParams(
 
 export async function generateMetadata(props: PageProps<"/posts/[slug]">): Promise<Metadata> {
   const params = await props.params;
+  const t = await getTranslations("community")
   const [post, settings] = await Promise.all([getPostSeoBySlug(params.slug), getSiteSettings()])
 
   if (!post) {
     return {
-      title: `帖子不存在 - ${settings.siteName}`,
+      title: `${t("post.notFound")} - ${settings.siteName}`,
     }
   }
 
   const canonicalPath = getCanonicalPostPath(post, { mode: settings.postLinkDisplayMode })
+  const localeAlternates = await getLocaleAlternates(canonicalPath)
 
   return {
     title: `${post.title} - ${settings.siteName}`,
     description: post.description,
-    keywords: buildMetadataKeywords(settings.siteSeoKeywords, [post.title, post.slug, post.description, "帖子", "论坛帖子"]),
-    alternates: {
-      canonical: canonicalPath,
-    },
+    keywords: buildMetadataKeywords(settings.siteSeoKeywords, [post.title, post.slug, post.description, t("post.keywords"), t("post.forumKeywords")]),
+    alternates: localeAlternates,
     openGraph: {
       title: post.title,
       description: post.description,
       type: "article",
-      url: canonicalPath,
+      url: localeAlternates.canonical,
     },
     twitter: {
       card: "summary_large_image",
@@ -139,6 +141,7 @@ export async function generateMetadata(props: PageProps<"/posts/[slug]">): Promi
 
 
 export default async function PostPage(props: PageProps<"/posts/[slug]">) {
+  const t = await getTranslations("community")
   const searchParams = await props.searchParams;
   const params = await props.params;
   const browsingPreferences = resolveBrowsingPreferencesSnapshot((await cookies()).get(BROWSING_PREFERENCES_COOKIE_NAME)?.value)
@@ -418,7 +421,7 @@ export default async function PostPage(props: PageProps<"/posts/[slug]">) {
       })))).filter((result) => result.allowed).map((result) => result.item)
     : ungroupedBoards
   const adminBoardOptions = filteredUngroupedBoards.length > 0
-    ? [...filteredAdminBoardOptions, { zone: "未分区节点", items: filteredUngroupedBoards }]
+    ? [...filteredAdminBoardOptions, { zone: t("post.ungrouped"), items: filteredUngroupedBoards }]
     : filteredAdminBoardOptions
   const normalizedPinScope = displayPost.pinScope === PinScope.NONE
     || displayPost.pinScope === PinScope.BOARD
@@ -546,18 +549,18 @@ export default async function PostPage(props: PageProps<"/posts/[slug]">) {
             <article className="mt-6 mb-4 space-y-6">
             {displayPost.status === "PENDING" ? (
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
-                当前帖子处于<strong>待审核</strong>状态，仅作者和管理员可查看。{displayPost.reviewNote ? `审核备注：${displayPost.reviewNote}` : "管理员审核通过后才会对其他用户可见。"}
+                {t("post.pendingDescription")} {displayPost.reviewNote ? displayPost.reviewNote : t("post.pendingAfterReview")}
               </div>
             ) : null}
 
             {displayPost.status === "OFFLINE" ? (
               <div className="rounded-xl border border-slate-300 bg-slate-50 px-5 py-4 text-sm text-slate-700 dark:border-slate-600 dark:bg-slate-900/60 dark:text-slate-100">
-                当前帖子已<strong>下线</strong>，仅作者和管理员可查看。{displayPost.reviewNote ? `下线原因：${displayPost.reviewNote}` : "暂未填写下线原因。"}
+                {t("post.offlineDescription")} {displayPost.reviewNote ? t("post.offlineReason", { reason: displayPost.reviewNote }) : t("post.offlineNoReason")}
               </div>
             ) : null}
 
             {!canViewRestrictedPost && canViewPublicPost ? (
-              <AccessDeniedCard title="当前帖子暂不可查看" description="该帖子所在节点、分区或帖子本身设置了浏览门槛，未满足条件的用户无法查看帖子正文与互动内容。" reason={mergedViewPermission.message || "当前没有访问权限"} isLoggedIn={Boolean(currentUser)} redirectTarget={`/posts/${params.slug}`} />
+              <AccessDeniedCard title={t("post.deniedTitle")} description={t("post.deniedDescription")} reason={mergedViewPermission.message || t("common.noAccess")} isLoggedIn={Boolean(currentUser)} redirectTarget={`/posts/${params.slug}`} />
             ) : (
 
               <>
@@ -698,7 +701,7 @@ export default async function PostPage(props: PageProps<"/posts/[slug]">) {
                     lastAppendedAt={displayPost.lastAppendedAt}
                     appendixCount={displayPost.appendices?.length ?? 0}
                     offlinePrice={postOfflineMeta?.price.amount ?? 0}
-                    offlinePriceLabel={postOfflineMeta?.price.label ?? "普通用户"}
+                    offlinePriceLabel={postOfflineMeta?.price.label ?? t("post.regularUser")}
                     pointName={postOfflineMeta?.pointName ?? settings.pointName}
                     canOffline={Boolean(postOfflineMeta)}
                   />
@@ -731,11 +734,11 @@ export default async function PostPage(props: PageProps<"/posts/[slug]">) {
                 <Card id="comments" className="scroll-mt-20 sm:scroll-mt-24">
                   <CardHeader>
                     <div className="flex items-center justify-between gap-3">
-                      <CardTitle>回复讨论</CardTitle>
+                      <CardTitle>{t("post.discussion")}</CardTitle>
                       <div className="flex items-center gap-3">
                         <span className="flex items-center gap-1 text-sm font-normal text-muted-foreground">
                           <MessageCircle className="h-4 w-4" />
-                          <span className="tabular-nums" title={`${formatNumber(displayPost.stats.comments)} 回复`}>
+                          <span className="tabular-nums" title={t("post.replyCount", { count: formatNumber(displayPost.stats.comments) })}>
                             {formatCompactNumber(displayPost.stats.comments)}
                           </span>
                         </span>
@@ -747,36 +750,36 @@ export default async function PostPage(props: PageProps<"/posts/[slug]">) {
                   </CardHeader>
                   <CardContent className="space-y-4">
                     {displayPost.status === "LOCKED" ? (
-                      <p className="text-sm text-muted-foreground">帖子已关闭回复，可以继续查看已有讨论。</p>
+                      <p className="text-sm text-muted-foreground">{t("post.closedReplies")}</p>
                     ) : displayPost.status !== "NORMAL" ? (
-                      <p className="text-sm text-muted-foreground">帖子当前不开放公开回复。</p>
+                      <p className="text-sm text-muted-foreground">{t("post.noPublicReplies")}</p>
                     ) : !currentUser && !canViewComments ? (
                       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/30 px-4 py-3">
-                        <p className="text-sm text-muted-foreground">当前站点已关闭游客查看评论，登录后可查看评论并参与回复讨论。</p>
+                        <p className="text-sm text-muted-foreground">{t("post.commentsGuestDisabled")}</p>
                         <div className="flex items-center gap-2">
                           <Link href={buildLoginHrefWithRedirect(postAuthRedirectTarget)}>
-                            <Button type="button" size="sm">登录</Button>
+                            <Button type="button" size="sm">{t("common.login")}</Button>
                           </Link>
                           <Link href={`/register?redirect=${encodeURIComponent(postAuthRedirectTarget)}`}>
-                            <Button type="button" size="sm" variant="outline">注册</Button>
+                            <Button type="button" size="sm" variant="outline">{t("common.register")}</Button>
                           </Link>
                         </div>
                       </div>
                     ) : !currentUser ? (
                       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/30 px-4 py-3">
-                        <p className="text-sm text-muted-foreground">登录后可参与回复讨论。</p>
+                        <p className="text-sm text-muted-foreground">{t("post.loginToReply")}</p>
                         <div className="flex items-center gap-2">
                           <Link href={buildLoginHrefWithRedirect(postAuthRedirectTarget)}>
-                            <Button type="button" size="sm">登录</Button>
+                            <Button type="button" size="sm">{t("common.login")}</Button>
                           </Link>
                           <Link href={`/register?redirect=${encodeURIComponent(postAuthRedirectTarget)}`}>
-                            <Button type="button" size="sm" variant="outline">注册</Button>
+                            <Button type="button" size="sm" variant="outline">{t("common.register")}</Button>
                           </Link>
                         </div>
                       </div>
                     ) : null}
                     {canViewComments && commentResult.total === 0 ? (
-                      <p className="text-sm text-muted-foreground">当前还没有回复，欢迎成为第一个参与讨论的人。</p>
+                      <p className="text-sm text-muted-foreground">{t("post.noReplies")}</p>
                     ) : null}
                     {canViewComments ? (
                       <CommentThread

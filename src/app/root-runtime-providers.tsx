@@ -1,5 +1,7 @@
 import type { Metadata } from "next"
 import { Suspense, type CSSProperties } from "react"
+import { getLocale } from "next-intl/server"
+import { headers } from "next/headers"
 
 import { RhexGlobalSdkBootstrap } from "@/addons-host/client/rhex-global-sdk"
 import { AddonRuntimeProvider } from "@/addons-host/client/addon-runtime-provider"
@@ -27,6 +29,9 @@ import { defaultSiteSettingsCreateInput } from "@/lib/site-settings-defaults"
 import { getConfiguredSiteOrigin } from "@/lib/site-origin"
 import { getSiteSettings } from "@/lib/site-settings"
 import { buildVipNameColorStyleVariables } from "@/lib/vip-name-colors"
+import { getLocalizedSiteSettingOverrides } from "@/lib/i18n/server"
+import { getLocaleAlternates } from "@/lib/i18n/metadata"
+import { RHEX_PATHNAME_HEADER } from "@/lib/request-context-headers"
 
 function serializeCssVariables(style: CSSProperties) {
   const declarations = Object.entries(style)
@@ -46,7 +51,7 @@ function buildMetadataFromSettings(settings: {
   siteName: string
   siteSeoKeywords: string | string[]
   siteSlogan: string
-}): Metadata {
+}, localeAlternates?: { canonical: string; languages: Record<string, string> }): Metadata {
   const rssUrl = "/rss.xml"
   const configuredSiteOrigin = getConfiguredSiteOrigin()
   const resolvedSiteIconPath = resolveSiteIconPath(settings.siteIconPath ?? DEFAULT_SITE_ICON_PATH)
@@ -68,6 +73,10 @@ function buildMetadataFromSettings(settings: {
           shortcut: resolvedSiteIconPath,
         },
     alternates: {
+      ...(localeAlternates ? {
+        canonical: localeAlternates.canonical,
+        languages: localeAlternates.languages,
+      } : {}),
       types: {
         "application/rss+xml": rssUrl,
       },
@@ -76,27 +85,46 @@ function buildMetadataFromSettings(settings: {
 }
 
 export async function generateRootMetadata(): Promise<Metadata> {
-  if (!hasDatabaseUrl()) {
-    return buildMetadataFromSettings({
+  const locale = await getLocale()
+  const requestHeaders = await headers()
+  const pathname = requestHeaders.get(RHEX_PATHNAME_HEADER) ?? "/"
+  const isLocalizedRoute = pathname !== "/admin"
+    && !pathname.startsWith("/admin/")
+    && pathname !== "/api"
+    && !pathname.startsWith("/api/")
+  const localeAlternates = isLocalizedRoute
+    ? await getLocaleAlternates(pathname, locale)
+    : undefined
+  const baseSettings = !hasDatabaseUrl()
+    ? {
       siteDescription: defaultSiteSettingsCreateInput.siteDescription,
       siteIconPath: DEFAULT_SITE_ICON_PATH,
       siteName: defaultSiteSettingsCreateInput.siteName,
       siteSeoKeywords: defaultSiteSettingsCreateInput.siteSeoKeywords,
       siteSlogan: defaultSiteSettingsCreateInput.siteSlogan,
-    })
+    }
+    : await getSiteSettings()
+  const localizedSettings = {
+    ...baseSettings,
+    ...await getLocalizedSiteSettingOverrides(locale),
   }
 
-  return buildMetadataFromSettings(await getSiteSettings())
+  return buildMetadataFromSettings(localizedSettings, localeAlternates)
 }
 
 export async function RootRuntimeProviders({ children }: { children: React.ReactNode }) {
-  const [settings, editorProviders, editorToolbarItems, addonSurfaceOverrides, footerHiddenPaths] = await Promise.all([
+  const [baseSettings, editorProviders, editorToolbarItems, addonSurfaceOverrides, footerHiddenPaths, locale] = await Promise.all([
     getSiteSettings(),
     listAddonEditorProviderDescriptors(),
     listAddonEditorToolbarItemDescriptors(),
     listAddonSurfaceOverrideDescriptors(),
     getPublishedCustomPageFooterHiddenPaths(),
+    getLocale(),
   ])
+  const settings = {
+    ...baseSettings,
+    ...await getLocalizedSiteSettingOverrides(locale),
+  }
   const vipNameColorCss = serializeCssVariables(buildVipNameColorStyleVariables(settings.vipNameColors) as CSSProperties)
   const rhexSession = {
     isAuthenticated: false,

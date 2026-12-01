@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useTranslations } from "next-intl"
 import { CheckCircle2, ChevronLeft, ChevronRight, Compass, Grid2x2, PenSquare, Search } from "lucide-react"
 import { Suspense, useEffect, useMemo, useState } from "react"
 
@@ -43,6 +44,7 @@ export function MobileHeaderQuickActions({
   zones,
   boards,
 }: MobileHeaderQuickActionsProps) {
+  const t = useTranslations("global")
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -137,13 +139,19 @@ export function MobileHeaderQuickActions({
     return boardsWithZone.filter((board) => board.zoneId === selectedZone.id)
   }, [boardsWithZone, normalizedKeyword, selectedZoneSlug, zones])
 
-  const nodeEntryTitle = currentBoard?.name ?? currentZone?.name ?? "切换节点"
+  const nodeEntryTitle = currentBoard?.name ?? currentZone?.name ?? t("mobile.switchNode")
   const nodeEntryDescription = currentBoard?.zone
-    ? `${currentBoard.zone.name} · 当前节点`
+    ? `${currentBoard.zone.name} · ${t("mobile.currentNode")}`
     : currentZone
-      ? "当前分区"
-      : "浏览分区与节点"
-  const checkInLabel = !isLoggedIn ? "登录后签到" : checkedInToday ? "今日已签到" : loading ? "签到中..." : "立即签到"
+      ? t("mobile.currentZone")
+      : t("mobile.browseNodes")
+  const checkInLabel = !isLoggedIn
+    ? t("mobile.loginToCheckIn")
+    : checkedInToday
+      ? t("mobile.checkedInToday")
+      : loading
+        ? t("mobile.checkingIn")
+        : t("mobile.checkInNow")
 
   async function handleCheckIn() {
     if (!isLoggedIn) {
@@ -167,17 +175,17 @@ export function MobileHeaderQuickActions({
       const result = await response.json()
 
       if (!response.ok) {
-        toast.error(result.message ?? "签到失败", "签到失败")
+        toast.error(result.message ?? t("mobile.checkInFailed"), t("mobile.checkInFailed"))
         return
       }
 
       setCheckedInToday(true)
-      toast.success(result.message ?? "签到成功", "签到成功")
+      toast.success(t("mobile.checkInSucceeded"), t("mobile.checkInSucceeded"))
       setNavOpen(false)
       await refresh()
       router.refresh()
     } catch {
-      toast.error("签到失败，请稍后再试", "签到失败")
+      toast.error(t("mobile.checkInFailedRetry"), t("mobile.checkInFailed"))
     } finally {
       setLoading(false)
     }
@@ -195,8 +203,8 @@ export function MobileHeaderQuickActions({
             setSearchOpen(false)
             setNavOpen(true)
           }}
-          aria-label="打开移动导航"
-          title="打开移动导航"
+          aria-label={t("mobile.openNavigation")}
+          title={t("mobile.openNavigation")}
         >
           <Grid2x2 className="h-4 w-4" />
           {isLoggedIn && !checkedInToday ? (
@@ -213,8 +221,8 @@ export function MobileHeaderQuickActions({
             setNavOpen(false)
             setSearchOpen(true)
           }}
-          aria-label="打开搜索"
-          title="打开搜索"
+          aria-label={t("mobile.openSearch")}
+          title={t("mobile.openSearch")}
         >
           <Search className="h-4 w-4" />
         </Button>
@@ -224,24 +232,24 @@ export function MobileHeaderQuickActions({
         open={navOpen}
         onClose={() => setNavOpen(false)}
         size="lg"
-        title={view === "main" ? "导航" : "切换节点"}
-        description={view === "main" ? "快捷访问发帖、签到、应用入口和节点导航。" : "按分区浏览节点，也可以直接搜索。"}
+        title={view === "main" ? t("mobile.navigation") : t("mobile.switchNode")}
+        description={view === "main" ? t("mobile.navigationDescription") : t("mobile.nodesDescription")}
         showHeaderCloseButton={false}
         footer={(
           view === "nodes" ? (
             <div className="flex justify-between gap-3">
               <Button type="button" variant="ghost" onClick={() => setView("main")}>
                 <ChevronLeft className="h-4 w-4" />
-                返回
+                {t("mobile.back")}
               </Button>
               <Button type="button" variant="ghost" onClick={() => setNavOpen(false)}>
-                关闭
+                {t("mobile.close")}
               </Button>
             </div>
           ) : (
             <div className="flex justify-end">
               <Button type="button" variant="ghost" onClick={() => setNavOpen(false)}>
-                关闭
+                {t("mobile.close")}
               </Button>
             </div>
           )
@@ -266,7 +274,7 @@ export function MobileHeaderQuickActions({
 
             <section className="space-y-2">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">快捷操作</h3>
+                <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t("mobile.quickActions")}</h3>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <Link
@@ -276,9 +284,9 @@ export function MobileHeaderQuickActions({
                 >
                   <div className="flex items-center gap-2 text-sm font-medium">
                     <PenSquare className="h-4 w-4 text-muted-foreground" />
-                    <span>发帖</span>
+                    <span>{t("mobile.createPost")}</span>
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">{isLoggedIn ? "发布新的主题内容" : "登录后即可发帖"}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{isLoggedIn ? t("mobile.publishTopic") : t("mobile.loginToPost")}</p>
                 </Link>
 
                 <button
@@ -294,7 +302,7 @@ export function MobileHeaderQuickActions({
                 >
                   <div className="flex items-center gap-2 text-sm font-medium">
                     <CheckCircle2 className={checkedInToday ? "h-4 w-4 text-emerald-600" : "h-4 w-4 text-muted-foreground"} />
-                    <span>签到</span>
+                    <span>{t("mobile.checkIn")}</span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">{checkInLabel}</p>
                 </button>
@@ -303,7 +311,7 @@ export function MobileHeaderQuickActions({
 
             {visibleAppLinks.length > 0 ? (
               <section className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">应用入口</h3>
+                <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t("mobile.appEntrances")}</h3>
                 <div className="grid grid-cols-2 gap-2">
                   {visibleAppLinks.map((item) => {
                     const isExternal = /^https?:\/\//i.test(item.href)
@@ -335,7 +343,7 @@ export function MobileHeaderQuickActions({
               <Input
                 value={keyword}
                 onChange={(event) => setKeyword(event.target.value)}
-                placeholder="搜索分区或节点..."
+                placeholder={t("mobile.searchNodesPlaceholder")}
                 className="h-10 rounded-full bg-muted/50 pl-10 pr-4 text-sm"
                 type="search"
               />
@@ -363,7 +371,7 @@ export function MobileHeaderQuickActions({
             <div className="max-h-[52vh] space-y-2 overflow-y-auto pr-1">
               {visibleBoards.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-                  没找到匹配的节点。
+                  {t("mobile.noNodesFound")}
                 </div>
               ) : null}
 
@@ -383,9 +391,9 @@ export function MobileHeaderQuickActions({
                           <LevelIcon icon={board.icon} className="h-4 w-4 text-base" svgClassName="[&>svg]:block" />
                           <p className="truncate text-sm font-medium text-foreground">{board.name}</p>
                         </div>
-                        <p className="mt-1 text-xs text-muted-foreground">{board.zone?.name ?? "未分区节点"}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{board.zone?.name ?? t("mobile.ungroupedNode")}</p>
                       </div>
-                      {isActive ? <span className="shrink-0 rounded-full bg-foreground px-2.5 py-1 text-[10px] font-medium text-background">当前</span> : null}
+                      {isActive ? <span className="shrink-0 rounded-full bg-foreground px-2.5 py-1 text-[10px] font-medium text-background">{t("mobile.current")}</span> : null}
                     </div>
                   </Link>
                 )
@@ -400,8 +408,8 @@ export function MobileHeaderQuickActions({
         onClose={() => setSearchOpen(false)}
         size="lg"
         hideHeaderCloseButtonOnMobile
-        title={search.enabled ? "搜索" : "外部搜索"}
-        description={search.enabled ? "搜索帖子、节点与作者内容。" : "站内搜索已关闭，输入关键词后可继续使用外部搜索引擎查找本站内容。"}
+        title={search.enabled ? t("mobile.search") : t("mobile.externalSearch")}
+        description={search.enabled ? t("mobile.searchDescription") : t("mobile.externalSearchDescription")}
       >
         <div className="space-y-4">
           <Suspense fallback={<div className="h-12 rounded-2xl border border-border bg-muted/50" aria-hidden="true" />}>
@@ -415,8 +423,8 @@ export function MobileHeaderQuickActions({
           </Suspense>
           <p className="text-sm text-muted-foreground">
             {search.enabled
-              ? "输入关键词后会跳转到搜索结果页。"
-              : "输入关键词后，可继续使用外部搜索引擎搜索本站内容。"}
+              ? t("mobile.searchRedirectHint")
+              : t("mobile.externalSearchHint")}
           </p>
         </div>
       </Modal>

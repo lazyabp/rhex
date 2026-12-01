@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { ThumbsUp } from "lucide-react"
 
 import { toast } from "@/components/ui/toast"
+import { useTranslations } from "next-intl"
 
 interface CommentLikeButtonProps {
   commentId: string
@@ -13,6 +14,7 @@ interface CommentLikeButtonProps {
 }
 
 export function CommentLikeButton({ commentId, initialCount, initialLiked = false }: CommentLikeButtonProps) {
+  const t = useTranslations("community")
   const router = useRouter()
   const [count, setCount] = useState(initialCount)
   const [liked, setLiked] = useState(initialLiked)
@@ -22,8 +24,8 @@ export function CommentLikeButton({ commentId, initialCount, initialLiked = fals
     <div className="flex items-center gap-2">
       <button
         type="button"
-        title={liked ? "取消点赞" : "点赞"}
-        aria-label={liked ? "取消点赞" : "点赞"}
+        title={liked ? t("comment.unlike") : t("comment.like")}
+        aria-label={liked ? t("comment.unlike") : t("comment.like")}
         disabled={isPending}
         className={liked ? "inline-flex items-center gap-1 text-primary" : "inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"}
         onClick={() => {
@@ -35,14 +37,14 @@ export function CommentLikeButton({ commentId, initialCount, initialLiked = fals
             })
             const result = await response.json()
             if (!response.ok) {
-              toast.error(result.message ?? "点赞失败", "评论点赞失败")
+              toast.error(result.message ?? t("comment.likeFailed"), t("comment.likeActionFailed"))
               return
             }
             const nextLiked = Boolean(result.data?.liked)
             setLiked(nextLiked)
             setCount((current) => current + (nextLiked ? 1 : -1))
             router.refresh()
-            toast.success(result.message ?? (nextLiked ? "点赞成功" : "已取消点赞"), nextLiked ? "点赞成功" : "取消点赞成功")
+            toast.success(result.message ?? (nextLiked ? t("comment.likeSuccess") : t("comment.unlikeSuccess")), nextLiked ? t("comment.likeSuccess") : t("comment.unlikeSuccess"))
           })
         }}
       >

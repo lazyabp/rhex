@@ -3,6 +3,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useLocale, useTranslations } from "next-intl"
 import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Heart, Plus, RotateCcw, Settings, Star, Trophy, Users, Wallet, X } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
@@ -18,7 +19,7 @@ import { VipBadge } from "@/components/vip/vip-badge"
 import { Button } from "@/components/ui/rbutton"
 import { toast } from "@/components/ui/toast"
 import { getCheckInMakeUpEarliestDateKey } from "@/lib/check-in-policy"
-import { getLocalDateKey, getMonthKey, getMonthTitle } from "@/lib/date-key"
+import { getLocalDateKey, getMonthKey } from "@/lib/date-key"
 import { buildLoginHrefWithRedirect } from "@/lib/auth-redirect"
 import { formatCompactNumber, formatCompactPointValue, formatNumber } from "@/lib/formatters"
 import { resolveSiteIconPath } from "@/lib/site-branding"
@@ -129,19 +130,23 @@ function resolveCurrentMakeUpPrice(user: SidebarUserCardData) {
   return user.checkInVip1MakeUpCardPrice ?? user.checkInVipMakeUpCardPrice ?? 0
 }
 
-function getDefaultRoleBadgeConfig(role?: SidebarUserCardData["role"]) {
+function getDefaultRoleBadgeConfig(
+  role: SidebarUserCardData["role"] | undefined,
+  administratorLabel: string,
+  moderatorLabel: string,
+) {
   if (role === "ADMIN") {
     return {
-      label: "管理员",
-      title: "管理员",
+      label: administratorLabel,
+      title: administratorLabel,
       className: "bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-200",
     }
   }
 
   if (role === "MODERATOR") {
     return {
-      label: "版主",
-      title: "版主",
+      label: moderatorLabel,
+      title: moderatorLabel,
       className: "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-200",
     }
   }
@@ -179,14 +184,16 @@ function getRoleBadgeToneClassName(roleBadge: PublicUserRoleBadge) {
 
 function getRoleBadgeConfig(
   roleBadge: SidebarUserCardData["roleBadge"] | undefined,
-  role?: SidebarUserCardData["role"],
+  role: SidebarUserCardData["role"] | undefined,
+  administratorLabel: string,
+  moderatorLabel: string,
 ) {
   if (roleBadge === null) {
     return null
   }
 
   if (roleBadge === undefined) {
-    return getDefaultRoleBadgeConfig(role)
+    return getDefaultRoleBadgeConfig(role, administratorLabel, moderatorLabel)
   }
 
   return {
@@ -232,17 +239,15 @@ type CheckInState = {
 
 function CalendarPendingStatusIcon({
   type,
-  pointName,
-  makeUpPrice,
+  label,
 }: {
   type: "today" | "make-up"
-  pointName: string
-  makeUpPrice: number
+  label: string
 }) {
   if (type === "today") {
     return (
       <span
-        aria-label="今天可签到"
+        aria-label={label}
         className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-200"
       >
         <span className="size-1.5 rounded-full bg-current" />
@@ -252,7 +257,7 @@ function CalendarPendingStatusIcon({
 
   return (
     <span
-      aria-label={`可补签，需 ${formatCompactPointValue(makeUpPrice)} ${pointName}`}
+      aria-label={label}
       className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-200"
     >
       <Wallet className="h-2.5 w-2.5" />
@@ -260,7 +265,11 @@ function CalendarPendingStatusIcon({
   )
 }
 
-export function SidebarUserCard({ user, createPostHref = "/write", siteName = "知识型兴趣社区", siteDescription = "把时间浪费在你真正热爱的事情上。这里更适合持续浏览、慢慢讨论、围绕兴趣沉淀长期内容。", siteLogoPath, siteIconPath }: { user: SidebarUserCardData | null; createPostHref?: string; siteName?: string; siteDescription?: string; siteLogoPath?: string | null; siteIconPath?: string | null }) {
+export function SidebarUserCard({ user, createPostHref = "/write", siteName, siteDescription, siteLogoPath, siteIconPath }: { user: SidebarUserCardData | null; createPostHref?: string; siteName?: string; siteDescription?: string; siteLogoPath?: string | null; siteIconPath?: string | null }) {
+  const t = useTranslations("homeSidebar")
+  const locale = useLocale()
+  const resolvedSiteName = siteName ?? t("defaultSiteName")
+  const resolvedSiteDescription = siteDescription ?? t("defaultSiteDescription")
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -335,7 +344,7 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
       }
 
       if (!response.ok) {
-        toast.error(result.message ?? "签到日历加载失败", "加载失败")
+        toast.error(result.message ?? t("calendarLoadFailed"), t("loadFailed"))
         return
       }
 
@@ -373,13 +382,13 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
       if (calendarRequestIdRef.current !== requestId) {
         return
       }
-      toast.error("签到日历加载失败，请稍后再试", "加载失败")
+      toast.error(t("calendarLoadFailed"), t("loadFailed"))
     } finally {
       if (calendarRequestIdRef.current === requestId) {
         setCalendarLoading(false)
       }
     }
-  }, [currentCheckInStreak, maxCheckInStreak, syncCheckInState])
+  }, [currentCheckInStreak, maxCheckInStreak, syncCheckInState, t])
 
   useEffect(() => {
     if (!calendarOpen || !currentUser?.checkInEnabled) {
@@ -405,7 +414,7 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
           <div className="flex items-center gap-3">
             {siteLogoPath ? (
               <div className="relative h-10 w-10 overflow-hidden rounded-xl border border-border bg-background">
-                <Image src={siteLogoPath} alt={`${siteName} Logo`} fill sizes="40px" unoptimized className="object-contain p-1.5" />
+                <Image src={siteLogoPath} alt={t("siteLogoAlt", { siteName: resolvedSiteName })} fill sizes="40px" unoptimized className="object-contain p-1.5" />
               </div>
             ) : (
               <div className="flex h-10 w-10 items-center justify-center rounded-xl">
@@ -413,19 +422,19 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
               </div>
             )}
             <div>
-              <h3 className="text-sm font-semibold">{siteName}</h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">登录后即可签到、查看积分与快捷发帖</p>
+              <h3 className="text-sm font-semibold">{resolvedSiteName}</h3>
+              <p className="mt-1 text-[11px] text-muted-foreground">{t("loginCheckInHint")}</p>
             </div>
           </div>
         </div>
         <div className="space-y-3 p-4">
-          <p className="text-sm leading-6 text-muted-foreground">{siteDescription}</p>
+          <p className="text-sm leading-6 text-muted-foreground">{resolvedSiteDescription}</p>
           <div className="grid grid-cols-2 gap-2 border-t border-border/80 pt-3">
             <Link href={loginHref} className="block">
-              <Button className="h-9 w-full rounded-lg">登录</Button>
+              <Button className="h-9 w-full rounded-lg">{t("login")}</Button>
             </Link>
             <Link href="/register" className="block">
-              <Button variant="outline" className="h-9 w-full rounded-lg">注册</Button>
+              <Button variant="outline" className="h-9 w-full rounded-lg">{t("register")}</Button>
             </Link>
           </div>
         </div>
@@ -435,7 +444,7 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
 
   const safeUser = currentUser
   const displayName = safeUser.displayName ?? safeUser.nickname ?? safeUser.username
-  const pointName = safeUser.pointName ?? "积分"
+  const pointName = safeUser.pointName ?? t("pointNameFallback")
   const vipActive = isVipActive(safeUser)
 
   function upsertCalendarEntry(entry: CheckInCalendarEntry) {
@@ -456,7 +465,12 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
     })
   }
 
-  const roleBadge = getRoleBadgeConfig(safeUser.roleBadge, safeUser.role)
+  const roleBadge = getRoleBadgeConfig(
+    safeUser.roleBadge,
+    safeUser.role,
+    t("administratorRole"),
+    t("moderatorRole"),
+  )
   const isRestrictedUser = safeUser.status === "BANNED" || safeUser.status === "MUTED"
   const effectiveMakeUpPrice = resolveCurrentMakeUpPrice(safeUser)
   const normalMakeUpPrice = calendarData?.normalMakeUpPrice ?? (safeUser.checkInMakeUpCardPrice ?? 0)
@@ -466,14 +480,25 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
   const makeUpEnabled = calendarData?.makeUpEnabled ?? safeUser.checkInMakeUpEnabled ?? true
   const makeUpOldestDayLimit = calendarData?.makeUpOldestDayLimit ?? safeUser.checkInMakeUpOldestDayLimit ?? 0
   const checkInRewardDescription = vipActive
-    ? `当前按 VIP${getVipLevel(safeUser)} 奖励发放`
-    : "当前按普通用户奖励发放"
+    ? t("checkInRewardVip", { level: getVipLevel(safeUser) })
+    : t("checkInRewardRegular")
   const makeUpPriceDescription = vipActive
-    ? `当前按 VIP${getVipLevel(safeUser)} 价结算，普通 ${formatCompactPointValue(normalMakeUpPrice)} / VIP1 ${formatCompactPointValue(vip1MakeUpPrice)} / VIP2 ${formatCompactPointValue(vip2MakeUpPrice)} / VIP3 ${formatCompactPointValue(vip3MakeUpPrice)}`
-    : `普通账号价 ${formatCompactPointValue(normalMakeUpPrice)}，VIP1 ${formatCompactPointValue(vip1MakeUpPrice)} / VIP2 ${formatCompactPointValue(vip2MakeUpPrice)} / VIP3 ${formatCompactPointValue(vip3MakeUpPrice)}`
+    ? t("makeUpPriceVip", {
+        level: getVipLevel(safeUser),
+        normal: formatCompactPointValue(normalMakeUpPrice),
+        vip1: formatCompactPointValue(vip1MakeUpPrice),
+        vip2: formatCompactPointValue(vip2MakeUpPrice),
+        vip3: formatCompactPointValue(vip3MakeUpPrice),
+      })
+    : t("makeUpPriceRegular", {
+        normal: formatCompactPointValue(normalMakeUpPrice),
+        vip1: formatCompactPointValue(vip1MakeUpPrice),
+        vip2: formatCompactPointValue(vip2MakeUpPrice),
+        vip3: formatCompactPointValue(vip3MakeUpPrice),
+      })
   const checkInStreakDescription = (calendarData?.makeUpCountsTowardStreak ?? safeUser.checkInMakeUpCountsTowardStreak)
-    ? "补签会计入连续签到"
-    : "补签不会计入连续签到"
+    ? t("makeUpCountsStreak")
+    : t("makeUpDoesNotCountStreak")
   const activeRewardLabel = formatRewardRangeLabel(
     calendarData?.checkInRewardText ?? safeUser.checkInRewardText,
     calendarData?.checkInReward ?? safeUser.checkInReward,
@@ -484,8 +509,8 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
   const hasCalendarDataForMonth = calendarData?.month === calendarMonth
   const showCalendarSkeleton = calendarLoading && !hasCalendarDataForMonth
   const checkInButtonTooltip = checkedInToday
-    ? `今日已完成签到，${checkInRewardDescription}`
-    : `点击可获得 ${activeRewardLabel}，${checkInRewardDescription}`
+    ? t("checkInTooltipDone", { rewardInfo: checkInRewardDescription })
+    : t("checkInTooltipReward", { reward: activeRewardLabel, rewardInfo: checkInRewardDescription })
 
   function handleOpenCalendar() {
     if (!hasCalendarDataForMonth) {
@@ -520,7 +545,7 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
       })
       const result = await response.json()
       if (!response.ok) {
-        toast.error(result.message ?? "签到失败", "签到失败")
+        toast.error(result.message ?? t("checkInFailed"), t("checkInFailed"))
         return
       }
 
@@ -532,7 +557,7 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
         maxCheckInStreak: result.data?.maxStreak ?? maxCheckInStreak,
       })
       if (result.data?.alreadyCheckedIn) {
-        toast.success(result.message ?? "今天已经签到过了", "签到提示")
+        toast.success(result.message ?? t("checkInAlreadyDone"), t("checkInHintTitle"))
         void loadCalendar(calendarMonth)
         void refreshCurrentUser()
         router.refresh()
@@ -545,7 +570,7 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
         makeUpCost: 0,
         createdAt: new Date().toISOString(),
       })
-      toast.success(result.message ?? "签到成功", "签到成功")
+      toast.success(result.message ?? t("checkInSuccess"), t("checkInSuccessTitle"))
       void loadCalendar(calendarMonth)
       void refreshCurrentUser()
       router.refresh()
@@ -569,9 +594,16 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
 
     try {
       const confirmed = await showConfirm({
-        title: "确认补签",
-        description: `确认补签 ${date} 吗？\n${makeUpPrice > 0 ? `需消耗：${formatCompactPointValue(makeUpPrice)} ${pointName}` : "本次补签免费"}\n可获得：${rewardLabel}\n${checkInStreakDescription}`,
-        confirmText: "确认补签",
+        title: t("confirmMakeUpTitle"),
+        description: t("confirmMakeUpDescription", {
+          date,
+          costInfo: makeUpPrice > 0
+            ? t("confirmMakeUpCost", { amount: formatCompactPointValue(makeUpPrice), pointName })
+            : t("makeUpFree"),
+          reward: rewardLabel,
+          streakInfo: checkInStreakDescription,
+        }),
+        confirmText: t("confirmMakeUpReward"),
       })
 
       if (!confirmed) {
@@ -588,7 +620,7 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
         })
         const result = await response.json()
         if (!response.ok) {
-          toast.error(result.message ?? "补签失败", "补签失败")
+          toast.error(result.message ?? t("makeUpFailed"), t("makeUpFailed"))
           return
         }
 
@@ -609,7 +641,7 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
           makeUpCost,
           createdAt: new Date().toISOString(),
         })
-        toast.success(result.message ?? "补签成功", "补签成功")
+        toast.success(result.message ?? t("makeUpSuccess"), t("makeUpSuccess"))
         void loadCalendar(calendarMonth)
         void refreshCurrentUser()
         router.refresh()
@@ -655,7 +687,7 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
             </div>
             <Link
               href="/settings"
-              aria-label="前往设置"
+              aria-label={t("settings")}
               className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <Settings className="h-4 w-4" />
@@ -665,10 +697,10 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
 
         <div className="space-y-3.5 p-4">
           <div className="grid grid-cols-4 gap-1.5">
-            <InlineStatBlock label="收藏" value={currentUser.favoriteCount} icon={<Star className="h-3 w-3" />} href="/settings?tab=post-management&postTab=favorites" />
-            <InlineStatBlock label="内容" value={currentUser.postCount} icon={<Plus className="h-3 w-3" />} href="/settings?tab=post-management&postTab=posts" />
-            <InlineStatBlock label="获赞" value={currentUser.receivedLikeCount} icon={<Heart className="h-3 w-3" />} />
-            <InlineStatBlock label="粉丝" value={currentUser.followerCount} icon={<Users className="h-3 w-3" />} href="/settings?tab=follows&followTab=followers" />
+            <InlineStatBlock label={t("favorites")} value={currentUser.favoriteCount} icon={<Star className="h-3 w-3" />} href="/settings?tab=post-management&postTab=favorites" />
+            <InlineStatBlock label={t("content")} value={currentUser.postCount} icon={<Plus className="h-3 w-3" />} href="/settings?tab=post-management&postTab=posts" />
+            <InlineStatBlock label={t("likes")} value={currentUser.receivedLikeCount} icon={<Heart className="h-3 w-3" />} />
+            <InlineStatBlock label={t("followers")} value={currentUser.followerCount} icon={<Users className="h-3 w-3" />} href="/settings?tab=follows&followTab=followers" />
           </div>
 
           <div className="flex items-center justify-between gap-3">
@@ -688,7 +720,7 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
                 onClick={handleOpenCalendar}
               >
                 <CalendarDays className="h-4 w-4" />
-                {checkedInToday ? "已签到" : "签到"}
+                {checkedInToday ? t("checkedIn") : t("checkIn")}
               </Button>
             ) : null}
           </div>
@@ -697,7 +729,7 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
             <Link href={createPostHref} className="block col-span-2">
               <Button className="h-9 w-full gap-1.5 rounded-lg text-xs">
                 <Plus className="h-3.5 w-3.5" />
-                创建主题
+                {t("createTopic")}
               </Button>
             </Link>
           </div>
@@ -708,8 +740,12 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
         open={calendarOpen}
         onClose={() => setCalendarOpen(false)}
         size="md"
-        title="签到日历"
-        description={`连续签到:${currentCheckInStreak}天，最长连续:${Math.max(maxCheckInStreak, currentCheckInStreak)}天，${checkInStreakDescription}`}
+        title={t("calendarTitle")}
+        description={t("calendarDescription", {
+          current: currentCheckInStreak,
+          longest: Math.max(maxCheckInStreak, currentCheckInStreak),
+          streakInfo: checkInStreakDescription,
+        })}
         hideHeaderCloseButtonOnMobile
       >
         <div className="space-y-3">
@@ -717,11 +753,13 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
 
           <div className="flex flex-col gap-3 rounded-xl border border-border p-4 md:flex-row md:items-center md:justify-between">
             <div className="flex w-full items-center justify-center gap-2 md:w-auto md:justify-start">
-              <Button type="button" variant="outline" className="h-9 rounded-lg px-3" onClick={() => changeCalendarMonth(-1)}>
+              <Button type="button" variant="outline" className="h-9 rounded-lg px-3" aria-label={t("previousMonth")} onClick={() => changeCalendarMonth(-1)}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <div className="min-w-[120px] text-center text-sm font-semibold">{getMonthTitle(calendarMonth)}</div>
-              <Button type="button" variant="outline" className="h-9 rounded-lg px-3" onClick={() => changeCalendarMonth(1)} disabled={calendarMonth >= getMonthKey()}>
+              <div className="min-w-[120px] text-center text-sm font-semibold">
+                {new Intl.DateTimeFormat(locale, { year: "numeric", month: "long" }).format(new Date(`${calendarMonth}-01T00:00:00`))}
+              </div>
+              <Button type="button" variant="outline" className="h-9 rounded-lg px-3" aria-label={t("nextMonth")} onClick={() => changeCalendarMonth(1)} disabled={calendarMonth >= getMonthKey()}>
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
@@ -735,9 +773,9 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
                   {checkedInToday ? (
                     <span className="inline-flex items-center gap-1">
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      已签到
+                      {t("checkInDone")}
                     </span>
-                  ) : loading ? "签到中..." : "签到"}
+                  ) : loading ? t("checkingIn") : t("checkIn")}
                 </Button>
               </Tooltip>
               <Button
@@ -746,38 +784,46 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
                 className="size-8 shrink-0 rounded-lg p-0 sm:h-9 sm:w-9"
                 onClick={() => void loadCalendar(calendarMonth)}
                 disabled={calendarLoading}
-                aria-label={calendarLoading ? "签到日历加载中" : "刷新签到日历"}
-                title={calendarLoading ? "签到日历加载中" : "刷新签到日历"}
+                aria-label={calendarLoading ? t("refreshCalendarLoading") : t("refreshCalendar")}
+                title={calendarLoading ? t("refreshCalendarLoading") : t("refreshCalendar")}
               >
                 <RotateCcw className={cn("h-3.5 w-3.5", calendarLoading && "animate-spin")} />
-                <span className="sr-only">{calendarLoading ? "加载中" : "刷新"}</span>
+                <span className="sr-only">{calendarLoading ? t("loading") : t("refresh")}</span>
               </Button>
               <Link
                 href="/leaderboards/check-in"
-                aria-label="签到排行榜"
-                title="签到排行榜"
+                aria-label={t("checkInLeaderboard")}
+                title={t("checkInLeaderboard")}
                 className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border transition-colors hover:bg-accent hover:text-foreground sm:h-9 sm:w-9"
               >
                 <Trophy className="h-3.5 w-3.5" />
-                <span className="sr-only">签到排行榜</span>
+                <span className="sr-only">{t("checkInLeaderboard")}</span>
               </Link>
               <Button
                 type="button"
                 variant="ghost"
                 className="size-8 shrink-0 rounded-lg p-0 sm:hidden"
                 onClick={() => setCalendarOpen(false)}
-                aria-label="关闭签到日历"
-                title="关闭签到日历"
+                aria-label={t("closeCalendar")}
+                title={t("closeCalendar")}
               >
                 <X className="h-3.5 w-3.5" />
-                <span className="sr-only">关闭</span>
+                <span className="sr-only">{t("close")}</span>
               </Button>
             </div>
           </div>
 
           <div className="rounded-xl border border-border p-3">
             <div className="mb-2 grid grid-cols-7 gap-1 text-center text-[11px] text-muted-foreground sm:text-xs">
-              {['日', '一', '二', '三', '四', '五', '六'].map((label) => (
+              {[
+                t("weekdaySunday"),
+                t("weekdayMonday"),
+                t("weekdayTuesday"),
+                t("weekdayWednesday"),
+                t("weekdayThursday"),
+                t("weekdayFriday"),
+                t("weekdaySaturday"),
+              ].map((label) => (
                 <div key={label}>{label}</div>
               ))}
             </div>
@@ -810,16 +856,32 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
                   const withinMakeUpWindow = !earliestMakeUpDate || activeDate >= earliestMakeUpDate
                   const canMakeUp = !entry && isPast && Boolean(currentUser.checkInEnabled) && makeUpEnabled && withinMakeUpWindow
                   const cellTooltip = entry
-                    ? `${activeDate} 获得 ${formatCompactPointValue(entry.reward)} ${pointName}${entry.makeUpCost > 0 ? `，消耗 ${formatCompactPointValue(entry.makeUpCost)} ${pointName}` : ""}`
+                    ? entry.makeUpCost > 0
+                      ? t("calendarEntryWithCost", {
+                          date: activeDate,
+                          reward: formatCompactPointValue(entry.reward),
+                          pointName,
+                          cost: formatCompactPointValue(entry.makeUpCost),
+                        })
+                      : t("calendarEntry", {
+                          date: activeDate,
+                          reward: formatCompactPointValue(entry.reward),
+                          pointName,
+                        })
                     : isToday
-                      ? `${activeDate} 可签到，预计获得 ${activeRewardLabel}`
+                      ? t("calendarExpected", { date: activeDate, reward: activeRewardLabel })
                       : !isPast || !currentUser.checkInEnabled
                         ? undefined
                         : !makeUpEnabled
-                          ? "补签功能未开启"
+                          ? t("makeUpDisabled")
                           : !withinMakeUpWindow
-                            ? `当前仅允许补签 ${earliestMakeUpDate}（含）之后的历史日期`
-                            : `${activeDate} 可补签，需 ${formatCompactPointValue(calendarData?.makeUpPrice ?? effectiveMakeUpPrice)} ${pointName}。${makeUpPriceDescription}`
+                            ? t("makeUpWindow", { date: earliestMakeUpDate })
+                            : t("calendarMakeUpRequired", {
+                                date: activeDate,
+                                price: formatCompactPointValue(calendarData?.makeUpPrice ?? effectiveMakeUpPrice),
+                                pointName,
+                                priceDescription: makeUpPriceDescription,
+                              })
 
                   const cellButton = (
                     <button
@@ -859,14 +921,15 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
                           ) : canMakeUp ? (
                             <CalendarPendingStatusIcon
                               type="make-up"
-                              pointName={pointName}
-                              makeUpPrice={calendarData?.makeUpPrice ?? effectiveMakeUpPrice}
+                              label={t("calendarMakeUpAvailable", {
+                                price: formatCompactPointValue(calendarData?.makeUpPrice ?? effectiveMakeUpPrice),
+                                pointName,
+                              })}
                             />
                           ) : isToday ? (
                             <CalendarPendingStatusIcon
                               type="today"
-                              pointName={pointName}
-                              makeUpPrice={calendarData?.makeUpPrice ?? effectiveMakeUpPrice}
+                              label={t("calendarTodayAvailable")}
                             />
                           ) : null}
                         </div>

@@ -4,27 +4,30 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { buildFaqMetadata } from "@/lib/faq"
 import { getLevelDefinitions } from "@/lib/level-system"
 import { getSiteSettings } from "@/lib/site-settings"
+import { getTranslations } from "next-intl/server"
 
 export async function generateMetadata() {
-  return buildFaqMetadata("等级系统", "查看等级系统的成长条件、升级逻辑和全部等级定义。")
+  const t = await getTranslations("publicPages")
+  return buildFaqMetadata(t("faq.metadata.levelsTitle"), t("faq.metadata.levelsDescription"))
 }
 
 export default async function LevelSystemFaqPage() {
+  const t = await getTranslations("publicPages")
   const [levels, settings] = await Promise.all([getLevelDefinitions(), getSiteSettings()])
 
   return (
     <FaqPageFrame
       currentPath="/faq/level-system"
-      eyebrow="Level System"
-      title="等级系统"
-      description={`等级是社区长期成长体系，核心依据是签到、发帖、回复和获赞。它和 ${settings.pointName} 不是一回事，更多承担“资格门槛”和“成长身份”的作用。`}
+      eyebrow={t("faq.levels.eyebrow")}
+      title={t("faq.levels.title")}
+      description={t("faq.levels.description", { pointName: settings.pointName })}
     >
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {[
-          { title: "签到天数", description: "签到会累计成长进度，决定长期活跃度。" },
-          { title: "发帖数量", description: "公开发帖数量会计入等级升级条件。" },
-          { title: "回复数量", description: "参与讨论的回复总数会推动等级成长。" },
-          { title: "获赞数量", description: "收到的点赞总数也会参与等级判断。" },
+          { title: t("faq.levels.checkIn"), description: t("faq.levels.checkInDescription") },
+          { title: t("faq.levels.postCount"), description: t("faq.levels.postCountDescription") },
+          { title: t("faq.levels.replyCount"), description: t("faq.levels.replyCountDescription") },
+          { title: t("faq.levels.likes"), description: t("faq.levels.likesDescription") },
         ].map((item) => (
           <Card key={item.title}>
             <CardContent className="p-5">
@@ -37,19 +40,19 @@ export default async function LevelSystemFaqPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>当前站点等级表</CardTitle>
+          <CardTitle>{t("faq.levels.currentTable")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="min-w-full border-collapse text-sm">
               <thead className="bg-secondary/40 text-left text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3">等级</th>
-                  <th className="px-4 py-3">名称</th>
-                  <th className="px-4 py-3">签到天数</th>
-                  <th className="px-4 py-3">发帖数</th>
-                  <th className="px-4 py-3">回复数</th>
-                  <th className="px-4 py-3">获赞数</th>
+                  <th className="px-4 py-3">{t("faq.levels.level")}</th>
+                  <th className="px-4 py-3">{t("faq.levels.name")}</th>
+                  <th className="px-4 py-3">{t("faq.levels.checkInDays")}</th>
+                  <th className="px-4 py-3">{t("faq.levels.posts")}</th>
+                  <th className="px-4 py-3">{t("faq.levels.replies")}</th>
+                  <th className="px-4 py-3">{t("faq.levels.likesReceived")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -70,7 +73,7 @@ export default async function LevelSystemFaqPage() {
                         </span>
                         <div className="min-w-0">
                           <div className="font-medium" style={{ color: level.color }}>{level.name}</div>
-                          <div className="text-xs text-muted-foreground">{index === 0 ? "初始等级" : "满足全部条件后自动升级"}</div>
+                          <div className="text-xs text-muted-foreground">{index === 0 ? t("faq.levels.initialLevel") : t("faq.levels.autoUpgrade")}</div>
                         </div>
                       </div>
                     </td>
@@ -88,12 +91,12 @@ export default async function LevelSystemFaqPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>等级的实际用途</CardTitle>
+          <CardTitle>{t("faq.levels.actualUses")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 text-sm leading-7 text-muted-foreground md:grid-cols-3">
-          <div className="rounded-xl bg-secondary/40 p-4">节点、分区和帖子可以单独配置最低等级门槛，未达到时将无法浏览或发帖。</div>
-          <div className="rounded-xl bg-secondary/40 p-4">勋章系统可以直接把“等级”作为领取规则之一，成长和身份会互相联动。</div>
-          <div className="rounded-xl bg-secondary/40 p-4">等级在用户资料、评论区和系统展示中都会出现，是社区长期活跃度的核心标识。</div>
+          <div className="rounded-xl bg-secondary/40 p-4">{t("faq.levels.useAccess")}</div>
+          <div className="rounded-xl bg-secondary/40 p-4">{t("faq.levels.useBadges")}</div>
+          <div className="rounded-xl bg-secondary/40 p-4">{t("faq.levels.useProfile")}</div>
         </CardContent>
       </Card>
     </FaqPageFrame>

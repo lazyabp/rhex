@@ -20,6 +20,7 @@ import { VerificationChannel } from "@/lib/shared/verification-channel"
 import { useEffect, useMemo, useState } from "react"
 
 import { useRouter, useSearchParams } from "next/navigation"
+import { useTranslations } from "next-intl"
 
 import { AuthField, AuthFormSection, AuthInlineMessage } from "@/components/auth/auth-form-primitives"
 import { BuiltinCaptchaField } from "@/components/auth/builtin-captcha-field"
@@ -53,7 +54,9 @@ import type { SiteSettingsData } from "@/lib/site-settings"
 import { SMS_CODE_COOLDOWN_SECONDS } from "@/lib/sms-verification"
 import { findUsernameSensitiveWord } from "@/lib/username-sensitive-words"
 
-function getUsernameValidationMessage(value: string, settings: SiteSettingsData) {
+type AuthTranslator = ReturnType<typeof useTranslations<"auth">>
+
+function getUsernameValidationMessage(value: string, settings: SiteSettingsData, t: AuthTranslator) {
   const username = value.trim()
 
   if (!username) {
@@ -61,14 +64,14 @@ function getUsernameValidationMessage(value: string, settings: SiteSettingsData)
   }
 
   if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
-    return "用户名需为 3-20 位字母、数字或下划线"
+    return t("register.usernameInvalid")
   }
 
   const matchedWord = findUsernameSensitiveWord(username, settings)
-  return matchedWord ? `用户名包含敏感词：${matchedWord}` : ""
+  return matchedWord ? t("register.usernameSensitive", { word: matchedWord }) : ""
 }
 
-function getNicknameValidationMessage(value: string, settings: SiteSettingsData) {
+function getNicknameValidationMessage(value: string, settings: SiteSettingsData, t: AuthTranslator) {
   if (!settings.registerNicknameEnabled) {
     return ""
   }
@@ -79,19 +82,19 @@ function getNicknameValidationMessage(value: string, settings: SiteSettingsData)
   }
 
   if (/\s/.test(value)) {
-    return "昵称不能包含空格"
+    return t("register.nicknameWhitespace")
   }
 
   if (nickname.length < settings.registerNicknameMinLength) {
-    return `昵称长度不能少于 ${settings.registerNicknameMinLength} 个字符`
+    return t("register.nicknameTooShort", { count: settings.registerNicknameMinLength })
   }
 
   if (nickname.length > settings.registerNicknameMaxLength) {
-    return `昵称长度不能超过 ${settings.registerNicknameMaxLength} 个字符`
+    return t("register.nicknameTooLong", { count: settings.registerNicknameMaxLength })
   }
 
   const matchedWord = findUsernameSensitiveWord(nickname, settings)
-  return matchedWord ? `昵称包含敏感词：${matchedWord}` : ""
+  return matchedWord ? t("register.nicknameSensitive", { word: matchedWord }) : ""
 }
 
 function withRegisterSuccessToast(target: string) {
@@ -117,6 +120,7 @@ export function RegisterForm({
 }: RegisterFormProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const t = useTranslations("auth")
   const initialInviterUsername = searchParams.get("invite") ?? searchParams.get("inviter") ?? ""
   const initialInviteCode = (searchParams.get("code") ?? "").toUpperCase()
   const redirectTarget = normalizeAuthRedirectTarget(searchParams.get("redirect"), "/")
@@ -153,19 +157,19 @@ export function RegisterForm({
     ? settings.registerInviteCodeHelpUrl.trim()
     : ""
   const inviteCodeHelpTitle = typeof settings.registerInviteCodeHelpTitle === "string"
-    ? settings.registerInviteCodeHelpTitle.trim() || "如何获得邀请码？"
-    : "如何获得邀请码？"
+    ? settings.registerInviteCodeHelpTitle.trim() || t("register.defaultInviteHelp")
+    : t("register.defaultInviteHelp")
   const showInviteCodeHelpLink = settings.registerInviteCodeEnabled && settings.registerInviteCodeHelpEnabled && inviteCodeHelpUrl.length > 0
   const inviteCodeHelpIsExternal = /^https?:\/\//i.test(inviteCodeHelpUrl)
   const emailFieldDescription = useMemo(() => {
     const messages: string[] = []
 
     if (settings.registerEmailVerification) {
-      messages.push("需要验证码确认")
+      messages.push(t("register.emailVerificationRequired"))
     }
 
     if (settings.registerEmailWhitelistEnabled && settings.registerEmailWhitelistDomains.length > 0) {
-      messages.push(`仅允许后缀：${settings.registerEmailWhitelistDomains.join("、")}`)
+      messages.push(t("register.emailSuffixAllowlist", { domains: settings.registerEmailWhitelistDomains.join(", ") }))
     }
 
     return messages.join("；")
@@ -173,15 +177,16 @@ export function RegisterForm({
     settings.registerEmailVerification,
     settings.registerEmailWhitelistDomains,
     settings.registerEmailWhitelistEnabled,
+    t,
   ])
 
   const hiddenInviterBound = useMemo(() => !settings.registerInviterEnabled && !!inviterUsername, [settings.registerInviterEnabled, inviterUsername])
   const hiddenInviteCodeBound = useMemo(() => !settings.registerInviteCodeEnabled && !!inviteCode, [settings.registerInviteCodeEnabled, inviteCode])
   const hasAlternativeAuth = settings.authGithubEnabled || settings.authGoogleEnabled || settings.authPasskeyEnabled || addonExternalAuthEntries.length > 0
   const hasSecurityStep = useTurnstile || useBuiltinCaptcha || usePowCaptcha || Boolean(addonCaptcha)
-  const usernameValidationMessage = getUsernameValidationMessage(username, settings)
+  const usernameValidationMessage = getUsernameValidationMessage(username, settings, t)
   const usernameInvalid = Boolean(usernameValidationMessage)
-  const nicknameValidationMessage = getNicknameValidationMessage(nickname, settings)
+  const nicknameValidationMessage = getNicknameValidationMessage(nickname, settings, t)
   const nicknameInvalid = Boolean(nicknameValidationMessage)
   const passwordMismatch = confirmPassword.length > 0 && password !== confirmPassword
   const passwordPolicyResult = password
@@ -216,7 +221,7 @@ export function RegisterForm({
     setFieldMessage("")
 
     if (channel === VerificationChannel.EMAIL && target && !emailPassesWhitelist(target)) {
-      setFieldMessage("该邮箱后缀不在注册白名单内")
+      setFieldMessage(t("register.whitelistFailure"))
       setSending(false)
       return
     }
@@ -231,7 +236,7 @@ export function RegisterForm({
       })
 
       const result = await response.json()
-      setFieldMessage(result.message ?? (response.ok ? "验证码已发送" : "验证码发送失败"))
+      setFieldMessage(result.message ?? (response.ok ? t("register.sent") : t("register.sendFailed")))
 
       if (channel === VerificationChannel.PHONE) {
         setSmsCaptchaOpen(false)
@@ -245,7 +250,7 @@ export function RegisterForm({
         setSmsCaptchaOpen(false)
       }
 
-      setFieldMessage("验证码发送失败")
+      setFieldMessage(t("register.sendFailed"))
     } finally {
       setSending(false)
     }
@@ -272,67 +277,76 @@ export function RegisterForm({
     )
 
     if (usernameInvalid) {
-      toast.warning(usernameValidationMessage, "注册校验")
+      toast.warning(usernameValidationMessage, t("register.validationTitle"))
       setLoading(false)
       return
     }
 
     if (nicknameInvalid) {
-      toast.warning(nicknameValidationMessage, "注册校验")
+      toast.warning(nicknameValidationMessage, t("register.validationTitle"))
       setLoading(false)
       return
     }
 
     if (passwordPolicyInvalid) {
-      toast.warning(passwordPolicyResult.message, "注册校验")
+      toast.warning(
+        passwordPolicyResult.success
+          ? ""
+          : passwordPolicyResult.message.includes("长度")
+            ? t("register.passwordLength", { min: settings.registerPasswordMinLength, max: 64 })
+            : settings.registerPasswordStrength === "HIGH"
+              ? t("register.passwordHigh")
+              : t("register.passwordMedium"),
+        t("register.validationTitle"),
+      )
       setLoading(false)
       return
     }
 
     if (passwordMismatch) {
-      toast.warning("两次输入的密码不一致", "注册校验")
+      toast.warning(t("register.passwordMismatch"), t("register.validationTitle"))
       setLoading(false)
       return
     }
 
     if ((useTurnstile || useBuiltinCaptcha || usePowCaptcha) && !captchaToken) {
-      toast.warning("请先完成验证码验证", "注册校验")
+      toast.warning(t("register.captchaRequired"), t("register.validationTitle"))
       setLoading(false)
       return
     }
 
     if (useBuiltinCaptcha && !builtinCaptchaCode.trim()) {
-      toast.warning("请输入图形验证码", "注册校验")
+      toast.warning(t("register.builtinCaptchaRequired"), t("register.validationTitle"))
       setLoading(false)
       return
     }
 
     if (usePowCaptcha && !powNonce) {
-      toast.warning("请先完成工作量证明验证", "注册校验")
+      toast.warning(t("register.powRequired"), t("register.validationTitle"))
       setLoading(false)
       return
     }
 
     if (settings.registerEmailEnabled && settings.registerEmailVerification && !emailCode) {
-      toast.warning("请填写邮箱验证码", "注册校验")
+      toast.warning(t("register.emailCodeRequired"), t("register.validationTitle"))
       setLoading(false)
       return
     }
 
     if (settings.registerEmailEnabled && email && !emailPassesWhitelist(email)) {
-      toast.warning("该邮箱后缀不在注册白名单内", "注册校验")
+      toast.warning(t("register.emailWhitelist"), t("register.validationTitle"))
       setLoading(false)
       return
     }
 
     if (settings.registerPhoneEnabled && settings.registerPhoneVerification && !phoneCode) {
-      toast.warning("请填写手机验证码", "注册校验")
+      toast.warning(t("register.phoneCodeRequired"), t("register.validationTitle"))
       setLoading(false)
       return
     }
 
     if (settings.registrationRequireInviteCode && !inviteCode) {
-      toast.warning("请填写邀请码", "注册校验")
+      toast.warning(t("register.inviteCodeRequired"), t("register.validationTitle"))
       setLoading(false)
       return
     }
@@ -364,8 +378,8 @@ export function RegisterForm({
     const result = await response.json()
 
     if (!response.ok) {
-      const errorMessage = result.message ?? "注册失败"
-      toast.error(errorMessage, "注册失败")
+      const errorMessage = result.message ?? t("register.registerFallback")
+      toast.error(errorMessage, t("register.registerFailureTitle"))
       setLoading(false)
       return
     }
@@ -389,7 +403,7 @@ export function RegisterForm({
       ) : null}
 
       <AuthFormSection>
-        <AuthField htmlFor="register-username" label="用户名" required>
+        <AuthField htmlFor="register-username" label={t("register.usernameLabel")} required>
           <InputGroup className="h-11 rounded-2xl bg-background/80" data-invalid={usernameInvalid || undefined}>
             <InputGroupAddon>
               <UserRound />
@@ -399,7 +413,7 @@ export function RegisterForm({
               name="username"
               value={username}
               onChange={(event) => setUsername(event.target.value)}
-              placeholder="设置用户名"
+              placeholder={t("register.usernamePlaceholder")}
               autoComplete="username"
               minLength={3}
               maxLength={20}
@@ -416,7 +430,7 @@ export function RegisterForm({
         {settings.registerNicknameEnabled ? (
           <AuthField
             htmlFor="register-nickname"
-            label="昵称"
+            label={t("register.nicknameLabel")}
             required={settings.registerNicknameRequired}
           >
             <InputGroup className="h-11 rounded-2xl bg-background/80" data-invalid={nicknameInvalid || undefined}>
@@ -428,7 +442,7 @@ export function RegisterForm({
                 name="nickname"
                 value={nickname}
                 onChange={(event) => setNickname(event.target.value)}
-                placeholder={settings.registerNicknameRequired ? "设置昵称" : "设置昵称（可选）"}
+                placeholder={settings.registerNicknameRequired ? t("register.nicknameRequiredPlaceholder") : t("register.nicknameOptionalPlaceholder")}
                 minLength={settings.registerNicknameMinLength}
                 maxLength={settings.registerNicknameMaxLength}
                 aria-invalid={nicknameInvalid || undefined}
@@ -441,7 +455,7 @@ export function RegisterForm({
           </AuthField>
         ) : null}
 
-        <AuthField htmlFor="register-password" label="密码" required>
+        <AuthField htmlFor="register-password" label={t("register.passwordLabel")} required>
           <InputGroup className="h-11 rounded-2xl bg-background/80" data-invalid={passwordPolicyInvalid || undefined}>
             <InputGroupAddon>
               <LockKeyhole />
@@ -451,7 +465,7 @@ export function RegisterForm({
               name="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder="设置密码"
+              placeholder={t("register.passwordPlaceholder")}
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               minLength={settings.registerPasswordMinLength}
@@ -462,7 +476,7 @@ export function RegisterForm({
               <InputGroupButton
                 type="button"
                 tabIndex={-1}
-                aria-label={showPassword ? "隐藏密码" : "显示密码"}
+                aria-label={showPassword ? t("register.hidePassword") : t("register.showPassword")}
                 onClick={() => setShowPassword((current) => !current)}
               >
                 {showPassword ? <EyeOff data-icon /> : <Eye data-icon />}
@@ -470,11 +484,17 @@ export function RegisterForm({
             </InputGroupAddon>
           </InputGroup>
           {passwordPolicyInvalid ? (
-            <AuthInlineMessage tone="destructive">{passwordPolicyResult.message}</AuthInlineMessage>
+            <AuthInlineMessage tone="destructive">
+              {passwordPolicyResult.message.includes("长度")
+                ? t("register.passwordLength", { min: settings.registerPasswordMinLength, max: 64 })
+                : settings.registerPasswordStrength === "HIGH"
+                  ? t("register.passwordHigh")
+                  : t("register.passwordMedium")}
+            </AuthInlineMessage>
           ) : null}
         </AuthField>
 
-        <AuthField htmlFor="register-confirm-password" label="确认密码" required>
+        <AuthField htmlFor="register-confirm-password" label={t("register.confirmPasswordLabel")} required>
           <InputGroup className="h-11 rounded-2xl bg-background/80" data-invalid={passwordMismatch || undefined}>
             <InputGroupAddon>
               <LockKeyhole />
@@ -484,7 +504,7 @@ export function RegisterForm({
               name="confirmPassword"
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
-              placeholder="再次输入密码"
+              placeholder={t("register.confirmPasswordPlaceholder")}
               type={showConfirmPassword ? "text" : "password"}
               autoComplete="new-password"
               aria-invalid={passwordMismatch || undefined}
@@ -494,7 +514,7 @@ export function RegisterForm({
               <InputGroupButton
                 type="button"
                 tabIndex={-1}
-                aria-label={showConfirmPassword ? "隐藏确认密码" : "显示确认密码"}
+                aria-label={showConfirmPassword ? t("register.hidePassword") : t("register.showPassword")}
                 onClick={() => setShowConfirmPassword((current) => !current)}
               >
                 {showConfirmPassword ? <EyeOff data-icon /> : <Eye data-icon />}
@@ -502,21 +522,21 @@ export function RegisterForm({
             </InputGroupAddon>
           </InputGroup>
           {passwordMismatch ? (
-            <AuthInlineMessage tone="destructive">两次输入的密码不一致</AuthInlineMessage>
+            <AuthInlineMessage tone="destructive">{t("register.passwordMismatch")}</AuthInlineMessage>
           ) : null}
         </AuthField>
 
         {settings.registerGenderEnabled ? (
-          <AuthField label="性别" required={settings.registerGenderRequired}>
+          <AuthField label={t("register.genderLabel")} required={settings.registerGenderRequired}>
             <Select value={gender} onValueChange={setGender}>
               <SelectTrigger className="h-11 rounded-2xl bg-background/80">
-                <SelectValue placeholder="选择性别" />
+                <SelectValue placeholder={t("register.genderPlaceholder")} />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value="unknown">保密</SelectItem>
-                  <SelectItem value="male">男</SelectItem>
-                  <SelectItem value="female">女</SelectItem>
+                  <SelectItem value="unknown">{t("register.genderUnknown")}</SelectItem>
+                  <SelectItem value="male">{t("register.genderMale")}</SelectItem>
+                  <SelectItem value="female">{t("register.genderFemale")}</SelectItem>
                 </SelectGroup>
               </SelectContent>
             </Select>
@@ -530,12 +550,12 @@ export function RegisterForm({
             <VerificationField
               idPrefix="register-email"
               icon={Mail}
-              label="邮箱"
+              label={t("register.emailLabel")}
               value={email}
               onChange={setEmail}
               code={emailCode}
               onCodeChange={setEmailCode}
-              placeholder={settings.registerEmailRequired ? "请输入邮箱" : "邮箱（可选）"}
+              placeholder={settings.registerEmailRequired ? t("register.emailRequiredPlaceholder") : t("register.emailOptionalPlaceholder")}
               required={settings.registerEmailRequired}
               verifyRequired={settings.registerEmailVerification}
               description={emailFieldDescription || undefined}
@@ -551,12 +571,12 @@ export function RegisterForm({
             <VerificationField
               idPrefix="register-phone"
               icon={Smartphone}
-              label="手机"
+              label={t("register.phoneLabel")}
               value={phone}
               onChange={setPhone}
               code={phoneCode}
               onCodeChange={setPhoneCode}
-              placeholder={settings.registerPhoneRequired ? "请输入手机号" : "手机号（可选）"}
+              placeholder={settings.registerPhoneRequired ? t("register.phoneRequiredPlaceholder") : t("register.phoneOptionalPlaceholder")}
               required={settings.registerPhoneRequired}
               verifyRequired={settings.registerPhoneVerification}
               sending={phoneSending}
@@ -574,7 +594,7 @@ export function RegisterForm({
           {settings.registerInviteCodeEnabled ? (
             <AuthField
               htmlFor="register-invite-code"
-              label="邀请码"
+              label={t("register.inviteCodeLabel")}
               required={settings.registrationRequireInviteCode}
               description={showInviteCodeHelpLink ? (
                 <Link
@@ -597,7 +617,7 @@ export function RegisterForm({
                     name="inviteCode"
                     value={inviteCode}
                     onChange={(event) => setInviteCode(event.target.value.toUpperCase())}
-                    placeholder={settings.registrationRequireInviteCode ? "请输入邀请码" : "有邀请码可填写"}
+                    placeholder={settings.registrationRequireInviteCode ? t("register.inviteCodeRequiredPlaceholder") : t("register.inviteCodeOptionalPlaceholder")}
                     required={settings.registrationRequireInviteCode}
                     autoCapitalize="characters"
                   />
@@ -606,12 +626,12 @@ export function RegisterForm({
             </AuthField>
           ) : hiddenInviteCodeBound ? (
             <AuthInlineMessage tone="default">
-              已通过链接绑定邀请码 <span className="font-mono font-medium text-foreground">{inviteCode}</span>，当前输入框已按后台设置隐藏。
+              {t("register.hiddenInviteCode", { code: inviteCode })}
             </AuthInlineMessage>
           ) : null}
 
           {settings.registerInviterEnabled ? (
-            <AuthField htmlFor="register-inviter" label="邀请人用户名">
+            <AuthField htmlFor="register-inviter" label={t("register.inviterLabel")}>
               <InputGroup className="h-11 rounded-2xl bg-background/80">
                 <InputGroupAddon>
                   <Users />
@@ -621,13 +641,13 @@ export function RegisterForm({
                   name="inviterUsername"
                   value={inviterUsername}
                   onChange={(event) => setInviterUsername(event.target.value)}
-                  placeholder="选填，可填写邀请你的用户名"
+                  placeholder={t("register.inviterPlaceholder")}
                 />
               </InputGroup>
             </AuthField>
           ) : hiddenInviterBound ? (
             <AuthInlineMessage tone="default">
-              已通过链接绑定邀请人 <span className="font-medium text-foreground">{inviterUsername}</span>，当前输入框已按后台设置隐藏。
+              {t("register.hiddenInviter", { username: inviterUsername })}
             </AuthInlineMessage>
           ) : null}
         </AuthFormSection>
@@ -644,7 +664,7 @@ export function RegisterForm({
               code={builtinCaptchaCode}
               onCodeChange={setBuiltinCaptchaCode}
               onTokenChange={setCaptchaToken}
-              onLoadError={(message) => toast.error(message, "验证码")}
+              onLoadError={(message) => toast.error(message, t("register.captchaErrorTitle"))}
             />
           ) : null}
 
@@ -653,7 +673,7 @@ export function RegisterForm({
               scope="register"
               onTokenChange={setCaptchaToken}
               onNonceChange={setPowNonce}
-              onLoadError={(message) => toast.error(message, "PoW 验证")}
+              onLoadError={(message) => toast.error(message, t("register.powErrorTitle"))}
             />
           ) : null}
 
@@ -670,11 +690,11 @@ export function RegisterForm({
           {loading ? (
             <>
               <Spinner data-icon="inline-start" />
-              注册中...
+              {t("register.submitLoading")}
             </>
           ) : (
             <>
-              创建账户
+              {t("register.submit")}
               <ArrowRight data-icon="inline-end" />
             </>
           )}
@@ -732,6 +752,7 @@ function VerificationField({
   type?: "text" | "email" | "tel"
   autoComplete?: string
 }) {
+  const t = useTranslations("auth")
   return (
     <div className="flex flex-col gap-3 rounded-xl">
       <AuthField htmlFor={`${idPrefix}-value`} label={label} required={required} description={description}>
@@ -753,7 +774,7 @@ function VerificationField({
       </AuthField>
       {verifyRequired ? (
         <div className="flex flex-col gap-2">
-          <AuthField htmlFor={`${idPrefix}-code`} label={`${label}验证码`} required description="请输入 6 位验证码">
+          <AuthField htmlFor={`${idPrefix}-code`} label={`${label}${t("register.verificationCodeLabel")}`} required description={t("register.verificationCodeDescription")}>
             <InputGroup className="h-11 rounded-2xl bg-background/80">
               <InputGroupAddon>
                 <ShieldCheck />
@@ -763,7 +784,7 @@ function VerificationField({
                 name={`${idPrefix}-code`}
                 value={code}
                 onChange={(event) => onCodeChange(event.target.value)}
-                placeholder="请输入 6 位验证码"
+                placeholder={t("register.verificationCodePlaceholder")}
                 required={verifyRequired}
               />
               <InputGroupAddon align="inline-end">
@@ -774,7 +795,7 @@ function VerificationField({
                   disabled={sending || countdown > 0 || !value}
                 >
                   {sending ? <Spinner data-icon="inline-start" /> : null}
-                  {sending ? "发送中" : countdown > 0 ? `${countdown}s` : "发送验证码"}
+                  {sending ? t("register.sending") : countdown > 0 ? `${countdown}s` : t("register.sendCode")}
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>

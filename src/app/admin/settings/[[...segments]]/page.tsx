@@ -12,6 +12,7 @@ import { AdminMessageSettingsForm } from "@/components/admin/admin-message-setti
 import { AdminModuleSearch } from "@/components/admin/admin-module-search"
 import { AdminOAuthSettingsPage } from "@/components/admin/admin-oauth-settings-page"
 import { AdminSettingsWorkspace } from "@/components/admin/admin-settings-workspace"
+import { AdminTranslationManager } from "@/components/admin/admin-translation-manager"
 import { AdminShell } from "@/components/admin/admin-shell"
 import { AdminUploadSettingsForm } from "@/components/admin/admin-upload-settings-form"
 import { AdminVipSettingsForm } from "@/components/admin/admin-vip-settings-form"
@@ -205,6 +206,8 @@ export default async function AdminSettingsPage(
         {resolved.section === "footer-links" ? (
           <AdminFooterLinksSettingsForm initialLinks={siteSettings!.footerLinks} />
         ) : null}
+
+        {resolved.section === "translations" ? <AdminTranslationManager /> : null}
 
         {resolved.section === "apps" ? (
           <AdminAppsSettingsForm

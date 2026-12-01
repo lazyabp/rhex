@@ -1,13 +1,25 @@
+import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { PendingExternalAuthPanel } from "@/components/auth/pending-external-auth-panel"
 import { SiteHeader } from "@/components/site-header"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { getSiteSettings } from "@/lib/site-settings"
+import { getInteractivePageMessages } from "@/i18n/interactive-pages"
+import { getLocale } from "next-intl/server"
 import { readPendingExternalAuthState } from "@/lib/auth-flow-state"
+
+export async function generateMetadata(): Promise<Metadata> {
+  const [locale, settings] = await Promise.all([getLocale(), getSiteSettings()])
+  const messages = getInteractivePageMessages(locale)
+
+  return { title: messages.auth.completeTitle.replace("{siteName}", settings.siteName) }
+}
 
 export default async function ExternalAuthCompletePage() {
   const pendingState = await readPendingExternalAuthState()
+  const messages = getInteractivePageMessages(await getLocale())
 
   if (!pendingState) {
     redirect("/login")
@@ -24,7 +36,7 @@ export default async function ExternalAuthCompletePage() {
             <AddonSurfaceRenderer surface="auth.complete.panel" props={{ pendingState }}>
               <Card>
                 <CardHeader>
-                  <CardTitle>{pendingState.kind === "email_bind_required" ? "绑定已有账户" : "补充用户名"}</CardTitle>
+                  <CardTitle>{pendingState.kind === "email_bind_required" ? messages.auth.bindTitle : messages.auth.usernameTitle}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <PendingExternalAuthPanel state={pendingState} />

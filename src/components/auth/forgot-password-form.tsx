@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { useTranslations } from "next-intl"
 
 import { SmsCaptchaDialog, type SmsCaptchaPayload } from "@/components/auth/sms-captcha-dialog"
 import { Button } from "@/components/ui/rbutton"
@@ -18,6 +19,7 @@ export function ForgotPasswordForm({
   smsAvailable: boolean
 }) {
   const router = useRouter()
+  const t = useTranslations("auth")
   const [channel, setChannel] = useState<"EMAIL" | "PHONE">("EMAIL")
   const [email, setEmail] = useState("")
   const [phone, setPhone] = useState("")
@@ -46,16 +48,16 @@ export function ForgotPasswordForm({
     const target = channel === "EMAIL" ? email.trim() : phone.trim()
 
     if (!target) {
-      const errorMessage = channel === "EMAIL" ? "请先输入邮箱" : "请先输入手机号"
+      const errorMessage = channel === "EMAIL" ? t("forgotPassword.enterEmail") : t("forgotPassword.enterPhone")
       setMessage(errorMessage)
-      toast.warning(errorMessage, "找回密码")
+      toast.warning(errorMessage, t("forgotPassword.sendTitle"))
       return
     }
 
     if (channel === "PHONE" && !smsAvailable) {
-      const errorMessage = "当前站点未配置短信发送能力"
+      const errorMessage = t("forgotPassword.smsUnavailable")
       setMessage(errorMessage)
-      toast.warning(errorMessage, "找回密码")
+      toast.warning(errorMessage, t("forgotPassword.sendTitle"))
       return
     }
 
@@ -74,22 +76,22 @@ export function ForgotPasswordForm({
       const result = await response.json()
 
       if (!response.ok) {
-        const errorMessage = result.message ?? "验证码发送失败"
+        const errorMessage = result.message ?? t("forgotPassword.sendFailed")
         setMessage(errorMessage)
-        toast.error(errorMessage, "找回密码")
+        toast.error(errorMessage, t("forgotPassword.sendTitle"))
         setSmsCaptchaOpen(false)
         return
       }
 
-      const successMessage = result.message ?? (channel === "EMAIL" ? "验证码已发送到邮箱" : "验证码已发送到手机")
+      const successMessage = result.message ?? (channel === "EMAIL" ? t("forgotPassword.sentEmail") : t("forgotPassword.sentPhone"))
       setMessage(successMessage)
-      toast.success(successMessage, "找回密码")
+      toast.success(successMessage, t("forgotPassword.sendTitle"))
       setSmsCaptchaOpen(false)
       setCountdown(Number(result.data?.cooldownSeconds ?? SMS_CODE_COOLDOWN_SECONDS))
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : "验证码发送失败"
+      const errorMessage = error instanceof Error ? error.message : t("forgotPassword.sendFailed")
       setMessage(errorMessage)
-      toast.error(errorMessage, "找回密码")
+      toast.error(errorMessage, t("forgotPassword.sendTitle"))
       setSmsCaptchaOpen(false)
     } finally {
       setSending(false)
@@ -107,14 +109,14 @@ export function ForgotPasswordForm({
     }
 
     if (!phone.trim()) {
-      setMessage("请先输入手机号")
-      toast.warning("请先输入手机号", "找回密码")
+      setMessage(t("forgotPassword.enterPhone"))
+      toast.warning(t("forgotPassword.enterPhone"), t("forgotPassword.sendTitle"))
       return
     }
 
     if (!smsAvailable) {
-      setMessage("当前站点未配置短信发送能力")
-      toast.warning("当前站点未配置短信发送能力", "找回密码")
+      setMessage(t("forgotPassword.smsUnavailable"))
+      toast.warning(t("forgotPassword.smsUnavailable"), t("forgotPassword.sendTitle"))
       return
     }
 
@@ -125,16 +127,16 @@ export function ForgotPasswordForm({
     event.preventDefault()
 
     if (!(channel === "EMAIL" ? email.trim() : phone.trim()) || !code.trim() || !password || !confirmPassword) {
-      const errorMessage = "请完整填写账号、验证码和新密码"
+      const errorMessage = t("forgotPassword.incomplete")
       setMessage(errorMessage)
-      toast.warning(errorMessage, "找回密码")
+      toast.warning(errorMessage, t("forgotPassword.sendTitle"))
       return
     }
 
     if (password !== confirmPassword) {
-      const errorMessage = "两次输入的密码不一致"
+      const errorMessage = t("forgotPassword.passwordMismatch")
       setMessage(errorMessage)
-      toast.warning(errorMessage, "找回密码")
+      toast.warning(errorMessage, t("forgotPassword.sendTitle"))
       return
     }
 
@@ -159,16 +161,16 @@ export function ForgotPasswordForm({
     const result = await response.json()
 
     if (!response.ok) {
-      const errorMessage = result.message ?? "重置密码失败"
+      const errorMessage = result.message ?? t("forgotPassword.resetFailed")
       setMessage(errorMessage)
-      toast.error(errorMessage, "找回密码")
+      toast.error(errorMessage, t("forgotPassword.sendTitle"))
       setSubmitting(false)
       return
     }
 
-    const successMessage = result.message ?? "密码已重置，请重新登录"
+    const successMessage = result.message ?? t("forgotPassword.resetSuccess")
     setMessage(successMessage)
-    toast.success(successMessage, "找回密码")
+    toast.success(successMessage, t("forgotPassword.sendTitle"))
     setSubmitting(false)
     router.push("/login")
     router.refresh()
@@ -177,34 +179,34 @@ export function ForgotPasswordForm({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div className="flex gap-2">
-        <Button type="button" variant={channel === "EMAIL" ? "default" : "outline"} onClick={() => setChannel("EMAIL")}>邮箱</Button>
+        <Button type="button" variant={channel === "EMAIL" ? "default" : "outline"} onClick={() => setChannel("EMAIL")}>{t("forgotPassword.emailTab")}</Button>
         {smsAvailable ? (
-          <Button type="button" variant={channel === "PHONE" ? "default" : "outline"} onClick={() => setChannel("PHONE")}>手机</Button>
+          <Button type="button" variant={channel === "PHONE" ? "default" : "outline"} onClick={() => setChannel("PHONE")}>{t("forgotPassword.phoneTab")}</Button>
         ) : null}
       </div>
 
       {channel === "EMAIL" ? (
-        <TextField label="邮箱" value={email} onChange={setEmail} placeholder="输入注册时绑定的邮箱" type="email" required background="card" />
+        <TextField label={t("forgotPassword.emailLabel")} value={email} onChange={setEmail} placeholder={t("forgotPassword.emailPlaceholder")} type="email" required background="card" />
       ) : (
-        <TextField label="手机号" value={phone} onChange={setPhone} placeholder="输入已绑定手机号" type="tel" required background="card" />
+        <TextField label={t("forgotPassword.phoneLabel")} value={phone} onChange={setPhone} placeholder={t("forgotPassword.phonePlaceholder")} type="tel" required background="card" />
       )}
 
       <div className="flex flex-col gap-3 rounded-xl">
-        <TextField label={channel === "EMAIL" ? "邮箱验证码" : "短信验证码"} value={code} onChange={setCode} placeholder="输入 6 位验证码" required background="card" />
+        <TextField label={channel === "EMAIL" ? t("forgotPassword.emailCodeLabel") : t("forgotPassword.phoneCodeLabel")} value={code} onChange={setCode} placeholder={t("forgotPassword.codePlaceholder")} required background="card" />
         <Button type="button" variant="outline" onClick={() => void handleSendCode()} disabled={sending || countdown > 0} className="w-full sm:w-auto">
-          {sending ? "发送中..." : countdown > 0 ? `${countdown}s 后重发` : "发送验证码"}
+          {sending ? t("forgotPassword.sending") : countdown > 0 ? t("forgotPassword.resendIn", { count: countdown }) : t("forgotPassword.sendCode")}
         </Button>
       </div>
 
-      <TextField label="新密码" value={password} onChange={setPassword} placeholder="输入新的登录密码" type="password" required background="card" />
-      <TextField label="确认新密码" value={confirmPassword} onChange={setConfirmPassword} placeholder="再次输入新密码" type="password" required background="card" />
+      <TextField label={t("forgotPassword.newPasswordLabel")} value={password} onChange={setPassword} placeholder={t("forgotPassword.newPasswordPlaceholder")} type="password" required background="card" />
+      <TextField label={t("forgotPassword.confirmPasswordLabel")} value={confirmPassword} onChange={setConfirmPassword} placeholder={t("forgotPassword.confirmPasswordPlaceholder")} type="password" required background="card" />
 
       <Button className="w-full" disabled={submitting}>
-        {submitting ? "提交中..." : "重置密码"}
+        {submitting ? t("forgotPassword.submitLoading") : t("forgotPassword.submit")}
       </Button>
 
       <div className="rounded-2xl border border-border bg-secondary/40 px-4 py-3 text-sm text-muted-foreground">
-        {smsAvailable ? "支持通过已绑定邮箱或手机号找回密码，验证码 10 分钟内有效。" : "支持通过已绑定邮箱找回密码，验证码 10 分钟内有效。"}
+        {smsAvailable ? t("forgotPassword.smsHelp") : t("forgotPassword.emailHelp")}
       </div>
 
       {message ? <p className="text-sm text-muted-foreground">{message}</p> : null}

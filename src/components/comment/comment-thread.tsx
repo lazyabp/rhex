@@ -15,6 +15,7 @@ import { COMMENT_LOAD_MODE_INFINITE, COMMENT_LOAD_MODE_PAGINATION, type CommentL
 import { buildCommentNavigationUrl } from "@/lib/comment-navigation"
 import type { MarkdownEmojiItem } from "@/lib/markdown-emoji"
 import { dispatchPostBountyResolved } from "@/lib/post-discussion-events"
+import { useTranslations } from "next-intl"
 
 interface CommentThreadProps {
   threadId: string
@@ -180,6 +181,7 @@ export function CommentThread(props: CommentThreadProps) {
 }
 
 function CommentThreadContent({ threadId, comments, flatComments = [], postId, postPath, pointName, tipping, canReply, currentPage, pageSize, total, currentSort, currentDisplayMode, commentLoadMode = COMMENT_LOAD_MODE_PAGINATION, currentUserId, canAcceptAnswer = false, commentsVisibleToAuthorOnly = false, canOfflineOwnComment = false, canOfflineUserComment = false, anonymousReplyEnabled = false, anonymousReplyDefaultChecked = false, anonymousReplySwitchVisible = false, isAdmin = false, adminRole = null, canPinComment = false, markdownEmojiMap, commentEditWindowMinutes = 5, initialVisibleReplies = 10 }: CommentThreadProps) {
+  const t = useTranslations("community")
   const pathname = usePathname()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -275,7 +277,7 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
       const result = await response.json().catch(() => null) as { data?: CommentListApiPayload; message?: string } | null
 
       if (!response.ok || !result?.data) {
-        setLoadMoreError(result?.message || "评论加载失败")
+        setLoadMoreError(result?.message || t("comment.loadFailed"))
         return
       }
 
@@ -293,11 +295,11 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
       setLoadedPage(result.data.page)
       setHasNextInfinitePage(result.data.hasNextPage)
     } catch {
-      setLoadMoreError("评论加载失败")
+      setLoadMoreError(t("comment.loadFailed"))
     } finally {
       setIsLoadingMoreComments(false)
     }
-  }, [commentLoadMode, currentDisplayMode, currentSort, hasNextInfinitePage, isLoadingMoreComments, loadedPage, postId])
+  }, [commentLoadMode, currentDisplayMode, currentSort, hasNextInfinitePage, isLoadingMoreComments, loadedPage, postId, t])
 
   useEffect(() => {
     if (commentLoadMode !== COMMENT_LOAD_MODE_INFINITE || !hasNextInfinitePage || !infiniteSentinelRef.current) {
@@ -315,7 +317,7 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
     return () => observer.disconnect()
   }, [commentLoadMode, hasNextInfinitePage, loadMoreComments])
 
-  const replyHint = replyTarget ? `正在回复 @${replyTarget.replyToUserName}` : null
+  const replyHint = replyTarget ? t("comment.replyingTo", { name: replyTarget.replyToUserName ?? "" }) : null
 
   const findRootCommentByCommentId = useCallback((commentId: string) => {
     for (const comment of localComments) {
@@ -853,7 +855,7 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
 
     const result = await response.json()
     setSubmittingAnswerId(null)
-    setActionMessage(result.message ?? (response.ok ? "操作成功" : "操作失败"))
+    setActionMessage(result.message ?? (response.ok ? t("comment.actionSuccess") : t("comment.actionFailed")))
 
     if (response.ok) {
       patchCommentThreadEntries({
@@ -882,7 +884,7 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
     })
 
     const result = await response.json()
-    setActionMessage(result.message ?? (response.ok ? "操作成功" : "操作失败"))
+    setActionMessage(result.message ?? (response.ok ? t("comment.actionSuccess") : t("comment.actionFailed")))
 
     if (!response.ok) {
       return
@@ -898,9 +900,9 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
         ? "HIDDEN"
         : "NORMAL"
       const nextReviewNote = action === "comment.hide"
-        ? "管理员下线评论"
+        ? t("comment.adminOffline")
         : action === "comment.reject"
-          ? "审核未通过"
+          ? t("comment.reviewRejected")
           : null
 
       patchCommentThreadEntries({
@@ -958,7 +960,7 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
     })
 
     const result = await response.json().catch(() => null) as { message?: string; data?: { reviewNote?: string | null } } | null
-    setActionMessage(result?.message ?? (response.ok ? "评论已下线" : "操作失败"))
+    setActionMessage(result?.message ?? (response.ok ? t("comment.commentOffline") : t("comment.actionFailed")))
 
     if (!response.ok) {
       return
@@ -969,12 +971,12 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
       rootUpdater: (comment) => ({
         ...comment,
         status: "HIDDEN",
-        reviewNote: result?.data?.reviewNote ?? "评论已下线",
+        reviewNote: result?.data?.reviewNote ?? t("comment.commentOffline"),
       }),
       replyUpdater: (reply) => ({
         ...reply,
         status: "HIDDEN",
-        reviewNote: result?.data?.reviewNote ?? "评论已下线",
+        reviewNote: result?.data?.reviewNote ?? t("comment.commentOffline"),
       }),
     })
     router.refresh()
@@ -994,7 +996,7 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
 
     const result = await response.json()
     setPinningCommentId(null)
-    setActionMessage(result.message ?? (response.ok ? "操作成功" : "操作失败"))
+    setActionMessage(result.message ?? (response.ok ? t("comment.actionSuccess") : t("comment.actionFailed")))
 
     if (response.ok) {
       patchCommentThreadEntries({
@@ -1020,7 +1022,7 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
   }
 
   function getEditButtonLabel(comment: SiteCommentItem | SiteCommentReplyItem) {
-    return editingCommentId === comment.id ? "取消编辑" : "编辑"
+    return editingCommentId === comment.id ? t("comment.cancelEdit") : t("comment.edit")
   }
 
   function changeDisplayMode(nextView: "tree" | "flat") {
@@ -1048,7 +1050,7 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
       })
 
       const result = await response.json().catch(() => null) as GodCommentApiPayload | null
-      setActionMessage(result?.message ?? (response.ok ? "操作成功" : "操作失败"))
+      setActionMessage(result?.message ?? (response.ok ? t("comment.actionSuccess") : t("comment.actionFailed")))
 
       if (!response.ok) {
         return
@@ -1069,7 +1071,7 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
         router.refresh()
       }
     } catch {
-      setActionMessage("操作失败")
+      setActionMessage(t("comment.actionFailed"))
     } finally {
       setMarkingGodCommentId(null)
     }
@@ -1098,30 +1100,30 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
 
   const hideFloatingActionButtons = editingCommentId !== null
   const nextDisplayMode = currentDisplayMode === "tree" ? "flat" : "tree"
-  const currentDisplayModeLabel = currentDisplayMode === "tree" ? "树形" : "平铺"
-  const nextDisplayModeLabel = nextDisplayMode === "tree" ? "树形" : "平铺"
+  const currentDisplayModeLabel = currentDisplayMode === "tree" ? t("comment.tree") : t("comment.flat")
+  const nextDisplayModeLabel = nextDisplayMode === "tree" ? t("comment.tree") : t("comment.flat")
   const DisplayModeIcon = currentDisplayMode === "tree" ? GitBranch : List
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <span>文明发言，理性讨论</span>
+          <span>{t("comment.politeDiscussion")}</span>
           <button
             type="button"
             onClick={() => setShowOnlyAuthorComments((current) => !current)}
             className={showOnlyAuthorComments ? "rounded-full bg-foreground px-2.5 py-1 text-[11px] text-background" : "rounded-full bg-secondary px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"}
           >
-            {showOnlyAuthorComments ? "查看全部评论" : "只看楼主"}
+            {showOnlyAuthorComments ? t("comment.viewAllComments") : t("comment.authorOnlyComments")}
           </button>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <button type="button" onClick={() => changeCommentSort("oldest")} className={currentSort === "oldest" ? "rounded-full bg-foreground px-2.5 py-1 text-[11px] text-background" : "rounded-full bg-secondary px-2.5 py-1 text-[11px] text-muted-foreground"}>最早</button>
-          <button type="button" onClick={() => changeCommentSort("newest")} className={currentSort === "newest" ? "rounded-full bg-foreground px-2.5 py-1 text-[11px] text-background" : "rounded-full bg-secondary px-2.5 py-1 text-[11px] text-muted-foreground"}>最新</button>
+          <button type="button" onClick={() => changeCommentSort("oldest")} className={currentSort === "oldest" ? "rounded-full bg-foreground px-2.5 py-1 text-[11px] text-background" : "rounded-full bg-secondary px-2.5 py-1 text-[11px] text-muted-foreground"}>{t("comment.oldest")}</button>
+          <button type="button" onClick={() => changeCommentSort("newest")} className={currentSort === "newest" ? "rounded-full bg-foreground px-2.5 py-1 text-[11px] text-background" : "rounded-full bg-secondary px-2.5 py-1 text-[11px] text-muted-foreground"}>{t("comment.newest")}</button>
           <button
             type="button"
-            aria-label={`当前评论视图：${currentDisplayModeLabel}，点击切换到${nextDisplayModeLabel}`}
-            title={`当前${currentDisplayModeLabel}，点击切换到${nextDisplayModeLabel}`}
+            aria-label={t("comment.currentView", { current: currentDisplayModeLabel, next: nextDisplayModeLabel })}
+            title={t("comment.switchView", { current: currentDisplayModeLabel, next: nextDisplayModeLabel })}
             onClick={() => changeDisplayMode(nextDisplayMode)}
             className="inline-flex h-8 items-center gap-1.5 rounded-full bg-secondary px-3 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
@@ -1133,7 +1135,7 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
 
       {showOnlyAuthorComments && (currentDisplayMode === "flat" ? filteredFlatComments.length === 0 : filteredComments.length === 0) ? (
         <div className="rounded-xl border border-dashed border-border bg-card px-4 py-6 text-sm text-muted-foreground">
-          当前页暂无楼主评论
+          {t("comment.noAuthorComments")}
         </div>
       ) : null}
 
@@ -1272,14 +1274,14 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
               disabled={isLoadingMoreComments}
               className="rounded-full border border-border bg-card px-4 py-2 text-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isLoadingMoreComments ? "加载中..." : "继续加载"}
+              {isLoadingMoreComments ? t("comment.loading") : t("comment.loadMore")}
             </button>
           </div>
         ) : localTotal > pageSize ? (
-          <p className="pt-2 text-center text-sm text-muted-foreground">没有更多评论</p>
+          <p className="pt-2 text-center text-sm text-muted-foreground">{t("comment.noMoreComments")}</p>
         ) : null
       ) : totalPages > 1 ? (
-        <nav className="grid gap-3 pt-2 sm:grid-cols-[1fr_auto_1fr] sm:items-center" aria-label="评论分页">
+        <nav className="grid gap-3 pt-2 sm:grid-cols-[1fr_auto_1fr] sm:items-center" aria-label={t("comment.pagination")}>
           <span className="hidden sm:block" aria-hidden="true" />
           <div className="flex flex-wrap items-center justify-center gap-2 sm:col-start-2">
             <Link
@@ -1287,7 +1289,7 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
               aria-disabled={currentPage <= 1}
               className={currentPage <= 1 ? "pointer-events-none rounded-full border border-border px-4 py-2 text-sm text-muted-foreground opacity-50" : "rounded-full border border-border bg-card px-4 py-2 text-sm transition-colors hover:bg-accent/40"}
             >
-              上一页
+              {t("comment.previousPage")}
             </Link>
 
             {buildPageTokens(currentPage, totalPages).map((token, index) => token === "ellipsis" ? (
@@ -1312,10 +1314,10 @@ function CommentThreadContent({ threadId, comments, flatComments = [], postId, p
               aria-disabled={currentPage >= totalPages}
               className={currentPage >= totalPages ? "pointer-events-none rounded-full border border-border px-4 py-2 text-sm text-muted-foreground opacity-50" : "rounded-full border border-border bg-card px-4 py-2 text-sm transition-colors hover:bg-accent/40"}
             >
-              下一页
+              {t("comment.nextPage")}
             </Link>
           </div>
-          <span className="text-center text-sm text-muted-foreground sm:col-start-3 sm:justify-self-end">第 {currentPage} / {totalPages} 页</span>
+          <span className="text-center text-sm text-muted-foreground sm:col-start-3 sm:justify-self-end">{t("comment.pageOf", { current: String(currentPage), total: String(totalPages) })}</span>
         </nav>
       ) : null}
 

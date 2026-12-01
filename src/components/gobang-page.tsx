@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useTransition
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Modal } from "@/components/ui/modal"
+import { formatInteractivePageMessage, useInteractivePageMessages } from "@/i18n/interactive-pages"
 import { formatBusinessMonthDayTime, formatCompactPointValue } from "@/lib/formatters"
 import type { GobangMatch, GobangPlayerSummary } from "@/lib/gobang"
 import { cn } from "@/lib/utils"
@@ -41,7 +42,6 @@ type GobangViewState = {
 }
 
 const BOARD_SIZE = 15
-const NO_REGRET_TEXT = "人生如棋，落子无悔。"
 const NO_REGRET_DURATION = 4000
 const emptyBoard = Array.from({ length: BOARD_SIZE }, () => Array.from({ length: BOARD_SIZE }, () => 0))
 const initialGameState: GobangViewState = {
@@ -52,23 +52,38 @@ const initialGameState: GobangViewState = {
   paidTotal: 0,
   paidUsed: 0,
   challengeStatus: "not_started",
-  pointName: "积分",
+  pointName: "",
   points: 0,
-  message: "点击“开始游戏”进行对战",
+  message: "",
   isLoadingAI: false,
 }
 
-function formatMatchTime(value: string | undefined) {
+function formatMatchTime(value: string | undefined, unknownTime: string) {
   if (!value) {
-    return "时间未知"
+    return unknownTime
   }
 
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) {
-    return "时间未知"
+    return unknownTime
   }
 
   return formatBusinessMonthDayTime(date)
+}
+
+function isWinningMessage(message: string, messages: ReturnType<typeof useInteractivePageMessages>["gobang"]) {
+  return message === messages.playerWon
+    || message === messages.aiWon
+    || message.includes("赢")
+    || message.toLowerCase().includes("won")
+}
+
+function isNeutralMessage(message: string, messages: ReturnType<typeof useInteractivePageMessages>["gobang"]) {
+  return message === messages.inProgress
+    || message === messages.turn
+    || message === messages.previousResultDraw
+    || message.includes("平局")
+    || message.toLowerCase().includes("draw")
 }
 
 
@@ -96,7 +111,7 @@ function resolveWinningLine(board: number[][], winnerId: number | null): Point[]
   return null
 }
 
-function ChessBoard({ board, disabled, onDropChess, lastMove, winningLine, showNoRegretOverlay }: { board: number[][]; disabled: boolean; onDropChess: (r: number, c: number) => void; lastMove: Point | null; winningLine: Point[] | null; showNoRegretOverlay: boolean }) {
+function ChessBoard({ board, disabled, onDropChess, lastMove, winningLine, showNoRegretOverlay, messages }: { board: number[][]; disabled: boolean; onDropChess: (r: number, c: number) => void; lastMove: Point | null; winningLine: Point[] | null; showNoRegretOverlay: boolean; messages: ReturnType<typeof useInteractivePageMessages>["gobang"] }) {
   const starPoints = useMemo(() => [{ r: 3, c: 3 }, { r: 3, c: 11 }, { r: 11, c: 3 }, { r: 11, c: 11 }, { r: 7, c: 7 }], [])
   return (
     <div className="chessboard-shell">
@@ -120,7 +135,7 @@ function ChessBoard({ board, disabled, onDropChess, lastMove, winningLine, showN
             const isLastMove = lastMove?.r === r && lastMove?.c === c
             const stoneClass = value === 1 ? "black" : value === 2 ? "white" : ""
             return (
-              <button key={`${r}-${c}`} type="button" className="board-point" style={{ top: `${(r / (BOARD_SIZE - 1)) * 100}%`, left: `${(c / (BOARD_SIZE - 1)) * 100}%` }} onClick={() => onDropChess(r, c)} disabled={disabled || value !== 0 || showNoRegretOverlay} aria-label={`在 ${r + 1}, ${c + 1} 落子`}>
+              <button key={`${r}-${c}`} type="button" className="board-point" style={{ top: `${(r / (BOARD_SIZE - 1)) * 100}%`, left: `${(c / (BOARD_SIZE - 1)) * 100}%` }} onClick={() => onDropChess(r, c)} disabled={disabled || value !== 0 || showNoRegretOverlay} aria-label={formatInteractivePageMessage(messages.moveAriaLabel, { row: r + 1, column: c + 1 })}>
                 <span className="board-point-hit" />
                 {value !== 0 ? <span className={cn("chess-piece", stoneClass, isLastMove && "last-move-dot", isWinningPiece && "winning-piece")} /> : null}
               </button>
@@ -128,12 +143,12 @@ function ChessBoard({ board, disabled, onDropChess, lastMove, winningLine, showN
           }))}
         </div>
       </div>
-      {showNoRegretOverlay ? <div className="no-regret-overlay" aria-hidden="true"><div className="no-regret-text">{NO_REGRET_TEXT}</div></div> : null}
+      {showNoRegretOverlay ? <div className="no-regret-overlay" aria-hidden="true"><div className="no-regret-text">{messages.noRegret}</div></div> : null}
     </div>
   )
 }
 
-function GameControls({ gameState, canViewPreviousResult, onStartGame, onViewPreviousResult }: { gameState: GobangViewState; canViewPreviousResult: boolean; onStartGame: () => void; onViewPreviousResult: () => void }) {
+function GameControls({ gameState, canViewPreviousResult, onStartGame, onViewPreviousResult, messages }: { gameState: GobangViewState; canViewPreviousResult: boolean; onStartGame: () => void; onViewPreviousResult: () => void; messages: ReturnType<typeof useInteractivePageMessages>["gobang"] }) {
   const { freeCount, freeTotal, freeUsed, paidRemain, paidTotal, paidUsed, challengeStatus, pointName, points, message } = gameState
   const shouldShowModal = challengeStatus === "not_started" || challengeStatus === "completed" || challengeStatus === "failed"
   const canShowPreviousResultButton = canViewPreviousResult
@@ -141,49 +156,49 @@ function GameControls({ gameState, canViewPreviousResult, onStartGame, onViewPre
   return shouldShowModal ? (
     <div className="gobang-modal-overlay">
       <Card className="gobang-modal-card border-border/70 bg-background/95 shadow-[0_18px_48px_hsl(var(--foreground)/0.16)] backdrop-blur-md">
-        <CardHeader className="pb-2 pt-5"><CardTitle className="text-base font-semibold tracking-tight text-foreground">游戏状态</CardTitle></CardHeader>
+        <CardHeader className="pb-2 pt-5"><CardTitle className="text-base font-semibold tracking-tight text-foreground">{messages.statusTitle}</CardTitle></CardHeader>
         <CardContent className="flex flex-col gap-3 pt-0">
           <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-md bg-muted p-2 text-sm"><div className="flex items-center justify-between gap-2"><span>免费次数</span><span className={cn(freeCount > 0 ? "text-green-500" : "text-red-500", "font-bold")}>{freeUsed}/{freeTotal}</span></div><p className="mt-1 text-xs text-muted-foreground">剩余 {freeCount} 次</p></div>
-            <div className="rounded-md bg-muted p-2 text-sm"><div className="flex items-center justify-between gap-2"><span>付费次数</span><span className={cn(paidRemain > 0 ? "text-green-500" : "text-red-500", "font-bold")}>{paidUsed}/{paidTotal}</span></div><p className="mt-1 text-xs text-muted-foreground">剩余 {paidRemain} 次</p></div>
+            <div className="rounded-md bg-muted p-2 text-sm"><div className="flex items-center justify-between gap-2"><span>{messages.freeAttempts}</span><span className={cn(freeCount > 0 ? "text-green-500" : "text-red-500", "font-bold")}>{freeUsed}/{freeTotal}</span></div><p className="mt-1 text-xs text-muted-foreground">{formatInteractivePageMessage(messages.remaining, { count: freeCount })}</p></div>
+            <div className="rounded-md bg-muted p-2 text-sm"><div className="flex items-center justify-between gap-2"><span>{messages.paidAttempts}</span><span className={cn(paidRemain > 0 ? "text-green-500" : "text-red-500", "font-bold")}>{paidUsed}/{paidTotal}</span></div><p className="mt-1 text-xs text-muted-foreground">{formatInteractivePageMessage(messages.remaining, { count: paidRemain })}</p></div>
             <div className="col-span-2 flex items-center justify-between rounded-md bg-muted p-2 text-sm"><span>{pointName}</span><span className="font-bold text-primary">{formatCompactPointValue(points)}</span></div>
           </div>
-          {message ? <div className={cn("rounded-md p-3 font-bold", message.includes("赢") ? "bg-green-100 text-green-700" : message.includes("平局") || message.includes("请") ? "bg-blue-100 text-blue-700" : "bg-red-100 text-red-700")}>{message}</div> : null}
-          {canShowPreviousResultButton ? <button type="button" className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-md border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground" onClick={onViewPreviousResult}>查看上一局结果</button> : null}
-          <button className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50" onClick={onStartGame} disabled={freeCount <= 0 && paidRemain <= 0}>{challengeStatus === "not_started" ? "开始游戏" : "再来一局"}</button>
+          {message ? <div className={cn("rounded-md p-3 font-bold", isWinningMessage(message, messages) ? "bg-green-100 text-green-700" : isNeutralMessage(message, messages) ? "bg-blue-100 text-blue-700" : "bg-red-100 text-red-700")}>{message}</div> : null}
+          {canShowPreviousResultButton ? <button type="button" className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-md border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground" onClick={onViewPreviousResult}>{messages.previousResult}</button> : null}
+          <button className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50" onClick={onStartGame} disabled={freeCount <= 0 && paidRemain <= 0}>{challengeStatus === "not_started" ? messages.startGame : messages.playAgain}</button>
         </CardContent>
       </Card>
     </div>
   ) : null
 }
 
-function PreviousResultModal({ open, match, message, winningLine, canSelectPrevious, canSelectNext, onClose, onSwitch }: { open: boolean; match: GobangMatch | null; message: string; winningLine: Point[] | null; canSelectPrevious: boolean; canSelectNext: boolean; onClose: () => void; onSwitch: (direction: "prev" | "next") => void }) {
+function PreviousResultModal({ open, match, message, winningLine, canSelectPrevious, canSelectNext, onClose, onSwitch, messages }: { open: boolean; match: GobangMatch | null; message: string; winningLine: Point[] | null; canSelectPrevious: boolean; canSelectNext: boolean; onClose: () => void; onSwitch: (direction: "prev" | "next") => void; messages: ReturnType<typeof useInteractivePageMessages>["gobang"] }) {
   if (!open) return null
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="上一局结果"
+      title={messages.previousResultTitle}
       size="lg"
       footer={match ? (
         <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex w-full items-center gap-2 sm:w-auto">
             <Button type="button" variant="outline" className="flex-1 sm:flex-none" onClick={() => onSwitch("prev")} disabled={!canSelectPrevious}>
-              上一局
+              {messages.previous}
             </Button>
             <Button type="button" variant="outline" className="flex-1 sm:flex-none" onClick={() => onSwitch("next")} disabled={!canSelectNext}>
-              下一局
+              {messages.next}
             </Button>
           </div>
           <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={onClose}>
-            关闭
+            {messages.close}
           </Button>
         </div>
       ) : (
         <div className="flex w-full justify-end">
           <Button type="button" variant="outline" onClick={onClose}>
-            关闭
+            {messages.close}
           </Button>
         </div>
       )}
@@ -191,17 +206,17 @@ function PreviousResultModal({ open, match, message, winningLine, canSelectPrevi
       {match ? (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
-            <span>{formatMatchTime(match.finishedAt || match.updatedAt || match.moves.at(-1)?.createdAt || match.createdAt)}</span>
-            <span>{match.challengeMode === "FREE" ? "免费挑战" : `付费挑战 · ${formatCompactPointValue(match.ticketCost)} 积分`}</span>
-            <span>{match.firstHand === "PLAYER" ? "你先手" : "AI 先手"}</span>
+            <span>{formatMatchTime(match.finishedAt || match.updatedAt || match.moves.at(-1)?.createdAt || match.createdAt, messages.unknownTime)}</span>
+            <span>{match.challengeMode === "FREE" ? messages.freeChallenge : formatInteractivePageMessage(messages.paidChallenge, { cost: formatCompactPointValue(match.ticketCost), pointName: messages.pointName })}</span>
+            <span>{match.firstHand === "PLAYER" ? messages.playerFirst : messages.aiFirst}</span>
           </div>
-          <div className={cn("rounded-md p-3 font-bold", message.includes("你赢") ? "bg-green-100 text-green-700" : message.includes("平局") ? "bg-blue-100 text-blue-700" : "bg-red-100 text-red-700")}>{message}</div>
+          <div className={cn("rounded-md p-3 font-bold", isWinningMessage(message, messages) ? "bg-green-100 text-green-700" : isNeutralMessage(message, messages) ? "bg-blue-100 text-blue-700" : "bg-red-100 text-red-700")}>{message}</div>
           <div className="mx-auto w-full max-w-[360px]">
-            <ChessBoard board={match.board} disabled onDropChess={() => undefined} lastMove={match.moves.at(-1) ? { r: match.moves.at(-1)!.y, c: match.moves.at(-1)!.x } : null} winningLine={winningLine} showNoRegretOverlay={false} />
+            <ChessBoard board={match.board} disabled onDropChess={() => undefined} lastMove={match.moves.at(-1) ? { r: match.moves.at(-1)!.y, c: match.moves.at(-1)!.x } : null} winningLine={winningLine} showNoRegretOverlay={false} messages={messages} />
           </div>
         </div>
       ) : (
-        <div className="rounded-md bg-muted p-4 text-sm text-muted-foreground">暂无可查看的历史对局。</div>
+        <div className="rounded-md bg-muted p-4 text-sm text-muted-foreground">{messages.noHistory}</div>
       )}
     </Modal>
   )
@@ -209,6 +224,7 @@ function PreviousResultModal({ open, match, message, winningLine, canSelectPrevi
 
 
 export function GobangPage({ config, initialMatches, initialSummary }: GobangPageProps) {
+  const messages = useInteractivePageMessages().gobang
   const assetBaseUrl = "/apps/gobang"
 
   const userMoveAudioUrl = useMemo(() => `${assetBaseUrl}/userxiaqi.mp3`, [assetBaseUrl])
@@ -227,13 +243,13 @@ export function GobangPage({ config, initialMatches, initialSummary }: GobangPag
       : initialMatches[0]?.status === "FINISHED"
         ? (initialMatches[0]?.winnerId === 0 ? "failed" : "completed")
         : "not_started",
-    pointName: initialSummary.pointName,
+    pointName: initialSummary.pointName || messages.pointName,
     points: initialSummary.points,
     message: initialMatches.some((item) => item.status === "ONGOING")
-      ? ((initialMatches.find((item) => item.status === "ONGOING")?.currentSide === "PLAYER") ? "轮到你落子" : "对局进行中")
+      ? ((initialMatches.find((item) => item.status === "ONGOING")?.currentSide === "PLAYER") ? messages.turn : messages.inProgress)
       : initialMatches[0]?.status === "FINISHED"
-        ? (initialMatches[0]?.winnerId === 0 ? "AI 获胜，再接再厉" : "你赢了，奖励已到账")
-        : initialGameState.message,
+        ? (initialMatches[0]?.winnerId === 0 ? messages.aiWon : messages.playerWon)
+        : messages.startPrompt,
   }))
   const [matches, setMatches] = useState<GobangMatch[]>(initialMatches)
 
@@ -261,7 +277,7 @@ export function GobangPage({ config, initialMatches, initialSummary }: GobangPag
   const selectedHistoryMatchId = useMemo(() => preferredHistoryMatchId && filteredHistoryMatches.some((item) => item.id === preferredHistoryMatchId) ? preferredHistoryMatchId : filteredHistoryMatches[0]?.id ?? null, [filteredHistoryMatches, preferredHistoryMatchId])
   const selectedHistoryMatch = useMemo(() => filteredHistoryMatches.find((item) => item.id === selectedHistoryMatchId) ?? filteredHistoryMatches[0] ?? null, [filteredHistoryMatches, selectedHistoryMatchId])
   const selectedHistoryWinningLine = useMemo(() => selectedHistoryMatch ? resolveWinningLine(selectedHistoryMatch.board, selectedHistoryMatch.winnerId) : null, [selectedHistoryMatch])
-  const selectedHistoryMessage = useMemo(() => !selectedHistoryMatch ? "" : selectedHistoryMatch.winnerId === 0 ? "本局结果：AI 获胜" : selectedHistoryMatch.winnerId === null ? "本局结果：本局平局" : "本局结果：你赢了", [selectedHistoryMatch])
+  const selectedHistoryMessage = useMemo(() => !selectedHistoryMatch ? "" : selectedHistoryMatch.winnerId === 0 ? messages.previousResultAiWon : selectedHistoryMatch.winnerId === null ? messages.previousResultDraw : messages.previousResultPlayerWon, [messages, selectedHistoryMatch])
   const selectedHistoryIndex = useMemo(() => selectedHistoryMatch ? filteredHistoryMatches.findIndex((item) => item.id === selectedHistoryMatch.id) : -1, [filteredHistoryMatches, selectedHistoryMatch])
   const canSelectPreviousHistory = selectedHistoryIndex > 0
   const canSelectNextHistory = selectedHistoryIndex >= 0 && selectedHistoryIndex < filteredHistoryMatches.length - 1
@@ -305,14 +321,14 @@ export function GobangPage({ config, initialMatches, initialSummary }: GobangPag
     const ticketCost = Number(config.ticketCost ?? 50)
     const winReward = Number(config.winReward ?? 50)
     const paidWinTotal = ticketCost + winReward
-    const pointLabel = gameState.pointName || "积分"
+    const pointLabel = gameState.pointName || messages.pointName
     return [
-      `普通用户每日免费挑战 ${freeGames} 次，VIP 用户额外增加 ${vipFreeGames} 次免费次数。`,
-      `普通用户每日总对局上限 ${normalGameLimit} 次，VIP 用户每日总对局上限 ${vipGameLimit} 次。`,
-      `免费次数用完后，每次花费 ${formatCompactPointValue(ticketCost)} ${pointLabel}；付费挑战胜利返还本金 + 奖金，共 ${formatCompactPointValue(paidWinTotal)} ${pointLabel}，失败不退${pointLabel}。`,
-      `免费挑战胜利获得 ${formatCompactPointValue(winReward)} ${pointLabel}，玩家 / AI 随机执黑先手，平局判玩家胜，本对弈无禁手规则。`,
+      formatInteractivePageMessage(messages.ruleNormalFree, { count: freeGames, vipCount: vipFreeGames }),
+      formatInteractivePageMessage(messages.ruleDailyLimit, { count: normalGameLimit, vipCount: vipGameLimit }),
+      formatInteractivePageMessage(messages.rulePaid, { cost: formatCompactPointValue(ticketCost), pointName: pointLabel, total: formatCompactPointValue(paidWinTotal) }),
+      formatInteractivePageMessage(messages.ruleFreeWin, { reward: formatCompactPointValue(winReward), pointName: pointLabel }),
     ]
-  }, [config.dailyFreeGames, config.dailyVipFreeGames, config.dailyNormalGameLimit, config.dailyVipGameLimit, config.ticketCost, config.winReward, gameState.pointName])
+  }, [config.dailyFreeGames, config.dailyVipFreeGames, config.dailyNormalGameLimit, config.dailyVipGameLimit, config.ticketCost, config.winReward, gameState.pointName, messages])
 
   const syncFromMatches = useCallback((nextMatches: GobangMatch[], summary?: PlayerSummary, message?: string) => {
     const safeMatches = Array.isArray(nextMatches) ? nextMatches : []
@@ -331,20 +347,20 @@ export function GobangPage({ config, initialMatches, initialSummary }: GobangPag
       pointName: summary?.pointName ?? prev.pointName,
       points: summary?.points ?? prev.points,
       challengeStatus: ongoing ? "in_progress" : latest?.status === "FINISHED" ? (latest.winnerId === 0 ? "failed" : "completed") : "not_started",
-      message: message ?? (ongoing ? (ongoing.currentSide === "PLAYER" ? "轮到你落子" : "对局进行中") : latest?.status === "FINISHED" ? (latest.winnerId === 0 ? "AI 获胜，再接再厉" : "你赢了，奖励已到账") : prev.message),
+      message: message ?? (ongoing ? (ongoing.currentSide === "PLAYER" ? messages.turn : messages.inProgress) : latest?.status === "FINISHED" ? (latest.winnerId === 0 ? messages.aiWon : messages.playerWon) : prev.message),
       isLoadingAI: false,
     }))
-  }, [])
+  }, [messages])
 
   const refreshMatches = useCallback(async (message?: string) => {
     const response = await fetch("/api/gobang", { cache: "no-store" })
     const result = await response.json() as ApiResponse<{ matches: GobangMatch[]; summary: PlayerSummary }>
     if (!response.ok || !result.data) {
-      setGameState((prev: GobangViewState) => ({ ...prev, message: result.message ?? message ?? "加载对局失败" }))
+      setGameState((prev: GobangViewState) => ({ ...prev, message: result.message ?? message ?? messages.loadFailed }))
       return
     }
     syncFromMatches(result.data.matches, result.data.summary, message)
-  }, [syncFromMatches])
+  }, [messages.loadFailed, syncFromMatches])
 
   const handleMount = useCallback((node: HTMLDivElement | null) => {
     if (!node || hasInitializedRef.current) {
@@ -360,14 +376,14 @@ export function GobangPage({ config, initialMatches, initialSummary }: GobangPag
       const response = await fetch("/api/gobang", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create" }) })
       const result = await response.json() as ApiResponse<CreateMatchResult>
       if (!response.ok || !result.data) {
-        await refreshMatches(result.message ?? "开始游戏失败")
+        await refreshMatches(result.message ?? messages.startFailed)
         return
       }
       const createdMatch = result.data.matches.find((item) => item.status === "ONGOING") ?? result.data.matches[0] ?? null
       if (createdMatch?.moves.at(-1)?.playerId === 0) playMoveSound("ai")
       syncFromMatches(result.data.matches, result.data.summary, result.message)
     })
-  }, [playMoveSound, refreshMatches, startTransition, syncFromMatches])
+  }, [messages.startFailed, playMoveSound, refreshMatches, startTransition, syncFromMatches])
 
   const handleDropChess = useCallback((r: number, c: number) => {
     if (!activeMatch || boardDisabled) return
@@ -376,7 +392,7 @@ export function GobangPage({ config, initialMatches, initialSummary }: GobangPag
       const response = await fetch("/api/gobang", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "move", matchId: activeMatch.id, x: c, y: r }) })
       const result = await response.json() as ApiResponse<{ match: GobangMatch; winnerId: number | null }>
       if (!response.ok || !result.data) {
-        setGameState((prev: GobangViewState) => ({ ...prev, message: result.message ?? "落子失败", isLoadingAI: false }))
+        setGameState((prev: GobangViewState) => ({ ...prev, message: result.message ?? messages.moveFailed, isLoadingAI: false }))
         return
       }
       const nextMatch = result.data.match
@@ -393,7 +409,7 @@ export function GobangPage({ config, initialMatches, initialSummary }: GobangPag
       }
       syncFromMatches(nextMatches, { freeRemaining: gameState.freeCount, freeTotal: gameState.freeTotal, freeUsed: gameState.freeUsed, paidRemaining: gameState.paidRemain, paidTotal: gameState.paidTotal, paidUsed: gameState.paidUsed, pointName: gameState.pointName, points: gameState.points, challengeStatus: "in_progress" }, result.message)
     })
-  }, [activeMatch, boardDisabled, gameState.freeCount, gameState.freeTotal, gameState.freeUsed, gameState.paidRemain, gameState.paidTotal, gameState.paidUsed, gameState.pointName, gameState.points, matches, playMoveSound, refreshMatches, startTransition, syncFromMatches])
+  }, [activeMatch, boardDisabled, gameState.freeCount, gameState.freeTotal, gameState.freeUsed, gameState.paidRemain, gameState.paidTotal, gameState.paidUsed, gameState.pointName, gameState.points, matches, messages.moveFailed, playMoveSound, refreshMatches, startTransition, syncFromMatches])
 
   const handleSwitchHistory = useCallback((direction: "prev" | "next") => {
     if (!filteredHistoryMatches.length || selectedHistoryIndex < 0) return
@@ -407,14 +423,14 @@ export function GobangPage({ config, initialMatches, initialSummary }: GobangPag
     <div ref={handleMount} className="flex min-h-screen items-start justify-center bg-background px-4 pt-2 pb-6">
       <div className="gobang-layout">
         <div className="gobang-rules">
-          <div className="gobang-rules-header"><p className="gobang-rules-title">规则说明</p><button type="button" className="gobang-rules-toggle" onClick={() => setRulesCollapsed((value) => !value)} aria-expanded={!rulesCollapsed}>{rulesCollapsed ? "展开" : "收起"}</button></div>
+          <div className="gobang-rules-header"><p className="gobang-rules-title">{messages.rulesTitle}</p><button type="button" className="gobang-rules-toggle" onClick={() => setRulesCollapsed((value) => !value)} aria-expanded={!rulesCollapsed}>{rulesCollapsed ? messages.expand : messages.collapse}</button></div>
           {!rulesCollapsed ? <div className="gobang-rules-list">{ruleItems.map((rule) => <p key={rule} className="gobang-rule-item">{rule}</p>)}</div> : null}
         </div>
         <div className="gobang-stage rounded-xl bg-linear-to-br from-card via-card to-secondary/20 shadow-[0_18px_48px_hsl(var(--foreground)/0.08)] backdrop-blur-xs md:p-4">
-          <ChessBoard board={currentBoard} disabled={boardDisabled} onDropChess={handleDropChess} lastMove={latestMove} winningLine={winningLine} showNoRegretOverlay={showNoRegret} />
-          <div className="gobang-actions mt-3 flex items-center justify-center"><button type="button" className="gobang-easter-egg-button" onClick={triggerNoRegretEasterEgg}>悔棋</button></div>
-          <GameControls gameState={gameState} canViewPreviousResult={historyMatches.length > 0} onStartGame={handleStartGame} onViewPreviousResult={() => setShowPreviousResult(true)} />
-          <PreviousResultModal open={showPreviousResult} match={selectedHistoryMatch} message={selectedHistoryMessage} winningLine={selectedHistoryWinningLine} canSelectPrevious={canSelectPreviousHistory} canSelectNext={canSelectNextHistory} onClose={() => setShowPreviousResult(false)} onSwitch={handleSwitchHistory} />
+          <ChessBoard board={currentBoard} disabled={boardDisabled} onDropChess={handleDropChess} lastMove={latestMove} winningLine={winningLine} showNoRegretOverlay={showNoRegret} messages={messages} />
+          <div className="gobang-actions mt-3 flex items-center justify-center"><button type="button" className="gobang-easter-egg-button" onClick={triggerNoRegretEasterEgg}>{messages.undo}</button></div>
+          <GameControls gameState={gameState} canViewPreviousResult={historyMatches.length > 0} onStartGame={handleStartGame} onViewPreviousResult={() => setShowPreviousResult(true)} messages={messages} />
+          <PreviousResultModal open={showPreviousResult} match={selectedHistoryMatch} message={selectedHistoryMessage} winningLine={selectedHistoryWinningLine} canSelectPrevious={canSelectPreviousHistory} canSelectNext={canSelectNextHistory} onClose={() => setShowPreviousResult(false)} onSwitch={handleSwitchHistory} messages={messages} />
         </div>
       </div>
     </div>

@@ -29,6 +29,7 @@ import type { CommentReplyTarget } from "@/lib/comment-reply-box-events"
 import type { MarkdownEmojiItem } from "@/lib/markdown-emoji"
 import type { SiteTippingGiftItem } from "@/lib/site-settings"
 import { cn } from "@/lib/utils"
+import { useTranslations } from "next-intl"
 
 type ThreadEntry = SiteCommentItem | SiteCommentReplyItem
 export type CommentThreadReplyLayout = "tree" | "flat"
@@ -200,6 +201,7 @@ function CommentAuthorMetaContent({
   editButtonLabel,
   onToggleEdit,
 }: CommentAuthorMetaSurfaceProps) {
+  const t = useTranslations("community")
   const sharedProps = {
     entry,
     entryType,
@@ -254,13 +256,13 @@ function CommentAuthorMetaContent({
           ) : null}
           {replyToAuthor ? (
             <span className="rounded-full bg-background/75 px-1.5 py-0.5 text-[10px] text-muted-foreground/90">
-              回复 @{replyToAuthor}
+              {t("comment.replyToAuthor", { name: replyToAuthor })}
             </span>
           ) : null}
           {entry.isPrivate && entry.canViewPrivateContent !== false ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
               <Lock className="h-3 w-3" />
-              仅 {entry.privateRecipientName ?? "指定用户"} 可见
+              {t("comment.visibleOnlyTo", { name: entry.privateRecipientName ?? t("comment.specifiedUser") })}
             </span>
           ) : null}
           <span>·</span>
@@ -269,17 +271,17 @@ function CommentAuthorMetaContent({
           </TimeTooltip>
           {showPendingBadge ? (
             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-700 dark:bg-amber-500/15 dark:text-amber-200">
-              待审核
+              {t("comment.pending")}
             </span>
           ) : null}
           {showPinnedBadge ? (
             <span className="rounded-full bg-amber-100 px-3 py-1 text-xs text-amber-700 dark:bg-amber-500/15 dark:text-amber-200">
-              楼主置顶
+              {t("comment.authorPinned")}
             </span>
           ) : null}
           {showAcceptedAnswerBadge ? (
             <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200">
-              已采纳答案
+              {t("comment.acceptedAnswer")}
             </span>
           ) : null}
           {showEditButton ? (
@@ -298,10 +300,11 @@ function CommentAuthorMetaContent({
 }
 
 function PrivateCommentPlaceholder({ recipientName }: { recipientName?: string | null }) {
+  const t = useTranslations("community")
   return (
     <div className="inline-flex items-center gap-2 rounded-lg bg-secondary/45 px-3 py-2 text-sm text-muted-foreground">
       <Lock className="h-4 w-4" />
-      <span>仅 {recipientName ?? "指定用户"} 可见</span>
+      <span>{t("comment.visibleOnlyTo", { name: recipientName ?? t("comment.specifiedUser") })}</span>
     </div>
   )
 }
@@ -390,6 +393,7 @@ function CommentAdminActionMenu({
   disabled?: boolean
   onSelect: (action: CommentAdminAction) => void
 }) {
+  const t = useTranslations("community")
   const [open, setOpen] = useState(false)
   const [statusAction, setStatusAction] = useState<CommentAdminAction | null>(null)
 
@@ -406,7 +410,7 @@ function CommentAdminActionMenu({
           aria-haspopup="menu"
           className="rounded-full border border-border bg-background px-2.5 py-0.5 text-[11px] font-medium text-foreground/80 transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
         >
-          管理
+          {t("comment.manage")}
         </PopoverTrigger>
         <PopoverContent
           side="top"
@@ -487,6 +491,7 @@ export function CommentThreadReplyItem({
   isHighlighted = false,
   onJumpToParentComment,
 }: CommentThreadReplyItemProps) {
+  const t = useTranslations("community")
   const canEditCurrentReply = canEditComment(reply)
   const isRestrictedReplyAuthor = reply.authorStatus === "BANNED" || reply.authorStatus === "MUTED"
   const shouldDimRestrictedReplyAuthor = !isAdmin && isRestrictedReplyAuthor
@@ -506,6 +511,21 @@ export function CommentThreadReplyItem({
     currentUserId,
     canOfflineOwnComment,
     canOfflineUserComment,
+    labels: {
+      processing: t("comment.processing"),
+      markGod: t("comment.markGod"),
+      unmarkGod: t("comment.unmarkGod"),
+      pinComment: t("comment.pinComment"),
+      unpinComment: t("comment.unpinComment"),
+      offlineOwn: t("comment.offlineOwn"),
+      offlineComment: t("comment.offlineComment"),
+      showComment: t("comment.showComment"),
+      deleteComment: t("comment.deleteComment"),
+      activateUser: t("comment.activateUser"),
+      unmuteUser: t("comment.unmuteUser"),
+      banUser: t("comment.banUser"),
+      muteUser: t("comment.muteUser"),
+    },
   })
   const replyRewardBadges = !replyUnavailableMessage && (reply.rewardClaim || reply.rewardEffectFeedback) ? (
     <>
@@ -562,14 +582,14 @@ export function CommentThreadReplyItem({
                         <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/80" />
                         <div className="min-w-0 flex-1 rounded-2xl border border-border/70 bg-secondary/30 px-3 py-2.5 text-[12px] leading-5 text-muted-foreground">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-medium text-foreground/80">{reply.replyToCommentAuthor ?? reply.parentCommentAuthor ? `回复 @${reply.replyToCommentAuthor ?? reply.parentCommentAuthor}` : "回复原评论"}</span>
+                            <span className="font-medium text-foreground/80">{reply.replyToCommentAuthor ?? reply.parentCommentAuthor ? t("comment.replyToAuthor", { name: reply.replyToCommentAuthor ?? reply.parentCommentAuthor ?? "" }) : t("comment.originalComment")}</span>
                             {referenceCommentId ?? parentCommentId ? (
                               <button
                                 type="button"
                                 onClick={() => onJumpToParentComment?.(referenceCommentId ?? parentCommentId, parentCommentHref)}
                                 className="rounded-full border border-transparent bg-transparent px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-border hover:bg-background hover:text-foreground focus-visible:border-border focus-visible:bg-background focus-visible:text-foreground"
                               >
-                                查看原文
+                                {t("comment.viewOriginal")}
                               </button>
                             ) : null}
                           </div>
@@ -596,8 +616,8 @@ export function CommentThreadReplyItem({
                   <ReportDialog
                     targetType="COMMENT"
                     targetId={reply.id}
-                    targetLabel={`回复 · ${reply.author}`}
-                    buttonText="举报"
+                    targetLabel={t("comment.reportReply", { author: reply.author })}
+                    buttonText={t("comment.report")}
                     icon={<Flag data-icon className="h-4 w-4" />}
                     buttonClassName="h-auto p-0 text-muted-foreground hover:text-foreground"
                   />
@@ -608,9 +628,9 @@ export function CommentThreadReplyItem({
                     loginRedirectTarget={postPath}
                     endpoint="/api/comments/tip"
                     requestPayload={{ commentId: reply.id }}
-                    targetLabel="评论"
-                    triggerLabel="评论送礼"
-                    supportTargetLabel="层主"
+                    targetLabel={t("comment.commentTarget")}
+                    triggerLabel={t("comment.replyGift")}
+                    supportTargetLabel={t("comment.floorOwner")}
                     enabled={tipping.enabled}
                     isLoggedIn={tipping.isLoggedIn}
                     pointName={tipping.pointName}
@@ -651,18 +671,23 @@ export function CommentThreadReplyItem({
                       onClick={() => onEnableReplyBox({ parentId: parentCommentId, replyToUserName: reply.author, replyToCommentId: reply.id })}
                       className="inline-flex h-8 items-center rounded-full px-3 text-sm font-medium transition-colors hover:bg-accent hover:text-foreground"
                     >
-                      回复
+                      {t("comment.reply")}
                     </button>
                   ) : null}
                   {isFlatLayout && reply.flatFloor ? (
                     <button
                       type="button"
                       onClick={() => {
-                        void copyCommentPermalink(reply.id, reply.flatFloor!, postPath)
+                        void copyCommentPermalink(reply.id, reply.flatFloor!, postPath, {
+                          copied: t("comment.copyFloorSuccess", { floor: String(reply.flatFloor!) }),
+                          copySuccess: t("comment.copySuccess"),
+                          failed: t("comment.copyManually"),
+                          copyFailed: t("comment.copyFailed"),
+                        })
                       }}
                       className="rounded-full border border-border bg-background px-2 py-0.5 text-[11px] font-semibold text-foreground/80 transition-colors hover:bg-accent hover:text-foreground"
-                      title={`复制 #${reply.flatFloor} 楼链接`}
-                      aria-label={`复制 #${reply.flatFloor} 楼链接`}
+                      title={t("comment.copyFloorLink", { floor: String(reply.flatFloor) })}
+                      aria-label={t("comment.copyFloorLink", { floor: String(reply.flatFloor) })}
                     >
                       #{reply.flatFloor}
                     </button>
@@ -715,6 +740,7 @@ export function CommentThreadCommentItem({
   renderReplies = true,
   isHighlighted = false,
 }: CommentThreadCommentItemProps) {
+  const t = useTranslations("community")
   const visibleReplies = isExpanded ? comment.replies : comment.replies.slice(0, initialVisibleReplies)
   const canAcceptCurrentComment = canAcceptAnswer && !comment.isAcceptedAnswer && currentUserId !== comment.authorId
   const canEditCurrentComment = canEditComment(comment)
@@ -738,6 +764,21 @@ export function CommentThreadCommentItem({
     currentUserId,
     canOfflineOwnComment,
     canOfflineUserComment,
+    labels: {
+      processing: t("comment.processing"),
+      markGod: t("comment.markGod"),
+      unmarkGod: t("comment.unmarkGod"),
+      pinComment: t("comment.pinComment"),
+      unpinComment: t("comment.unpinComment"),
+      offlineOwn: t("comment.offlineOwn"),
+      offlineComment: t("comment.offlineComment"),
+      showComment: t("comment.showComment"),
+      deleteComment: t("comment.deleteComment"),
+      activateUser: t("comment.activateUser"),
+      unmuteUser: t("comment.unmuteUser"),
+      banUser: t("comment.banUser"),
+      muteUser: t("comment.muteUser"),
+    },
   })
   const commentRewardBadges = !commentUnavailableMessage && (comment.rewardClaim || comment.rewardEffectFeedback) ? (
     <>
@@ -765,7 +806,7 @@ export function CommentThreadCommentItem({
       {comment.isGodComment ? (
         <div className="pointer-events-none absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">
           <MessageCircleHeart aria-hidden="true" />
-          神评
+          {t("comment.godComment")}
         </div>
       ) : null}
       <div className="text-sm text-muted-foreground">
@@ -814,8 +855,8 @@ export function CommentThreadCommentItem({
                   <ReportDialog
                     targetType="COMMENT"
                     targetId={comment.id}
-                    targetLabel={`评论 #${comment.floor} · ${comment.author}`}
-                    buttonText="举报"
+                    targetLabel={t("comment.reportComment", { floor: String(comment.floor), author: comment.author })}
+                    buttonText={t("comment.report")}
                     icon={<Flag data-icon className="h-4 w-4" />}
                     buttonClassName="h-auto p-0 text-muted-foreground hover:text-foreground"
                   />
@@ -826,9 +867,9 @@ export function CommentThreadCommentItem({
                     loginRedirectTarget={postPath}
                     endpoint="/api/comments/tip"
                     requestPayload={{ commentId: comment.id }}
-                    targetLabel="评论"
-                    triggerLabel="评论送礼"
-                    supportTargetLabel="层主"
+                    targetLabel={t("comment.commentTarget")}
+                    triggerLabel={t("comment.replyGift")}
+                    supportTargetLabel={t("comment.floorOwner")}
                     enabled={tipping.enabled}
                     isLoggedIn={tipping.isLoggedIn}
                     pointName={tipping.pointName}
@@ -883,22 +924,27 @@ export function CommentThreadCommentItem({
                       onClick={() => onEnableReplyBox({ parentId: comment.id, replyToUserName: comment.author, replyToCommentId: comment.id })}
                       className="inline-flex h-8 items-center rounded-full px-3 text-sm font-medium transition-colors hover:bg-accent hover:text-foreground"
                     >
-                      回复
+                      {t("comment.reply")}
                     </button>
                   ) : null}
                   {canAcceptCurrentComment ? (
                     <Button type="button" variant="outline" onClick={() => { void onAcceptAnswer(comment.id) }} disabled={Boolean(submittingAnswerId)} className="h-6 px-2 text-[11px]">
-                      {submittingAnswerId === comment.id ? "提交中..." : "采纳"}
+                      {submittingAnswerId === comment.id ? t("comment.submitting") : t("comment.submitAnswer")}
                     </Button>
                   ) : null}
                   <button
                     type="button"
                     onClick={() => {
-                      void copyCommentPermalink(comment.id, comment.floor, postPath)
+                      void copyCommentPermalink(comment.id, comment.floor, postPath, {
+                        copied: t("comment.copyFloorSuccess", { floor: String(comment.floor) }),
+                        copySuccess: t("comment.copySuccess"),
+                        failed: t("comment.copyManually"),
+                        copyFailed: t("comment.copyFailed"),
+                      })
                     }}
                     className="rounded-full border border-border bg-background px-2 py-0.5 text-[11px] font-semibold text-foreground/80 transition-colors hover:bg-accent hover:text-foreground"
-                    title={`复制 #${comment.floor} 楼链接`}
-                    aria-label={`复制 #${comment.floor} 楼链接`}
+                    title={t("comment.copyFloorLink", { floor: String(comment.floor) })}
+                    aria-label={t("comment.copyFloorLink", { floor: String(comment.floor) })}
                   >
                     #{comment.floor}
                   </button>
@@ -939,8 +985,8 @@ export function CommentThreadCommentItem({
                   ))}
 
                   {comment.replies.length > initialVisibleReplies ? (
-                    <button type="button" title={isExpanded ? "折叠回复" : `展开其余 ${comment.replies.length - initialVisibleReplies} 条回复`} aria-label={isExpanded ? "折叠回复" : `展开其余 ${comment.replies.length - initialVisibleReplies} 条回复`} onClick={() => onToggleReplies(comment.id)} className="px-1 text-[11px] text-primary transition-opacity hover:opacity-80">
-                      {isExpanded ? "折叠回复" : `展开其余 ${comment.replies.length - initialVisibleReplies} 条回复`}
+                    <button type="button" title={isExpanded ? t("comment.collapseReplies") : t("comment.expandReplies", { count: String(comment.replies.length - initialVisibleReplies) })} aria-label={isExpanded ? t("comment.collapseReplies") : t("comment.expandReplies", { count: String(comment.replies.length - initialVisibleReplies) })} onClick={() => onToggleReplies(comment.id)} className="px-1 text-[11px] text-primary transition-opacity hover:opacity-80">
+                      {isExpanded ? t("comment.collapseReplies") : t("comment.expandReplies", { count: String(comment.replies.length - initialVisibleReplies) })}
                     </button>
                   ) : null}
                 </div>

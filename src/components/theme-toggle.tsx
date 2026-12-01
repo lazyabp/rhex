@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 
 import { Button } from "@/components/ui/rbutton"
 import { useTheme } from "@/components/theme-provider"
+import { useTranslations } from "next-intl"
 import {
   FONT_SIZE_PRESET_STORAGE_KEY,
   DEFAULT_THEME_RUNTIME_SETTINGS,
@@ -22,25 +23,27 @@ import {
   setStoredThemePreset,
 } from "@/lib/theme"
 
-const themeMeta: Record<ThemePreference, { label: string; icon: typeof Sun }> = {
+type ThemeLabel = "light" | "dark" | "system"
+
+const themeMeta: Record<ThemePreference, { label: ThemeLabel; icon: typeof Sun }> = {
   light: {
-    label: "白天模式",
+    label: "light",
     icon: Sun,
   },
   dark: {
-    label: "黑夜模式",
+    label: "dark",
     icon: Moon,
   },
   system: {
-    label: "跟随系统",
+    label: "system",
     icon: Monitor,
   },
 }
 
 const themeOptions: ThemePreference[] = ["light", "dark", "system"]
-const themeToggleFallbackLabel = "\u5207\u6362\u4e3b\u9898"
 
 export function ThemeToggle() {
+  const t = useTranslations("global")
   const { theme, setTheme, themeSettings = DEFAULT_THEME_RUNTIME_SETTINGS } = useTheme()
   const [themePreset, setThemePreset] = useState<ThemePreset>(() => {
     if (typeof window === "undefined") {
@@ -141,6 +144,11 @@ export function ThemeToggle() {
   const currentMeta = themeMeta[currentTheme]
   const CurrentIcon = currentMeta.icon
   const currentPresetMeta = getThemePresetDisplayMeta(currentPreset, readStoredCustomThemeConfig(), themeSettings)
+  const currentThemeLabel = t(`theme.${currentMeta.label}`)
+  const currentThemeDescription = t("theme.currentLabel", {
+    mode: currentThemeLabel,
+    preset: currentPresetMeta.label,
+  })
   const themePresetOptions = Object.entries(themeSettings.themePresets) as Array<[BuiltInThemePreset, (typeof themeSettings.themePresets)[BuiltInThemePreset]]>
   const fontSizePresetOptions = Object.entries(themeSettings.fontSizePresets) as Array<[FontSizePreset, (typeof themeSettings.fontSizePresets)[FontSizePreset]]>
 
@@ -153,18 +161,18 @@ export function ThemeToggle() {
         onClick={() => setMenuOpen((current) => !current)}
         aria-expanded={menuOpen}
         aria-haspopup="menu"
-        aria-label={mounted ? `${"\u5f53\u524d"}${currentMeta.label}${"\uff0c\u4e3b\u9898 "}${currentPresetMeta.label}` : themeToggleFallbackLabel}
-        title={mounted ? `${"\u5f53\u524d"}${currentMeta.label}${"\uff0c\u4e3b\u9898 "}${currentPresetMeta.label}` : themeToggleFallbackLabel}
+        aria-label={mounted ? currentThemeDescription : t("theme.toggle")}
+        title={mounted ? currentThemeDescription : t("theme.toggle")}
       >
         <CurrentIcon className="h-3.5 w-3.5" />
 
       </Button>
 
       {menuOpen ? (
-        <div className="fixed left-2 right-2 top-14 z-50 max-h-[calc(100vh-4rem)] overflow-y-auto rounded-xl border border-border bg-background p-1.5 shadow-2xl sm:absolute sm:left-auto sm:right-0 sm:top-[calc(100%+8px)] sm:max-h-none sm:w-72 sm:overflow-visible" role="menu" aria-label="主题模式">
+        <div className="fixed left-2 right-2 top-14 z-50 max-h-[calc(100vh-4rem)] overflow-y-auto rounded-xl border border-border bg-background p-1.5 shadow-2xl sm:absolute sm:left-auto sm:right-0 sm:top-[calc(100%+8px)] sm:max-h-none sm:w-72 sm:overflow-visible" role="menu" aria-label={t("theme.mode")}>
           <div className="flex items-center gap-1.5 px-1 pb-1 pt-0.5 text-[10px] font-semibold tracking-[0.14em] text-muted-foreground">
             <Sun className="h-3 w-3" />
-            <span>界面模式</span>
+            <span>{t("theme.interfaceMode")}</span>
           </div>
           <div className="grid grid-cols-3 gap-1.5">
             {themeOptions.map((option) => {
@@ -180,7 +188,7 @@ export function ThemeToggle() {
                   onClick={() => handleThemeSelect(option)}
                   role="menuitemradio"
                   aria-checked={active}
-                  aria-label={meta.label}
+                  aria-label=                  {t(`theme.${meta.label}`)}
                   title={meta.label}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -192,7 +200,7 @@ export function ThemeToggle() {
           <div className="mx-1.5 my-1.5 border-t border-border" />
           <div className="flex items-center gap-1.5 px-1 pb-1 text-[10px] font-semibold tracking-[0.14em] text-muted-foreground">
             <Palette className="h-3 w-3" />
-            <span>主题预设</span>
+            <span>{t("theme.presets")}</span>
           </div>
           <div className="grid grid-cols-5 gap-1.5">
             {themePresetOptions.map(([presetKey, presetMeta]) => {
@@ -225,7 +233,7 @@ export function ThemeToggle() {
           <div className="mx-1.5 my-1.5 border-t border-border" />
           <div className="flex items-center gap-1.5 px-1 pb-1 text-[10px] font-semibold tracking-[0.14em] text-muted-foreground">
             <Type className="h-3 w-3" />
-            <span>字号预设</span>
+            <span>{t("theme.fontSize")}</span>
           </div>
           <div className="grid grid-cols-3 gap-1.5">
             {fontSizePresetOptions.map(([presetKey, presetMeta]) => {

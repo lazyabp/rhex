@@ -3,6 +3,8 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { Crown, Flag, MessageCircleMore, ShieldCheck } from "lucide-react"
 import type { CSSProperties } from "react"
+import { getLocale } from "next-intl/server"
+import { createTranslator } from "use-intl/core"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { AccessDeniedCard } from "@/components/access-denied-card"
@@ -28,7 +30,7 @@ import { UserVerificationBadge } from "@/components/user/user-verification-badge
 import { VipLevelIcon } from "@/components/vip/vip-level-icon"
 import { AdminPostActionButton } from "@/components/admin/admin-post-action-button"
 import { AdminUserStatusModal } from "@/components/admin/admin-user-status-modal"
-import { formatCompactPointValue, formatDateTime, serializeDate } from "@/lib/formatters"
+import { formatCompactNumber, formatCompactPointValue, formatDateTime, formatNumber, serializeDate } from "@/lib/formatters"
 import { canViewUserProfileVisibility } from "@/lib/user-profile-settings"
 import { buildUserProfileRadarData } from "@/lib/user-profile-radar"
 import { VipDisplayName } from "@/components/vip/vip-display-name"
@@ -50,6 +52,9 @@ import { getVipLevel, isVipActive } from "@/lib/vip-status"
 import { getZones } from "@/lib/zones"
 import { resolveAdminActorFromSessionUser } from "@/lib/moderator-permissions"
 import { resolveUserStatusReason } from "@/lib/user-status-reason"
+import { getLocaleAlternates } from "@/lib/i18n/metadata"
+import profilePublicZhCN from "@/i18n/messages/profilePublic.zh-CN"
+import profilePublicEn from "@/i18n/messages/profilePublic.en"
 
 const identityTagClassNames = {
   vip: "rounded-full bg-violet-100 px-3 py-1 text-xs font-medium text-violet-700 dark:bg-violet-400/15 dark:text-violet-200",
@@ -69,7 +74,7 @@ type ProfileVipBadgeStyle = CSSProperties & Record<`--profile-vip-badge-${string
 const profileNameBadgeClassName = "inline-flex shrink-0 items-center gap-0.5 rounded-full border px-1.5 py-0.75 text-[10px] font-semibold leading-none backdrop-blur-sm sm:gap-1 sm:px-2.5 sm:py-1 sm:text-[11px]"
 const profileVipBadgeClassName = `${profileNameBadgeClassName} border-[color:var(--profile-vip-badge-border)] bg-[image:var(--profile-vip-badge-background)] text-[color:var(--profile-vip-badge-foreground)] shadow-[var(--profile-vip-badge-shadow)] dark:border-[color:var(--profile-vip-badge-border-dark)] dark:bg-[image:var(--profile-vip-badge-background-dark)] dark:text-[color:var(--profile-vip-badge-foreground-dark)] dark:shadow-[var(--profile-vip-badge-shadow-dark)]`
 
-function getProfileRoleBadgeConfig(input: { key?: string | null; label: string; tone?: string | null } | null | undefined, fallbackRole: "USER" | "MODERATOR" | "ADMIN" | null) {
+function getProfileRoleBadgeConfig(input: { key?: string | null; label: string; tone?: string | null } | null | undefined, fallbackRole: "USER" | "MODERATOR" | "ADMIN" | null, labels?: { admin: string; moderator: string }) {
   if (input === null) {
     return null
   }
@@ -80,7 +85,7 @@ function getProfileRoleBadgeConfig(input: { key?: string | null; label: string; 
 
   if (key === "admin" || tone === "danger" || (input === undefined && fallbackRole === "ADMIN")) {
     return {
-      label: label ?? "管理员",
+      label: label ?? labels?.admin ?? "",
       icon: <Crown className="h-3.5 w-3.5" />,
       className: "border-red-200/80 bg-linear-to-b from-red-50 to-red-100/70 text-red-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-red-500/25 dark:from-red-500/18 dark:to-red-500/8 dark:text-red-200 dark:shadow-none",
     }
@@ -88,7 +93,7 @@ function getProfileRoleBadgeConfig(input: { key?: string | null; label: string; 
 
   if (key === "moderator" || tone === "sky" || (input === undefined && fallbackRole === "MODERATOR")) {
     return {
-      label: label ?? "版主",
+      label: label ?? labels?.moderator ?? "",
       icon: <ShieldCheck className="h-3.5 w-3.5" />,
       className: "border-sky-200/80 bg-linear-to-b from-sky-50 to-sky-100/70 text-sky-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-sky-500/25 dark:from-sky-500/18 dark:to-sky-500/8 dark:text-sky-200 dark:shadow-none",
     }
@@ -183,23 +188,31 @@ function buildUserActivityHref(
 
 export async function generateMetadata(props: PageProps<"/users/[username]">): Promise<Metadata> {
   const params = await props.params;
+  const locale = await getLocale()
+  const catalog = locale === "en" ? profilePublicEn : profilePublicZhCN
+  const t = createTranslator({ locale, messages: catalog, namespace: "profilePublic.profile" })
   const [user, settings] = await Promise.all([getUserProfile(params.username), getSiteSettings()])
 
   if (!user) {
-    return { title: `用户不存在 - ${settings.siteName}` }
+    return {
+      title: `${t("notFound")} - ${settings.siteName}`,
+      alternates: await getLocaleAlternates(`/users/${params.username}`),
+    }
   }
 
+  const localeAlternates = await getLocaleAlternates(`/users/${user.username}`)
   return {
     title: `${user.displayName} - ${settings.siteName}`,
     description: user.bio,
-    alternates: {
-      canonical: `/users/${user.username}`,
-    },
+    alternates: localeAlternates,
   }
 }
 
 export default async function UserPage(props: PageProps<"/users/[username]">) {
   const params = await props.params;
+  const locale = await getLocale()
+  const catalog = locale === "en" ? profilePublicEn : profilePublicZhCN
+  const t = createTranslator({ locale, messages: catalog, namespace: "profilePublic.profile" })
   const searchParams = props.searchParams ? await props.searchParams : undefined
   const postsPage = parsePageParam(searchParams?.postsPage)
   const repliesPage = parsePageParam(searchParams?.repliesPage)
@@ -227,11 +240,16 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
           <AddonSlotRenderer slot="user.page.before" props={userSlotProps} />
           <div className="mx-auto max-w-[960px]">
             <AccessDeniedCard
-              title="当前主页暂不可访问"
-              description="该用户已对你的访问做出限制，因此你无法查看其主页内容、动态与互动信息。"
+              title={t("accessTitle")}
+              description={t("accessDescription")}
               reason={profileAccess.reason}
               isLoggedIn={Boolean(currentUser)}
               redirectTarget={`/users/${params.username}`}
+              labels={{
+                restricted: (reason) => t("accessRestrictedPrefix", { reason }),
+                login: t("loginButton"),
+                backHome: t("backHome"),
+              }}
             />
           </div>
           <AddonSlotRenderer slot="user.page.after" props={userSlotProps} />
@@ -318,22 +336,22 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
   const desktopRadarPanel = profileRadarData ? <UserProfileRadarPanel data={profileRadarData} /> : null
   const mobileRadarPanel = profileRadarData ? <UserProfileRadarPanel data={profileRadarData} className="w-full" /> : null
   const activeBoardsEmptyText = canViewRecentActivity
-    ? "最近还没有可展示的回复活跃记录。"
+    ? t("activeBoardsEmpty")
     : user.activityVisibility === "MEMBERS"
-      ? "该用户将最近回复设置为登录后可见。"
-      : "该用户未公开最近回复。"
+      ? t("activeBoardsMembers")
+      : t("activeBoardsPrivate")
 
   const vipActive = isVipActive(user)
   const vipLevel = getVipLevel(user)
   const canSendMessage = Boolean(settings.messageEnabled && currentUser && currentUser.username !== user.username && !profileAccess.relation.isBlocked)
   const isRestrictedUser = user.status === "BANNED" || user.status === "MUTED"
-  const restrictionLabel = user.status === "BANNED" ? "封禁中" : user.status === "MUTED" ? "禁言中" : null
+  const restrictionLabel = user.status === "BANNED" ? t("banned") : user.status === "MUTED" ? t("muted") : null
   const restrictionReason = resolveUserStatusReason(user.status, user.statusReason)
-  const restrictionExpiresText = isRestrictedUser ? (user.statusExpiresAt ? formatDateTime(user.statusExpiresAt) : "永久") : ""
+  const restrictionExpiresText = isRestrictedUser ? (user.statusExpiresAt ? formatDateTime(user.statusExpiresAt) : t("permanent")) : ""
   const restrictionDescription = user.status === "BANNED"
-    ? `该用户当前因封禁处于受限状态。原因：${restrictionReason} 解除时间：${restrictionExpiresText}。`
+    ? t("restrictionBanned", { reason: restrictionReason, expires: restrictionExpiresText })
     : user.status === "MUTED"
-      ? `该用户当前处于禁言状态。原因：${restrictionReason} 解除时间：${restrictionExpiresText}。`
+      ? t("restrictionMuted", { reason: restrictionReason, expires: restrictionExpiresText })
       : null
   const adminActor = currentUser && currentUser.role === "ADMIN" ? await resolveAdminActorFromSessionUser(currentUser) : null
   const canManageProfileStatus = Boolean(
@@ -353,7 +371,7 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
               <AdminPostActionButton
                 action="user.activate"
                 targetId={String(user.id)}
-                label={user.status === "BANNED" ? "解除封禁" : "解除禁言"}
+                label={user.status === "BANNED" ? t("removeBan") : t("removeMute")}
                 className="h-7 rounded-full px-2.5 text-xs"
                 variant="outline"
               />
@@ -379,7 +397,7 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
       </div>
     )
     : null
-  const roleBadge = getProfileRoleBadgeConfig(user.roleBadge, user.role)
+  const roleBadge = getProfileRoleBadgeConfig(user.roleBadge, user.role, { admin: t("admin"), moderator: t("moderator") })
   const joinedAtText = serializeDate(user.createdAt) ?? user.createdAt
   const levelMetaText = user.levelName ? `Lv.${user.level} ${user.levelName}` : `Lv.${user.level}`
   const ipLocationLabel = settings.userProfileIpLocationEnabled
@@ -390,10 +408,10 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
     ...(profileIntroductionEnabled
       ? [{
           key: "introduction",
-          label: "介绍",
+          label: t("introduction"),
           content: !canViewIntroduction ? (
             <div className="rounded-xl border border-dashed  px-4 py-12 text-center text-sm text-muted-foreground dark:border-white/10 dark:bg-white/2">
-              {introductionViewPermission.reason || (user.introductionVisibility === "MEMBERS" ? "该用户将介绍设置为登录后可见。" : "该用户未公开介绍。")}
+              {introductionViewPermission.reason || (user.introductionVisibility === "MEMBERS" ? t("introductionMembers") : t("introductionPrivate"))}
             </div>
           ) : introduction ? (
             <div className="bg-card px-4 pb-4">
@@ -405,22 +423,22 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
             </div>
           ) : (
             <div className="rounded-xl border border-dashed  px-4 py-12 text-center text-sm text-muted-foreground dark:border-white/10 dark:bg-white/2">
-              这个用户还没有填写详细介绍。
+              {t("introductionEmpty")}
             </div>
           ),
         }]
       : []),
     {
       key: "posts",
-      label: "帖子",
+      label: t("posts"),
       count: canViewRecentActivity ? user.postCount : 0,
       content: !canViewRecentActivity ? (
         <div className="rounded-xl border border-dashed  px-4 py-12 text-center text-sm text-muted-foreground dark:border-white/10 dark:bg-white/2">
-          {user.activityVisibility === "MEMBERS" ? "该用户将最近帖子设置为登录后可见。" : "该用户未公开最近帖子。"}
+          {user.activityVisibility === "MEMBERS" ? t("postsMembers") : t("postsPrivate")}
         </div>
       ) : postsPageData.items.length === 0 ? (
         <div className="rounded-xl border border-dashed  px-4 py-12 text-center text-sm text-muted-foreground dark:border-white/10 dark:bg-white/2">
-          最近还没有发布帖子。
+          {t("postsEmpty")}
         </div>
       ) : (
         <div className="space-y-4">
@@ -435,6 +453,7 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
                 tab: "posts",
                 postsPage: targetPage,
               }, defaultActivityTab)}
+              labels={{ previous: t("paginationPrevious"), next: t("paginationNext"), navigation: t("paginationNavigation") }}
             />
           ) : null}
         </div>
@@ -442,18 +461,32 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
     },
     {
       key: "collections",
-      label: "合集",
+      label: t("collections"),
       count: publicCollections.pagination.total,
       content: <UserPublicCollectionsPanel username={user.username} initialData={publicCollections} />,
     },
     {
       key: "replies",
-      label: "回复",
+      label: t("replies"),
       count: canViewRecentActivity ? recentRepliesPageData.pagination.total : 0,
       content: canViewRecentActivity
         ? (
           <div className="space-y-4">
-            <UserRecentRepliesList replies={recentRepliesPageData.items} postLinkDisplayMode={settings.postLinkDisplayMode} />
+            <UserRecentRepliesList
+              replies={recentRepliesPageData.items}
+              postLinkDisplayMode={settings.postLinkDisplayMode}
+              labels={{
+                empty: t("repliesEmpty"),
+                commentPost: t("commentPost"),
+                replyTo: (username) => t("replyTo", { username }),
+                justNow: t("justNow"),
+                minutesAgo: (count) => t("minutesAgo", { count }),
+                hoursAgo: (count) => t("hoursAgo", { count }),
+                yesterday: t("yesterday"),
+                yesterdayAt: (time) => t("yesterdayAt", { time }),
+                daysAgo: (count) => t("daysAgo", { count }),
+              }}
+            />
             {recentRepliesPageData.pagination.totalPages > 1 ? (
               <PageNumberPagination
                 page={recentRepliesPageData.pagination.page}
@@ -464,13 +497,14 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
                   tab: "replies",
                   repliesPage: targetPage,
                 }, defaultActivityTab)}
+                labels={{ previous: t("paginationPrevious"), next: t("paginationNext"), navigation: t("paginationNavigation") }}
               />
             ) : null}
           </div>
         )
         : (
           <div className="rounded-xl border border-dashed  px-4 py-12 text-center text-sm text-muted-foreground dark:border-white/10 dark:bg-white/2">
-            {user.activityVisibility === "MEMBERS" ? "该用户将最近回复设置为登录后可见。" : "该用户未公开最近回复。"}
+            {user.activityVisibility === "MEMBERS" ? t("repliesMembers") : t("repliesPrivate")}
           </div>
         ),
     },
@@ -571,14 +605,14 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
                   )}
                   sidePanel={desktopRadarPanel}
                   mobileSidePanel={mobileRadarPanel}
-                  mobileSidePanelTitle="论坛画像"
-                  mobileSidePanelButtonLabel="查看论坛画像"
+                  mobileSidePanelTitle={t("forumProfile")}
+                  mobileSidePanelButtonLabel={t("viewForumProfile")}
                   identityRow={identityRow}
                   metaRow={(
                     <>
                       <span className="shrink-0">{levelMetaText}</span>
                       <span className="hidden size-1 rounded-full bg-border sm:inline-flex" />
-                      <span className="shrink-0">{joinedAtText} 加入</span>
+                      <span className="shrink-0">{t("joined", { date: joinedAtText })}</span>
                       {ipLocationLabel ? (
                         <>
                           <span className="hidden size-1 rounded-full bg-border sm:inline-flex" />
@@ -593,8 +627,8 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
                       {canSendMessage ? (
                         <Link
                           href={`/messages?conversation=user-${user.id}`}
-                          aria-label="发私信"
-                          title="发私信"
+                          aria-label={t("directMessage")}
+                          title={t("directMessage")}
                           className="inline-flex size-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                         >
                           <MessageCircleMore className="h-3.5 w-3.5" />
@@ -605,7 +639,7 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
                           targetType="USER"
                           targetId={String(user.id)}
                           targetLabel={`@${user.username}`}
-                          buttonText="举报"
+                          buttonText={t("report")}
                           icon={<Flag className="h-3.5 w-3.5" />}
                           buttonClassName="size-8 rounded-full border border-border bg-background p-0 text-muted-foreground hover:bg-accent hover:text-foreground"
                         />
@@ -619,16 +653,22 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
                   followAction={canToggleFollow ? {
                     targetId: user.id,
                     initialFollowed: isFollowingUser,
-                    activeLabel: "已关注",
-                    inactiveLabel: "关注",
+                    activeLabel: t("followed"),
+                    inactiveLabel: t("follow"),
                   } : null}
                   blockAction={currentUser && currentUser.id !== user.id && !isAnonymousMaskUser ? {
                     targetId: user.id,
                     initialBlocked: profileAccess.relation.hasBlocked,
-                    activeLabel: "已拉黑",
-                    inactiveLabel: "拉黑",
+                    activeLabel: t("blocked"),
+                    inactiveLabel: t("block"),
                   } : null}
                   restrictionNotice={profileRestrictionNotice}
+                  labels={{
+                    likes: t("likes"),
+                    followers: t("followers"),
+                    likesTitle: (count) => t("likesCountTitle", { count: formatNumber(count) }),
+                    followersTitle: (count) => t("followersCountTitle", { count: formatNumber(count) }),
+                  }}
                     />
                   </AddonSurfaceRenderer>
                   <AddonSlotRenderer slot="user.profile.after" props={userSlotProps} />
@@ -655,15 +695,30 @@ export default async function UserPage(props: PageProps<"/users/[username]">) {
                   <section className="sticky top-20 overflow-hidden rounded-xl border border-border bg-card shadow-xs">
                     <div className="divide-y divide-border/80">
                       <div className="p-6">
-                        <UserProfileBadgeShowcase badges={badgeItems} />
+                        <UserProfileBadgeShowcase
+                          badges={badgeItems}
+                          labels={{
+                            title: t("badgesTitle"),
+                            empty: t("badgesEmpty"),
+                            descriptionFallback: t("badgeDescriptionFallback"),
+                          }}
+                        />
                       </div>
                       <div className="p-6">
-                        <UserActiveBoardsPanel boards={activeBoards} emptyText={activeBoardsEmptyText} />
+                        <UserActiveBoardsPanel
+                          boards={activeBoards}
+                          emptyText={activeBoardsEmptyText}
+                          labels={{
+                            title: t("activeBoardsTitle"),
+                            activityTitle: (count) => t("activeCountTitle", { count: formatNumber(count) }),
+                            activityValue: (count) => t("activeCountValue", { count: formatCompactNumber(count) }),
+                          }}
+                        />
                       </div>
                       <div className="p-6">
                         <div className="flex flex-col gap-3">
                         <div>
-                          <h2 className="text-sm font-semibold text-foreground">身份标签</h2>
+                          <h2 className="text-sm font-semibold text-foreground">{t("identityTags")}</h2>
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {identityTags.map((tag) => (

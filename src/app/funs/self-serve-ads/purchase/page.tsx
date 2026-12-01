@@ -3,6 +3,8 @@ import { notFound } from "next/navigation"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { SiteHeader } from "@/components/site-header"
+import { getInteractivePageMessages } from "@/i18n/interactive-pages"
+import { getLocale } from "next-intl/server"
 
 import { SelfServeAdsPurchasePage } from "@/components/self-serve-ads-purchase-page"
 import { getSelfServeAdsAppConfig } from "@/lib/self-serve-ads"
@@ -11,10 +13,11 @@ import { readSearchParam } from "@/lib/search-params"
 import { getSiteSettings } from "@/lib/site-settings"
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings()
+  const [settings, locale] = await Promise.all([getSiteSettings(), getLocale()])
+  const messages = getInteractivePageMessages(locale)
 
   return {
-    title: `购买广告位 - ${settings.siteName}`,
+    title: messages.selfServeAds.purchaseMetaTitle.replace("{siteName}", settings.siteName),
   }
 }
 
@@ -31,14 +34,16 @@ export default async function SelfServeAdsPurchaseRoute(props: PageProps<"/funs/
     notFound()
   }
 
-  const [rawConfig, settings] = await Promise.all([
+  const [rawConfig, settings, locale] = await Promise.all([
     getSelfServeAdsAppConfig(),
     getSiteSettings(),
+    getLocale(),
   ])
+  const messages = getInteractivePageMessages(locale)
   const config = toSelfServeAdConfig(rawConfig)
   const funsAppSlotProps = {
     appId: "self-serve-ads",
-    appName: "自助广告购买",
+    appName: messages.selfServeAds.purchaseAppName,
     slotType,
     slotIndex,
     pointName: settings.pointName,

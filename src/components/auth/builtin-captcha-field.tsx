@@ -3,6 +3,7 @@
 import Image from "next/image"
 import { RefreshCw, ShieldCheck } from "lucide-react"
 import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent } from "react"
+import { useTranslations } from "next-intl"
 
 import {
   InputGroup,
@@ -36,6 +37,7 @@ function isComposingInputEvent(event: ChangeEvent<HTMLInputElement>) {
 }
 
 export function BuiltinCaptchaField({ code, onCodeChange, onTokenChange, onLoadError }: BuiltinCaptchaFieldProps) {
+  const t = useTranslations("auth")
   const inputId = useId()
   const [captchaUrl, setCaptchaUrl] = useState("")
   const [displayCode, setDisplayCode] = useState(code)
@@ -63,7 +65,7 @@ export function BuiltinCaptchaField({ code, onCodeChange, onTokenChange, onLoadE
       const result = await response.json() as CaptchaResponse
 
       if (!response.ok || result.code !== 0) {
-        onLoadError?.(result.message ?? "验证码加载失败")
+        onLoadError?.(result.message ?? t("captcha.builtinLoadFailed"))
         return
       }
 
@@ -72,11 +74,11 @@ export function BuiltinCaptchaField({ code, onCodeChange, onTokenChange, onLoadE
       setDisplayCode("")
       onCodeChange("")
     } catch {
-      onLoadError?.("验证码加载失败")
+      onLoadError?.(t("captcha.builtinLoadFailed"))
     } finally {
       setIsRefreshing(false)
     }
-  }, [onCodeChange, onLoadError, onTokenChange])
+  }, [onCodeChange, onLoadError, onTokenChange, t])
 
   const handleMount = useCallback((node: HTMLDivElement | null) => {
     if (!node || hasInitializedRef.current) {
@@ -91,14 +93,14 @@ export function BuiltinCaptchaField({ code, onCodeChange, onTokenChange, onLoadE
     <div ref={handleMount} className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
         <label htmlFor={inputId} className="text-sm font-medium text-foreground">
-          图形验证码
+          {t("captcha.builtinLabel")}
         </label>
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <button
           type="button"
-          aria-label="刷新图形验证码"
-          title="点击刷新验证码"
+          aria-label={t("captcha.builtinRefreshLabel")}
+          title={t("captcha.builtinRefreshTitle")}
           onClick={() => void refreshCaptcha()}
           disabled={isRefreshing}
           className="group relative h-11 w-[132px] overflow-hidden rounded-2xl border border-border bg-background/80 shadow-xs transition-colors hover:border-primary/50 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-wait disabled:opacity-70"
@@ -106,7 +108,7 @@ export function BuiltinCaptchaField({ code, onCodeChange, onTokenChange, onLoadE
           {captchaUrl ? (
             <Image
               src={captchaUrl}
-              alt="图形验证码"
+              alt={t("captcha.builtinAlt")}
               width={132}
               height={44}
               unoptimized
@@ -114,7 +116,7 @@ export function BuiltinCaptchaField({ code, onCodeChange, onTokenChange, onLoadE
             />
           ) : (
             <span className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-              加载中...
+              {t("captcha.builtinLoading")}
             </span>
           )}
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-background/0 text-primary opacity-0 transition-opacity group-hover:bg-background/45 group-hover:opacity-100 group-focus-visible:bg-background/45 group-focus-visible:opacity-100">
@@ -144,7 +146,7 @@ export function BuiltinCaptchaField({ code, onCodeChange, onTokenChange, onLoadE
               isComposingRef.current = false
               commitCode(event.currentTarget.value)
             }}
-            placeholder="输入图中验证码"
+            placeholder={t("captcha.builtinPlaceholder")}
             autoComplete="off"
             inputMode="text"
             autoCapitalize="characters"

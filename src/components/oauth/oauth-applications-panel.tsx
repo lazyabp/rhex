@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useTranslations } from "next-intl"
 import { CheckCircle2, Code2, Copy, CreditCard, KeyRound, Plus, ReceiptText, RotateCcw } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -73,34 +74,16 @@ interface SecretOnceState {
 }
 
 const scopeOptions = [
-  { value: "openid", label: "openid", description: "OAuth/OIDC 基础身份标识，默认必须包含。" },
-  { value: "profile", label: "profile", description: "读取用户名、昵称、头像等公开资料。" },
-  { value: "email", label: "email", description: "读取邮箱和邮箱验证状态。" },
+  { value: "openid", label: "openid", descriptionKey: "scopeOpenId" },
+  { value: "profile", label: "profile", descriptionKey: "scopeProfile" },
+  { value: "email", label: "email", descriptionKey: "scopeEmail" },
 ]
 
 const oauthEndpointRows = [
-  { label: "授权地址", value: "GET /oauth/authorize" },
-  { label: "Token 地址", value: "POST /oauth/token" },
-  { label: "用户信息", value: "GET /oauth/userinfo" },
-  { label: "撤销 Token", value: "POST /oauth/revoke" },
-]
-
-const authorizationParameterRows = [
-  { name: "client_id", description: "应用 appid。" },
-  { name: "redirect_uri", description: "必须与应用配置中的回调地址完全一致。" },
-  { name: "response_type", description: "固定传 code。" },
-  { name: "scope", description: "用空格分隔，例如 openid profile email。" },
-  { name: "state", description: "建议必传，用于回调后校验请求来源。" },
-  { name: "code_challenge", description: "由 code_verifier 生成的 SHA-256 Base64URL 摘要。" },
-  { name: "code_challenge_method", description: "固定传 S256。" },
-]
-
-const tokenParameterRows = [
-  { name: "grant_type", description: "授权码模式固定传 authorization_code。" },
-  { name: "code", description: "授权回调得到的一次性授权码。" },
-  { name: "redirect_uri", description: "必须与发起授权时的 redirect_uri 一致。" },
-  { name: "code_verifier", description: "发起授权前生成并保存在客户端会话中的 PKCE verifier。" },
-  { name: "client_id / client_secret", description: "推荐使用 HTTP Basic 认证，也支持表单字段传入。" },
+  { labelKey: "oauthAuthorizeEndpoint", value: "GET /oauth/authorize" },
+  { labelKey: "oauthTokenEndpoint", value: "POST /oauth/token" },
+  { labelKey: "userInfoEndpoint", value: "GET /oauth/userinfo" },
+  { labelKey: "revokeTokenEndpoint", value: "POST /oauth/revoke" },
 ]
 
 const oauthDemoCode = `#!/usr/bin/env node
@@ -304,51 +287,10 @@ function escapeHtml(value) {
 }`
 
 const paymentEndpointRows = [
-  { label: "发起支付", value: "POST /payment/pay/:payment_id/process" },
-  { label: "跳转支付", value: "GET /payment/pay/:transaction_id" },
-  { label: "查询状态", value: "POST /payment/query/:payment_id" },
-  { label: "支付回调", value: "GET 你的 callback_url" },
-]
-
-const paymentTransactionStatusOptions = [
-  { value: "ALL", label: "全部状态" },
-  { value: "PENDING", label: "待支付" },
-  { value: "PROCESSING", label: "处理中" },
-  { value: "COMPLETED", label: "已完成" },
-  { value: "FAILED", label: "失败" },
-  { value: "CANCELLED", label: "已取消" },
-  { value: "REFUNDED", label: "已退款" },
-]
-
-const paymentCreateParameterRows = [
-  { name: "amount", description: "支付金额，单位为站内积分，必须是大于 0 的整数。" },
-  { name: "description", description: "交易描述，会展示给用户确认。" },
-  { name: "order_id", description: "你的业务订单号，同一 Payment 应用下必须唯一。" },
-  { name: "signature", description: "HMAC-SHA256 签名，签名参数为 amount、description、order_id。" },
-]
-
-const paymentCallbackParameterRows = [
-  { name: "transaction_id", description: "本站生成的交易 ID。" },
-  { name: "external_reference", description: "你的业务订单号，即发起支付时的 order_id。" },
-  { name: "amount / platform_fee", description: "支付金额和平台手续费，单位为站内积分。" },
-  { name: "status / paid_at", description: "支付状态和支付完成时间。" },
-  { name: "signature", description: "回调签名，商户必须验证后再发货或开通服务。" },
-]
-
-const oauthFlowSteps = [
-  "生成 PKCE code_verifier 和 code_challenge。",
-  "跳转 /oauth/authorize，请求 code 和授权范围。",
-  "回调地址收到 code 与 state 后，先校验 state。",
-  "服务端 POST /oauth/token 换取 access_token。",
-  "携带 Bearer access_token 请求 /oauth/userinfo。",
-]
-
-const paymentFlowSteps = [
-  "按 amount、description、order_id 生成 HMAC-SHA256 签名。",
-  "POST /payment/pay/:payment_id/process 创建交易。",
-  "跳转 payment_url，让用户在本站登录并确认支付。",
-  "支付成功后浏览器跳回 callback_url，并携带签名参数。",
-  "回调丢失时可 POST /payment/query/:payment_id 主动查询。",
+  { labelKey: "paymentCreateEndpoint", value: "POST /payment/pay/:payment_id/process" },
+  { labelKey: "paymentRedirectEndpoint", value: "GET /payment/pay/:transaction_id" },
+  { labelKey: "paymentQueryEndpoint", value: "POST /payment/query/:payment_id" },
+  { labelKey: "paymentCallbackEndpoint", value: "GET callback_url" },
 ]
 
 const paymentDemoCode = `#!/usr/bin/env node
@@ -529,6 +471,7 @@ export function OAuthApplicationsPanel({
   paymentApplications,
   paymentTransactions,
 }: OAuthApplicationsPanelProps) {
+  const t = useTranslations("member")
   const router = useRouter()
   const [editingClient, setEditingClient] = useState<OAuthClientListItem | null>(null)
   const [createModalOpen, setCreateModalOpen] = useState(false)
@@ -577,28 +520,28 @@ export function OAuthApplicationsPanel({
 
   function showOAuthSecret(payload: { clientId: string; clientSecret: string }, options?: { refreshOnClose?: boolean }) {
     setSecretModal({
-      namespace: "OAuth 应用",
-      title: "请保存 OAuth 应用密钥",
-      description: "client_secret 只会显示这一次。关闭弹窗后无法再次查看，只能重置生成新密钥。",
-      warning: "请把 client_secret 存到你的服务端环境变量中，不要提交到前端代码或公开仓库。",
+      namespace: t("oauthManagement.oauthApplication"),
+      title: t("oauthManagement.secretOAuthTitle"),
+      description: t("oauthManagement.secretOAuthDescription"),
+      warning: t("oauthManagement.secretOAuthWarning"),
       refreshOnClose: options?.refreshOnClose,
       rows: [
-        { label: "appid / client_id", value: payload.clientId, copyLabel: "client_id" },
-        { label: "key / client_secret", value: payload.clientSecret, copyLabel: "client_secret" },
+        { label: t("oauthManagement.appIdClientId"), value: payload.clientId, copyLabel: "client_id" },
+        { label: t("oauthManagement.keyClientSecret"), value: payload.clientSecret, copyLabel: "client_secret" },
       ],
     })
   }
 
   function showPaymentSecret(payload: { paymentId: string; secretKey: string }, options?: { refreshOnClose?: boolean }) {
     setSecretModal({
-      namespace: "Payment 应用",
-      title: "请保存 Payment 密钥",
-      description: "Secret Key 只会显示这一次。关闭弹窗后无法再次查看，只能重置生成新密钥。",
-      warning: "请把 Secret Key 存到你的服务端环境变量中。签名时使用 SHA256(Secret Key) 作为 HMAC key。",
+      namespace: t("oauthManagement.paymentApplication"),
+      title: t("oauthManagement.secretPaymentTitle"),
+      description: t("oauthManagement.secretPaymentDescription"),
+      warning: t("oauthManagement.secretPaymentWarning"),
       refreshOnClose: options?.refreshOnClose,
       rows: [
-        { label: "Payment ID", value: payload.paymentId, copyLabel: "Payment ID" },
-        { label: "Secret Key", value: payload.secretKey, copyLabel: "Secret Key" },
+        { label: t("oauthManagement.paymentId"), value: payload.paymentId, copyLabel: "Payment ID" },
+        { label: t("oauthManagement.secretKey"), value: payload.secretKey, copyLabel: "Secret Key" },
       ],
     })
   }
@@ -629,16 +572,16 @@ export function OAuthApplicationsPanel({
         const result = await response.json().catch(() => null)
 
         if (!response.ok || result?.code !== 0) {
-          throw new Error(result?.message ?? "重置密钥失败")
+          throw new Error(result?.message ?? t("oauthManagement.oauthSecretResetFailed"))
         }
 
         showOAuthSecret({
           clientId: client.clientId,
           clientSecret: String(result.data?.clientSecret ?? ""),
         }, { refreshOnClose: true })
-        toast.success("应用密钥已重置", "OAuth 应用")
+        toast.success(t("oauthManagement.secretReset"), t("oauthManagement.oauthApplication"))
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "重置密钥失败", "OAuth 应用")
+        toast.error(error instanceof Error ? error.message : t("oauthManagement.oauthSecretResetFailed"), t("oauthManagement.oauthApplication"))
       }
     })
   }
@@ -657,16 +600,16 @@ export function OAuthApplicationsPanel({
         const result = await response.json().catch(() => null)
 
         if (!response.ok || result?.code !== 0) {
-          throw new Error(result?.message ?? "重置 Secret Key 失败")
+          throw new Error(result?.message ?? t("oauthManagement.resetSecretFailed"))
         }
 
         showPaymentSecret({
           paymentId: application.paymentId,
           secretKey: String(result.data?.secretKey ?? ""),
         }, { refreshOnClose: true })
-        toast.success("Payment Secret Key 已重置", "Payment 应用")
+        toast.success(t("oauthManagement.paymentSecretReset"), t("oauthManagement.paymentApplication"))
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "重置 Secret Key 失败", "Payment 应用")
+        toast.error(error instanceof Error ? error.message : t("oauthManagement.resetSecretFailed"), t("oauthManagement.paymentApplication"))
       }
     })
   }
@@ -685,24 +628,24 @@ export function OAuthApplicationsPanel({
         const result = await response.json().catch(() => null)
 
         if (!response.ok || result?.code !== 0) {
-          throw new Error(result?.message ?? "取消授权失败")
+          throw new Error(result?.message ?? t("oauthManagement.authorizationFailed"))
         }
 
-        toast.success("已取消授权", "OAuth 授权")
+        toast.success(t("oauthManagement.authorizationCancelled"), t("oauthManagement.authorization"))
         router.refresh()
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "取消授权失败", "OAuth 授权")
+        toast.error(error instanceof Error ? error.message : t("oauthManagement.authorizationFailed"), t("oauthManagement.authorization"))
       }
     })
   }
 
   const disabledReason = !oauthServerEnabled
-    ? "站点 OAuth 授权服务未开启，当前无法申请应用。"
+    ? t("oauthManagement.oauthDisabled")
     : !oauthClientApplicationEnabled
-      ? "后台已关闭用户申请 OAuth 应用入口。"
+      ? t("oauthManagement.oauthApplicationsDisabled")
       : ""
   const paymentDisabledReason = !paymentApplicationEnabled
-    ? "后台已关闭 Payment 功能，当前无法提交或重提 Payment 应用。"
+    ? t("oauthManagement.paymentDisabled")
     : ""
   const defaultTab = paymentTransactions.filters.keyword
     || paymentTransactions.filters.status !== "ALL"
@@ -715,10 +658,10 @@ export function OAuthApplicationsPanel({
     <div className="flex w-full flex-col gap-4">
       <Tabs defaultValue={defaultTab} className="flex w-full flex-col gap-4">
         <TabsList className="self-start">
-          <TabsTrigger value="apps">OAuth 应用</TabsTrigger>
-          <TabsTrigger value="payment">Payment 应用</TabsTrigger>
-          <TabsTrigger value="authorized">我授权的站点</TabsTrigger>
-          <TabsTrigger value="docs">OAuth / Payment 文档</TabsTrigger>
+          <TabsTrigger value="apps">{t("oauthManagement.tabOAuth")}</TabsTrigger>
+          <TabsTrigger value="payment">{t("oauthManagement.tabPayment")}</TabsTrigger>
+          <TabsTrigger value="authorized">{t("oauthManagement.tabAuthorized")}</TabsTrigger>
+          <TabsTrigger value="docs">{t("oauthManagement.tabDocs")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="apps" className="w-full">
@@ -803,17 +746,18 @@ function OAuthClientAppsCard({
   onEdit: (client: OAuthClientListItem) => void
   onResetSecret: (client: OAuthClientListItem) => void
 }) {
+  const t = useTranslations("member")
   return (
     <Card>
       <CardHeader className="border-b">
         <div>
-          <CardTitle>开发者应用</CardTitle>
-          <CardDescription>申请 OAuth 2.0 应用，审核通过后可使用 Authorization Code + PKCE 接入本站账号授权。</CardDescription>
+          <CardTitle>{t("oauthManagement.developerApps")}</CardTitle>
+          <CardDescription>{t("oauthManagement.oauthIntro")}</CardDescription>
         </div>
         <CardAction>
           <Button type="button" disabled={!enabled} onClick={onCreate}>
             <Plus data-icon="inline-start" />
-            申请应用
+            {t("oauthManagement.applyApp")}
           </Button>
         </CardAction>
       </CardHeader>
@@ -826,8 +770,8 @@ function OAuthClientAppsCard({
 
         {clients.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border px-6 py-12 text-center">
-            <p className="text-sm font-medium">还没有 OAuth 应用</p>
-            <p className="mt-2 text-sm text-muted-foreground">申请后等待管理员审核，通过后即可获取 appid/key 并接入授权流程。</p>
+            <p className="text-sm font-medium">{t("oauthManagement.noOAuthApps")}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{t("oauthManagement.oauthEmptyDescription")}</p>
           </div>
         ) : (
           <div className="grid gap-3">
@@ -845,38 +789,38 @@ function OAuthClientAppsCard({
                   <div className="flex flex-wrap gap-2">
                     {(client.status === "PENDING" || client.status === "REJECTED") && enabled ? (
                       <Button type="button" variant="outline" onClick={() => onEdit(client)}>
-                        修改后重提
+                        {t("oauthManagement.editAndResubmit")}
                       </Button>
                     ) : null}
                     <Button type="button" variant="outline" disabled={isPending} onClick={() => onResetSecret(client)}>
                       <RotateCcw data-icon="inline-start" />
-                      重置 key
+                      {t("oauthManagement.resetKey")}
                     </Button>
                   </div>
                 </div>
 
                 <div className="mt-4 grid gap-3 text-xs text-muted-foreground lg:grid-cols-3">
                   <div className="rounded-[16px] bg-muted/35 px-3 py-2">
-                    <p className="font-medium text-foreground">回调地址</p>
+                    <p className="font-medium text-foreground">{t("oauthManagement.callbackUrl")}</p>
                     <div className="mt-2 flex flex-col gap-1">
                       {client.redirectUris.map((uri) => <code key={uri} className="break-all">{uri}</code>)}
                     </div>
                   </div>
                   <div className="rounded-[16px] bg-muted/35 px-3 py-2">
-                    <p className="font-medium text-foreground">权限范围</p>
+                    <p className="font-medium text-foreground">{t("oauthManagement.scopes")}</p>
                     <p className="mt-2">{client.scopes.join(" ")}</p>
                   </div>
                   <div className="rounded-[16px] bg-muted/35 px-3 py-2">
-                    <p className="font-medium text-foreground">审核状态</p>
-                    <p className="mt-2">创建：{formatDateTime(client.createdAt)}</p>
-                    <p className="mt-1">审核：{client.reviewedAt ? formatDateTime(client.reviewedAt) : "待处理"}</p>
-                    <p className="mt-1">key：{client.secretRotatedAt ? `重置于 ${formatDateTime(client.secretRotatedAt)}` : "创建时生成"}</p>
+                    <p className="font-medium text-foreground">{t("oauthManagement.reviewStatus")}</p>
+                    <p className="mt-2">{t("oauthManagement.created", { date: formatDateTime(client.createdAt) })}</p>
+                    <p className="mt-1">{t("oauthManagement.reviewed", { date: client.reviewedAt ? formatDateTime(client.reviewedAt) : t("oauthManagement.pending") })}</p>
+                    <p className="mt-1">{t("oauthManagement.keyLabel")}{client.secretRotatedAt ? t("oauthManagement.resetAt", { date: formatDateTime(client.secretRotatedAt) }) : t("oauthManagement.generatedAtCreation")}</p>
                   </div>
                 </div>
 
                 {client.reviewNote ? (
                   <div className="mt-3 rounded-[16px] border border-dashed border-border bg-background px-3 py-2 text-sm text-muted-foreground">
-                    审核备注：{client.reviewNote}
+                    {t("oauthManagement.reviewNote", { note: client.reviewNote })}
                   </div>
                 ) : null}
               </article>
@@ -905,17 +849,18 @@ function PaymentApplicationsCard({
   onEdit: (application: PaymentApplicationListItem) => void
   onResetSecret: (application: PaymentApplicationListItem) => void
 }) {
+  const t = useTranslations("member")
   return (
     <Card>
       <CardHeader className="border-b">
         <div>
-          <CardTitle>Payment 应用</CardTitle>
-          <CardDescription>申请第三方支付应用，审核通过后获取可用的 Payment ID 和 Secret Key，用于发起积分支付收款。</CardDescription>
+          <CardTitle>{t("oauthManagement.paymentApps")}</CardTitle>
+          <CardDescription>{t("oauthManagement.paymentIntro")}</CardDescription>
         </div>
         <CardAction>
           <Button type="button" disabled={!enabled} onClick={onCreate}>
             <Plus data-icon="inline-start" />
-            申请 Payment 应用
+            {t("oauthManagement.applyPaymentApp")}
           </Button>
         </CardAction>
       </CardHeader>
@@ -928,8 +873,8 @@ function PaymentApplicationsCard({
 
         {applications.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border px-6 py-12 text-center">
-            <p className="text-sm font-medium">还没有 Payment 应用</p>
-            <p className="mt-2 text-sm text-muted-foreground">提交后等待管理员审核，通过后即可用 Payment ID 和 Secret Key 发起支付。Secret Key 只显示一次。</p>
+            <p className="text-sm font-medium">{t("oauthManagement.noPaymentApps")}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{t("oauthManagement.paymentEmptyDescription")}</p>
           </div>
         ) : (
           <div className="grid gap-3">
@@ -947,35 +892,35 @@ function PaymentApplicationsCard({
                   <div className="flex flex-wrap gap-2">
                     {(application.status === "PENDING" || application.status === "REJECTED") && enabled ? (
                       <Button type="button" variant="outline" onClick={() => onEdit(application)}>
-                        修改后重提
+                        {t("oauthManagement.editAndResubmit")}
                       </Button>
                     ) : null}
                     <Button type="button" variant="outline" disabled={isPending || !enabled} onClick={() => onResetSecret(application)}>
                       <RotateCcw data-icon="inline-start" />
-                      重置 Secret Key
+                      {t("oauthManagement.resetSecretKey")}
                     </Button>
                   </div>
                 </div>
 
                 <div className="mt-4 grid gap-3 text-xs text-muted-foreground lg:grid-cols-3">
                   <div className="rounded-[16px] bg-muted/35 px-3 py-2">
-                    <p className="font-medium text-foreground">网站地址</p>
-                    <p className="mt-2 break-all">{application.homepageUrl || "未填写"}</p>
+                    <p className="font-medium text-foreground">{t("oauthManagement.websiteUrl")}</p>
+                    <p className="mt-2 break-all">{application.homepageUrl || t("oauthManagement.notProvided")}</p>
                   </div>
                   <div className="rounded-[16px] bg-muted/35 px-3 py-2">
-                    <p className="font-medium text-foreground">支付回调</p>
+                    <p className="font-medium text-foreground">{t("oauthManagement.paymentCallback")}</p>
                     <p className="mt-2 break-all">{application.callbackUrl}</p>
                   </div>
                   <div className="rounded-[16px] bg-muted/35 px-3 py-2">
-                    <p className="font-medium text-foreground">审核与密钥</p>
-                    <p className="mt-2">创建：{formatDateTime(application.createdAt)}</p>
-                    <p className="mt-1">审核：{application.reviewedAt ? formatDateTime(application.reviewedAt) : "待处理"}</p>
-                    <p className="mt-1">Secret Key：{application.secretRotatedAt ? `重置于 ${formatDateTime(application.secretRotatedAt)}` : "创建时生成"}</p>
+                    <p className="font-medium text-foreground">{t("oauthManagement.reviewAndSecret")}</p>
+                    <p className="mt-2">{t("oauthManagement.created", { date: formatDateTime(application.createdAt) })}</p>
+                    <p className="mt-1">{t("oauthManagement.reviewed", { date: application.reviewedAt ? formatDateTime(application.reviewedAt) : t("oauthManagement.pending") })}</p>
+                    <p className="mt-1">{t("oauthManagement.secretKeyLabel")}{application.secretRotatedAt ? t("oauthManagement.resetAt", { date: formatDateTime(application.secretRotatedAt) }) : t("oauthManagement.generatedAtCreation")}</p>
                   </div>
                 </div>
                 {application.reviewNote ? (
                   <div className="mt-3 rounded-[16px] border border-dashed border-border bg-background px-3 py-2 text-sm text-muted-foreground">
-                    审核备注：{application.reviewNote}
+                    {t("oauthManagement.reviewNote", { note: application.reviewNote })}
                   </div>
                 ) : null}
               </article>
@@ -988,7 +933,17 @@ function PaymentApplicationsCard({
 }
 
 function PaymentTransactionsCard({ data }: { data: PaymentTransactionPageData }) {
+  const t = useTranslations("member")
   const pagination = data.pagination
+  const statusOptions = [
+    { value: "ALL", label: t("oauthManagement.allStatuses") },
+    { value: "PENDING", label: t("oauthManagement.awaitingPayment") },
+    { value: "PROCESSING", label: t("oauthManagement.processing") },
+    { value: "COMPLETED", label: t("oauthManagement.completed") },
+    { value: "FAILED", label: t("oauthManagement.failed") },
+    { value: "CANCELLED", label: t("oauthManagement.cancelled") },
+    { value: "REFUNDED", label: t("oauthManagement.refunded") },
+  ]
 
   function buildPageHref(page: number) {
     const query = new URLSearchParams({
@@ -1012,52 +967,52 @@ function PaymentTransactionsCard({ data }: { data: PaymentTransactionPageData })
     <Card>
       <CardHeader className="border-b">
         <div>
-          <CardTitle>我的 Payment 订单</CardTitle>
-          <CardDescription>查看当前账号名下 Payment 应用产生的订单，用于对账和排查回调状态。</CardDescription>
+          <CardTitle>{t("oauthManagement.myOrders")}</CardTitle>
+          <CardDescription>{t("oauthManagement.ordersDescription")}</CardDescription>
         </div>
         <CardAction>
-          <Badge variant="secondary" className="rounded-full">共 {formatNumber(data.summary.total)} 单</Badge>
+          <Badge variant="secondary" className="rounded-full">{t("oauthManagement.orderCount", { count: formatNumber(data.summary.total) })}</Badge>
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 py-4">
         <div className="grid gap-3 md:grid-cols-4">
-          <PaymentMetric label="订单总额" value={`${formatCompactPointValue(data.summary.totalAmount)} 积分`} />
-          <PaymentMetric label="平台手续费" value={`${formatCompactPointValue(data.summary.totalPlatformFee)} 积分`} />
-          <PaymentMetric label="已完成" value={`${formatNumber(data.summary.completed)} 单`} />
-          <PaymentMetric label="待处理" value={`${formatNumber(data.summary.pending + data.summary.processing)} 单`} />
+          <PaymentMetric label={t("oauthManagement.totalOrderAmount")} value={t("oauthManagement.pointsAmount", { amount: formatCompactPointValue(data.summary.totalAmount) })} />
+          <PaymentMetric label={t("oauthManagement.platformFee")} value={t("oauthManagement.pointsAmount", { amount: formatCompactPointValue(data.summary.totalPlatformFee) })} />
+          <PaymentMetric label={t("oauthManagement.completed")} value={t("oauthManagement.orderCount", { count: formatNumber(data.summary.completed) })} />
+          <PaymentMetric label={t("oauthManagement.pendingOrders")} value={t("oauthManagement.orderCount", { count: formatNumber(data.summary.pending + data.summary.processing) })} />
         </div>
 
         <form className="grid gap-3 rounded-2xl border border-border bg-muted/20 p-3 md:grid-cols-[minmax(180px,1fr)_150px_120px_auto]">
           <input type="hidden" name="tab" value="oauth-apps" />
           <input type="hidden" name="paymentOrderPage" value="1" />
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-muted-foreground">搜索订单</span>
-            <Input name="paymentOrderKeyword" defaultValue={data.filters.keyword} placeholder="交易 ID / 业务订单号 / 应用名" className="h-10 rounded-full" />
+            <span className="text-[11px] font-medium text-muted-foreground">{t("oauthManagement.searchOrders")}</span>
+            <Input name="paymentOrderKeyword" defaultValue={data.filters.keyword} placeholder={t("oauthManagement.orderSearchPlaceholder")} className="h-10 rounded-full" />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-muted-foreground">状态</span>
+            <span className="text-[11px] font-medium text-muted-foreground">{t("oauthManagement.status")}</span>
             <select name="paymentOrderStatus" defaultValue={data.filters.status} className="h-10 rounded-full border border-border bg-background px-3 text-sm outline-hidden">
-              {paymentTransactionStatusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              {statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-muted-foreground">每页</span>
+            <span className="text-[11px] font-medium text-muted-foreground">{t("oauthManagement.perPage")}</span>
             <select name="paymentOrderPageSize" defaultValue={String(data.pagination.pageSize)} className="h-10 rounded-full border border-border bg-background px-3 text-sm outline-hidden">
-              {[10, 20, 50].map((item) => <option key={item} value={item}>{item} 条</option>)}
+              {[10, 20, 50].map((item) => <option key={item} value={item}>{t("oauthManagement.rows", { count: item })}</option>)}
             </select>
           </label>
           <div className="flex items-end gap-2">
-            <Button type="submit">筛选</Button>
+            <Button type="submit">{t("oauthManagement.filter")}</Button>
             <Link href="/settings?tab=oauth-apps">
-              <Button type="button" variant="outline">重置</Button>
+              <Button type="button" variant="outline">{t("oauthManagement.reset")}</Button>
             </Link>
           </div>
         </form>
 
         {data.transactions.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border px-6 py-10 text-center">
-            <p className="text-sm font-medium">当前没有 Payment 订单</p>
-            <p className="mt-2 text-sm text-muted-foreground">当第三方服务成功创建支付交易后，订单会出现在这里。</p>
+            <p className="text-sm font-medium">{t("oauthManagement.noOrders")}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{t("oauthManagement.noOrdersDescription")}</p>
           </div>
         ) : (
           <div className="divide-y divide-border rounded-2xl border border-border">
@@ -1074,6 +1029,7 @@ function PaymentTransactionsCard({ data }: { data: PaymentTransactionPageData })
             hasPrevPage={pagination.hasPrevPage}
             hasNextPage={pagination.hasNextPage}
             buildHref={buildPageHref}
+            labels={{ previous: t("posts.prevPage"), next: t("posts.nextPage"), navigation: t("posts.paginationNav") }}
           />
         ) : null}
       </CardContent>
@@ -1091,6 +1047,7 @@ function PaymentMetric({ label, value }: { label: string; value: string }) {
 }
 
 function PaymentTransactionRow({ transaction }: { transaction: PaymentTransactionListItem }) {
+  const t = useTranslations("member")
   return (
     <article className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1.3fr)_180px_220px]">
       <div className="min-w-0">
@@ -1098,21 +1055,21 @@ function PaymentTransactionRow({ transaction }: { transaction: PaymentTransactio
           <h3 className="font-semibold">{transaction.description}</h3>
           <PaymentTransactionStatusBadge status={transaction.status} expired={transaction.expired} />
         </div>
-        <p className="mt-2 break-all text-xs text-muted-foreground">交易 ID：<code>{transaction.transactionId}</code></p>
-        <p className="mt-1 break-all text-xs text-muted-foreground">业务订单号：<code>{transaction.externalReference}</code></p>
-        {transaction.errorMessage ? <p className="mt-2 text-xs text-muted-foreground">错误信息：{transaction.errorMessage}</p> : null}
+        <p className="mt-2 break-all text-xs text-muted-foreground">{t("oauthManagement.transactionId")}<code>{transaction.transactionId}</code></p>
+        <p className="mt-1 break-all text-xs text-muted-foreground">{t("oauthManagement.externalOrderId")}<code>{transaction.externalReference}</code></p>
+        {transaction.errorMessage ? <p className="mt-2 text-xs text-muted-foreground">{t("oauthManagement.errorMessage", { message: transaction.errorMessage })}</p> : null}
       </div>
       <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-        <p className="font-medium text-foreground">{formatCompactPointValue(transaction.amount)} 积分</p>
-        <p>平台手续费：{formatCompactPointValue(transaction.platformFee)} 积分</p>
-        <p>应用：{transaction.application.name}</p>
+        <p className="font-medium text-foreground">{t("oauthManagement.amountPoints", { amount: formatCompactPointValue(transaction.amount) })}</p>
+        <p>{t("oauthManagement.platformFee")}：{t("oauthManagement.amountPoints", { amount: formatCompactPointValue(transaction.platformFee) })}</p>
+        <p>{t("oauthManagement.paymentApplication")}：{transaction.application.name}</p>
         <p className="break-all">Payment ID：<code>{transaction.application.paymentId}</code></p>
       </div>
       <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-        <p>付款人：{transaction.payer ? `${transaction.payer.displayName} @${transaction.payer.username}` : "未支付"}</p>
-        <p>创建：{formatDateTime(transaction.createdAt)}</p>
-        <p>过期：{formatDateTime(transaction.expiresAt)}</p>
-        {transaction.paidAt ? <p>支付：{formatDateTime(transaction.paidAt)}</p> : null}
+        <p>{t("oauthManagement.payer", { name: transaction.payer ? `${transaction.payer.displayName} @${transaction.payer.username}` : t("oauthManagement.unpaid") })}</p>
+        <p>{t("oauthManagement.created", { date: formatDateTime(transaction.createdAt) })}</p>
+        <p>{t("oauthManagement.expiresAt", { date: formatDateTime(transaction.expiresAt) })}</p>
+        {transaction.paidAt ? <p>{t("oauthManagement.paidAt", { date: formatDateTime(transaction.paidAt) })}</p> : null}
       </div>
     </article>
   )
@@ -1127,19 +1084,20 @@ function AuthorizedSitesCard({
   isPending: boolean
   onRevoke: (site: OAuthAuthorizedSiteListItem) => void
 }) {
+  const t = useTranslations("member")
   return (
     <Card>
       <CardHeader className="border-b">
         <div>
-          <CardTitle>我授权的站点</CardTitle>
-          <CardDescription>查看已经允许使用你账号登录的 OAuth 应用，可随时取消授权并撤销当前 token。</CardDescription>
+          <CardTitle>{t("oauthManagement.authorizedSites")}</CardTitle>
+          <CardDescription>{t("oauthManagement.authorizedSitesDescription")}</CardDescription>
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 py-4">
         {sites.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border px-6 py-12 text-center">
-            <p className="text-sm font-medium">还没有授权过第三方站点</p>
-            <p className="mt-2 text-sm text-muted-foreground">当你在授权页点击同意后，应用会出现在这里。</p>
+            <p className="text-sm font-medium">{t("oauthManagement.noAuthorizedSites")}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{t("oauthManagement.authorizedSitesEmptyDescription")}</p>
           </div>
         ) : (
           sites.map((site) => (
@@ -1151,20 +1109,20 @@ function AuthorizedSitesCard({
                     <OAuthClientStatusBadge status={site.status} />
                   </div>
                   <p className="mt-2 text-sm text-muted-foreground">
-                    授权范围：<code>{site.scopes.join(" ")}</code>
+                    {t("oauthManagement.authorizationScope")}<code>{site.scopes.join(" ")}</code>
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    首次授权：{formatDateTime(site.authorizedAt)} · 最近更新：{formatDateTime(site.updatedAt)}
+                    {t("oauthManagement.firstAuthorized", { date: formatDateTime(site.authorizedAt) })} · {t("oauthManagement.lastUpdated", { date: formatDateTime(site.updatedAt) })}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    当前有效 access token：{site.activeAccessTokenCount}，refresh token：{site.activeRefreshTokenCount}
+                    {t("oauthManagement.activeTokens", { access: site.activeAccessTokenCount, refresh: site.activeRefreshTokenCount })}
                   </p>
                   {site.homepageUrl ? (
-                    <p className="mt-2 break-all text-xs text-muted-foreground">主页：{site.homepageUrl}</p>
+                    <p className="mt-2 break-all text-xs text-muted-foreground">{t("oauthManagement.homepage", { url: site.homepageUrl })}</p>
                   ) : null}
                 </div>
                 <Button type="button" variant="outline" disabled={isPending} onClick={() => onRevoke(site)}>
-                  取消授权
+                  {t("oauthManagement.revoke")}
                 </Button>
               </div>
             </article>
@@ -1176,34 +1134,119 @@ function AuthorizedSitesCard({
 }
 
 function OAuthIntegrationDocs() {
+  const t = useTranslations("member")
   const [oauthDemoOpen, setOauthDemoOpen] = useState(false)
   const [paymentDemoOpen, setPaymentDemoOpen] = useState(false)
+  const localizedOAuthDemoCode = oauthDemoCode
+    .replaceAll("固定配置：把这里替换成你创建 OAuth 应用后拿到的值，不使用 .env。", t("oauthManagement.oauthDemoConfigComment"))
+    .replaceAll("需要 Node.js 18+，因为示例直接使用全局 fetch。", t("oauthManagement.node18Requirement"))
+    .replaceAll("本地最小 demo 只监听 http:// 回调地址。", t("oauthManagement.httpLocalCallbackRequirement"))
+    .replaceAll("PKCE：code_verifier 留在本地，授权页只传 code_challenge。", t("oauthManagement.oauthPkceComment"))
+    .replaceAll("OAuth 登录示例已启动。", t("oauthManagement.oauthStarted"))
+    .replaceAll("回调地址：", t("oauthManagement.callbackAddress"))
+    .replaceAll("授权地址：", t("oauthManagement.authorizationAddress"))
+    .replaceAll("用户登录并同意授权后，浏览器会跳回 redirectUri，并携带 code 和 state。", t("oauthManagement.userConsentComment"))
+    .replaceAll("已收到授权码，开始换取 token。", t("oauthManagement.authorizationCodeReceived"))
+    .replaceAll("Token 响应：", t("oauthManagement.tokenResponse"))
+    .replaceAll("用户信息：", t("oauthManagement.userInfo"))
+    .replaceAll("可以回到终端查看结果。", t("oauthManagement.loginComplete"))
+    .replaceAll("等待 OAuth 回调超时。", t("oauthManagement.oauthCallbackTimeout"))
+  const localizedPaymentDemoCode = paymentDemoCode
+    .replaceAll("固定配置：把这里替换成你创建 Payment 应用后拿到的值，不使用 .env。", t("oauthManagement.paymentDemoConfigComment"))
+    .replaceAll("演示订单：order_id 在同一个 Payment 应用下必须唯一。", t("oauthManagement.paymentDemoOrderComment"))
+    .replaceAll("Node.js 最小 Payment Demo", t("oauthManagement.paymentDemoOrderDescription"))
+    .replaceAll("需要 Node.js 18+，因为示例直接使用全局 fetch。", t("oauthManagement.node18Requirement"))
+    .replaceAll("本地最小 demo 只监听 http:// 回调地址。", t("oauthManagement.httpLocalCallbackRequirement"))
+    .replaceAll("支付链接：", t("oauthManagement.paymentLink"))
+    .replaceAll("用户在 NodeLoc 登录并支付后，浏览器会跳回 callbackUrl。", t("oauthManagement.paymentUserCallbackComment"))
+    .replaceAll("已收到并验证回调：", t("oauthManagement.paymentCallbackReceived"))
+    .replaceAll("可选：主动查询支付状态，适合回调丢失或用户关闭浏览器时兜底。", t("oauthManagement.paymentQueryComment"))
+    .replaceAll("查询结果：", t("oauthManagement.paymentQueryResult"))
+    .replaceAll("NodeLoc Payment 使用 SHA256(Secret Key) 作为 HMAC key。", t("oauthManagement.paymentHmacComment"))
+    .replaceAll("可以回到终端查看结果。", t("oauthManagement.paymentCallbackVerified"))
+    .replaceAll("等待支付回调超时。", t("oauthManagement.paymentCallbackTimeout"))
 
   async function copyOAuthDemoCode() {
     try {
-      await navigator.clipboard.writeText(oauthDemoCode)
-      toast.success("示例代码已复制", "OAuth 文档")
+      await navigator.clipboard.writeText(localizedOAuthDemoCode)
+      toast.success(t("oauthManagement.copyCode"), t("oauthManagement.tabDocs"))
     } catch {
-      toast.error("复制失败，请手动复制", "OAuth 文档")
+      toast.error(t("oauthManagement.copyFailed"), t("oauthManagement.tabDocs"))
     }
   }
 
   async function copyPaymentDemoCode() {
     try {
-      await navigator.clipboard.writeText(paymentDemoCode)
-      toast.success("示例代码已复制", "Payment 文档")
+      await navigator.clipboard.writeText(localizedPaymentDemoCode)
+      toast.success(t("oauthManagement.copyCode"), t("oauthManagement.tabDocs"))
     } catch {
-      toast.error("复制失败，请手动复制", "Payment 文档")
+      toast.error(t("oauthManagement.copyFailed"), t("oauthManagement.tabDocs"))
     }
   }
+
+  const localizedOAuthEndpoints = [
+    { label: t("oauthManagement.oauthAuthorizeEndpoint"), value: oauthEndpointRows[0].value },
+    { label: t("oauthManagement.oauthTokenEndpoint"), value: oauthEndpointRows[1].value },
+    { label: t("oauthManagement.userInfoEndpoint"), value: oauthEndpointRows[2].value },
+    { label: t("oauthManagement.revokeTokenEndpoint"), value: oauthEndpointRows[3].value },
+  ]
+  const localizedPaymentEndpoints = [
+    { label: t("oauthManagement.paymentCreateEndpoint"), value: paymentEndpointRows[0].value },
+    { label: t("oauthManagement.paymentRedirectEndpoint"), value: paymentEndpointRows[1].value },
+    { label: t("oauthManagement.paymentQueryEndpoint"), value: paymentEndpointRows[2].value },
+    { label: t("oauthManagement.paymentCallbackEndpoint"), value: paymentEndpointRows[3].value },
+  ]
+  const localizedAuthorizationParameters = [
+    { name: "client_id", description: t("oauthManagement.authorizationDescriptionClientId") },
+    { name: "redirect_uri", description: t("oauthManagement.authorizationDescriptionRedirect") },
+    { name: "response_type", description: t("oauthManagement.authorizationDescriptionResponse") },
+    { name: "scope", description: t("oauthManagement.authorizationDescriptionScope") },
+    { name: "state", description: t("oauthManagement.authorizationDescriptionState") },
+    { name: "code_challenge", description: t("oauthManagement.authorizationDescriptionChallenge") },
+    { name: "code_challenge_method", description: t("oauthManagement.authorizationDescriptionMethod") },
+  ]
+  const localizedTokenParameters = [
+    { name: "grant_type", description: t("oauthManagement.tokenGrantType") },
+    { name: "code", description: t("oauthManagement.tokenCode") },
+    { name: "redirect_uri", description: t("oauthManagement.tokenRedirect") },
+    { name: "code_verifier", description: t("oauthManagement.tokenVerifier") },
+    { name: "client_id / client_secret", description: t("oauthManagement.tokenCredentials") },
+  ]
+  const localizedPaymentCreateParameters = [
+    { name: "amount", description: t("oauthManagement.paymentCreateAmount") },
+    { name: "description", description: t("oauthManagement.paymentCreateDescription") },
+    { name: "order_id", description: t("oauthManagement.paymentCreateOrderId") },
+    { name: "signature", description: t("oauthManagement.paymentCreateSignature") },
+  ]
+  const localizedPaymentCallbackParameters = [
+    { name: "transaction_id", description: t("oauthManagement.callbackTransactionId") },
+    { name: "external_reference", description: t("oauthManagement.callbackReference") },
+    { name: "amount / platform_fee", description: t("oauthManagement.callbackAmountFee") },
+    { name: "status / paid_at", description: t("oauthManagement.callbackStatusTime") },
+    { name: "signature", description: t("oauthManagement.callbackSignature") },
+  ]
+  const localizedOAuthFlow = [
+    t("oauthManagement.oauthFlowStep1"),
+    t("oauthManagement.oauthFlowStep2"),
+    t("oauthManagement.oauthFlowStep3"),
+    t("oauthManagement.oauthFlowStep4"),
+    t("oauthManagement.oauthFlowStep5"),
+  ]
+  const localizedPaymentFlow = [
+    t("oauthManagement.paymentFlowStep1"),
+    t("oauthManagement.paymentFlowStep2"),
+    t("oauthManagement.paymentFlowStep3"),
+    t("oauthManagement.paymentFlowStep4"),
+    t("oauthManagement.paymentFlowStep5"),
+  ]
 
   return (
     <>
       <Card className="overflow-hidden">
         <CardHeader className="border-b bg-muted/20">
           <div>
-            <CardTitle>接入文档</CardTitle>
-            <CardDescription>OAuth 负责登录授权，Payment 负责用户确认后的积分支付。密钥只显示一次，请保存到服务端。</CardDescription>
+            <CardTitle>{t("oauthManagement.integrationDocs")}</CardTitle>
+            <CardDescription>{t("oauthManagement.docsDescription")}</CardDescription>
           </div>
           <CardAction>
             <div className="flex flex-wrap gap-2">
@@ -1218,82 +1261,82 @@ function OAuthIntegrationDocs() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <Badge variant="outline">OAuth</Badge>
-                  <h3 className="mt-3 text-base font-semibold">第三方登录授权</h3>
+                  <h3 className="mt-3 text-base font-semibold">{t("oauthManagement.oauthSignInTitle")}</h3>
                   <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    适合让其他站点使用本站账号登录。使用授权码 + PKCE，服务端换取 token 后读取用户信息。
+                    {t("oauthManagement.oauthSignInDescription")}
                   </p>
                 </div>
                 <Button type="button" variant="outline" onClick={() => setOauthDemoOpen(true)}>
                   <Code2 data-icon="inline-start" />
-                  Node.js 示例
+                  {t("oauthManagement.nodeExample")}
                 </Button>
               </div>
-              <EndpointGrid rows={oauthEndpointRows} />
+              <EndpointGrid rows={localizedOAuthEndpoints} />
             </article>
 
             <article className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <Badge variant="outline">Payment</Badge>
-                  <h3 className="mt-3 text-base font-semibold">积分支付收款</h3>
+                  <h3 className="mt-3 text-base font-semibold">{t("oauthManagement.pointsPaymentTitle")}</h3>
                   <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    适合第三方网站创建订单后跳转本站，由用户登录并确认支付。平台手续费由后台统一设置。
+                    {t("oauthManagement.pointsPaymentDescription")}
                   </p>
                 </div>
                 <Button type="button" variant="outline" onClick={() => setPaymentDemoOpen(true)}>
                   <Code2 data-icon="inline-start" />
-                  Node.js 示例
+                  {t("oauthManagement.nodeExample")}
                 </Button>
               </div>
-              <EndpointGrid rows={paymentEndpointRows} />
+              <EndpointGrid rows={localizedPaymentEndpoints} />
             </article>
           </section>
 
           <section className="grid gap-4 xl:grid-cols-2">
             <div className="rounded-2xl border border-border p-4">
               <div>
-                <h3 className="text-base font-semibold">OAuth 最小流程</h3>
-                <p className="mt-1 text-sm text-muted-foreground">完整流程都在服务端闭环，浏览器只负责跳转授权页和接收回调。</p>
+                <h3 className="text-base font-semibold">{t("oauthManagement.oauthFlowTitle")}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{t("oauthManagement.oauthFlowDescription")}</p>
               </div>
-              <FlowSteps steps={oauthFlowSteps} />
+              <FlowSteps steps={localizedOAuthFlow} />
             </div>
 
             <div className="rounded-2xl border border-border p-4">
               <div>
-                <h3 className="text-base font-semibold">Payment 最小流程</h3>
-                <p className="mt-1 text-sm text-muted-foreground">不提供转账接口，只处理用户主动确认的第三方支付订单。</p>
+                <h3 className="text-base font-semibold">{t("oauthManagement.paymentFlowTitle")}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{t("oauthManagement.paymentFlowDescription")}</p>
               </div>
-              <FlowSteps steps={paymentFlowSteps} />
+              <FlowSteps steps={localizedPaymentFlow} />
             </div>
           </section>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <ParameterReference title="授权请求参数" rows={authorizationParameterRows} />
-            <ParameterReference title="Token 请求参数" rows={tokenParameterRows} />
+            <ParameterReference title={t("oauthManagement.authorizeParameters")} rows={localizedAuthorizationParameters} />
+            <ParameterReference title={t("oauthManagement.tokenParameters")} rows={localizedTokenParameters} />
           </div>
 
           <section className="rounded-2xl border border-dashed border-border bg-muted/20 p-4">
-            <h3 className="text-sm font-semibold">OAuth 授权地址示例</h3>
+            <h3 className="text-sm font-semibold">{t("oauthManagement.authorizeExample")}</h3>
             <code className="mt-3 block break-all text-xs leading-6 text-muted-foreground">
-              /oauth/authorize?client_id=你的appid&amp;redirect_uri=http%3A%2F%2Flocalhost%3A8787%2Fcallback&amp;response_type=code&amp;scope=openid%20profile%20email&amp;state=随机state&amp;code_challenge=PKCE摘要&amp;code_challenge_method=S256
+              {t("oauthManagement.authorizeExampleText")}
             </code>
             <p className="mt-3 text-xs leading-6 text-muted-foreground">
-              回调地址必须与应用配置完全一致。生产环境建议使用 https；本地演示可使用 localhost 或 127.0.0.1。
+              {t("oauthManagement.callbackGuidance")}
             </p>
           </section>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <ParameterReference title="发起支付参数" rows={paymentCreateParameterRows} />
-            <ParameterReference title="支付回调参数" rows={paymentCallbackParameterRows} />
+            <ParameterReference title={t("oauthManagement.paymentCreateParameters")} rows={localizedPaymentCreateParameters} />
+            <ParameterReference title={t("oauthManagement.paymentCallbackParameters")} rows={localizedPaymentCallbackParameters} />
           </div>
 
           <section className="rounded-2xl border border-dashed border-border bg-muted/20 p-4">
-            <h3 className="text-sm font-semibold">Payment 签名字符串示例</h3>
+            <h3 className="text-sm font-semibold">{t("oauthManagement.signatureExample")}</h3>
             <code className="mt-3 block break-all text-xs leading-6 text-muted-foreground">
-              amount=100&amp;description=购买VIP会员&amp;order_id=order_20251008_001
+              {t("oauthManagement.signatureExampleText")}
             </code>
             <p className="mt-3 text-xs leading-6 text-muted-foreground">
-              本实现不会开放 /payment/transfer/:payment_id；Payment 应用仅用于用户主动确认支付后的订单扣款。
+              {t("oauthManagement.paymentTransferGuidance")}
             </p>
           </section>
         </CardContent>
@@ -1302,21 +1345,21 @@ function OAuthIntegrationDocs() {
       {oauthDemoOpen ? (
         <Modal
           open
-          title="OAuth Node.js 最小示例"
+          title={t("oauthManagement.oauthDemoTitle")}
           size="xl"
           onClose={() => setOauthDemoOpen(false)}
           footer={(
             <div className="flex flex-wrap justify-end gap-3">
               <Button type="button" variant="outline" onClick={copyOAuthDemoCode}>
                 <Copy data-icon="inline-start" />
-                复制代码
+                {t("oauthManagement.copyCode")}
               </Button>
-              <Button type="button" onClick={() => setOauthDemoOpen(false)}>关闭</Button>
+              <Button type="button" onClick={() => setOauthDemoOpen(false)}>{t("oauthManagement.close")}</Button>
             </div>
           )}
         >
           <pre className="max-h-[65vh] overflow-auto rounded-xl border border-border bg-muted/35 p-4 text-xs leading-6">
-            <code>{oauthDemoCode}</code>
+            <code>{localizedOAuthDemoCode}</code>
           </pre>
         </Modal>
       ) : null}
@@ -1324,21 +1367,21 @@ function OAuthIntegrationDocs() {
       {paymentDemoOpen ? (
         <Modal
           open
-          title="Payment Node.js 最小示例"
+          title={t("oauthManagement.paymentDemoTitle")}
           size="xl"
           onClose={() => setPaymentDemoOpen(false)}
           footer={(
             <div className="flex flex-wrap justify-end gap-3">
               <Button type="button" variant="outline" onClick={copyPaymentDemoCode}>
                 <Copy data-icon="inline-start" />
-                复制代码
+                {t("oauthManagement.copyCode")}
               </Button>
-              <Button type="button" onClick={() => setPaymentDemoOpen(false)}>关闭</Button>
+              <Button type="button" onClick={() => setPaymentDemoOpen(false)}>{t("oauthManagement.close")}</Button>
             </div>
           )}
         >
           <pre className="max-h-[65vh] overflow-auto rounded-xl border border-border bg-muted/35 p-4 text-xs leading-6">
-            <code>{paymentDemoCode}</code>
+            <code>{localizedPaymentDemoCode}</code>
           </pre>
         </Modal>
       ) : null}
@@ -1417,6 +1460,7 @@ function OAuthClientFormModal({
   onSecret: (payload: { clientId: string; clientSecret: string }) => void
   startTransition: ReturnType<typeof useTransition>[1]
 }) {
+  const t = useTranslations("member")
   const router = useRouter()
   const [form, setForm] = useState<OAuthClientFormState>(() => getInitialForm(client))
 
@@ -1461,10 +1505,10 @@ function OAuthClientFormModal({
         const result = await response.json().catch(() => null)
 
         if (!response.ok || result?.code !== 0) {
-          throw new Error(result?.message ?? "提交 OAuth 应用失败")
+          throw new Error(result?.message ?? t("oauthManagement.oauthAppSubmitFailed"))
         }
 
-        toast.success(client ? "OAuth 应用已重新提交审核" : "OAuth 应用申请已提交", "OAuth 应用")
+        toast.success(client ? t("oauthManagement.oauthAppResubmitted") : t("oauthManagement.oauthAppSubmitted"), t("oauthManagement.oauthApplication"))
         if (!client) {
           onSecret({
             clientId: String(result.data?.client?.clientId ?? ""),
@@ -1476,7 +1520,7 @@ function OAuthClientFormModal({
         }
         onClose()
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "提交 OAuth 应用失败", "OAuth 应用")
+        toast.error(error instanceof Error ? error.message : t("oauthManagement.oauthAppSubmitFailed"), t("oauthManagement.oauthApplication"))
       }
     })
   }
@@ -1484,8 +1528,8 @@ function OAuthClientFormModal({
   return (
     <FormModal
       open
-      title={client ? "修改 OAuth 应用" : "申请 OAuth 应用"}
-      description="回调地址必须精确匹配。生产环境仅允许 https，本地开发允许 localhost / 127.0.0.1。"
+      title={client ? t("oauthManagement.editOAuth") : t("oauthManagement.applyOAuth")}
+      description={t("oauthManagement.oauthCallbackDescription")}
       size="lg"
       closeDisabled={isPending}
       closeOnEscape={!isPending}
@@ -1496,36 +1540,36 @@ function OAuthClientFormModal({
       }}
       footer={({ formId }) => (
         <div className="flex justify-end gap-3">
-          <Button type="button" variant="ghost" disabled={isPending} onClick={onClose}>取消</Button>
-          <Button type="submit" form={formId} disabled={isPending}>{isPending ? "提交中..." : "提交审核"}</Button>
+          <Button type="button" variant="ghost" disabled={isPending} onClick={onClose}>{t("oauthManagement.cancel")}</Button>
+          <Button type="submit" form={formId} disabled={isPending}>{isPending ? t("oauthManagement.submitting") : t("oauthManagement.submitReview")}</Button>
         </div>
       )}
     >
       <div className="grid gap-4 md:grid-cols-2">
         <label className="flex flex-col gap-2">
-          <span className="text-sm font-medium">应用名称 *</span>
-          <Input value={form.name} onChange={(event) => updateForm("name", event.target.value)} placeholder="例如 我的社区登录" required />
+          <span className="text-sm font-medium">{t("oauthManagement.appName")}</span>
+          <Input value={form.name} onChange={(event) => updateForm("name", event.target.value)} placeholder={t("oauthManagement.oauthAppNamePlaceholder")} required />
         </label>
         <label className="flex flex-col gap-2">
-          <span className="text-sm font-medium">应用主页</span>
+          <span className="text-sm font-medium">{t("oauthManagement.appHomepage")}</span>
           <Input value={form.homepageUrl} onChange={(event) => updateForm("homepageUrl", event.target.value)} placeholder="https://example.com" />
         </label>
       </div>
       <label className="flex flex-col gap-2">
-        <span className="text-sm font-medium">应用描述</span>
-        <Textarea value={form.description} onChange={(event) => updateForm("description", event.target.value)} rows={4} placeholder="说明应用用途，方便管理员审核。" />
+        <span className="text-sm font-medium">{t("oauthManagement.appDescription")}</span>
+        <Textarea value={form.description} onChange={(event) => updateForm("description", event.target.value)} rows={4} placeholder={t("oauthManagement.oauthDescriptionPlaceholder")} />
       </label>
       <label className="flex flex-col gap-2">
-        <span className="text-sm font-medium">Logo 地址</span>
+        <span className="text-sm font-medium">{t("oauthManagement.logoUrl")}</span>
         <Input value={form.logoUrl} onChange={(event) => updateForm("logoUrl", event.target.value)} placeholder="https://example.com/logo.png" />
       </label>
       <label className="flex flex-col gap-2">
-        <span className="text-sm font-medium">回调地址 *</span>
-        <Textarea value={form.redirectUris} onChange={(event) => updateForm("redirectUris", event.target.value)} rows={5} placeholder={"每行一个，例如\nhttps://example.com/auth/callback\nhttp://localhost:3000/auth/callback"} required />
-        <span className="text-xs text-muted-foreground">授权时传入的 redirect_uri 必须与这里其中一项完全一致。</span>
+        <span className="text-sm font-medium">{t("oauthManagement.redirectUris")}</span>
+        <Textarea value={form.redirectUris} onChange={(event) => updateForm("redirectUris", event.target.value)} rows={5} placeholder={t("oauthManagement.redirectUrisPlaceholder")} required />
+        <span className="text-xs text-muted-foreground">{t("oauthManagement.redirectUriExact")}</span>
       </label>
       <div className="flex flex-col gap-2">
-        <span className="text-sm font-medium">权限范围</span>
+        <span className="text-sm font-medium">{t("oauthManagement.applicationScopes")}</span>
         <div className="grid gap-2">
           {scopeOptions.map((scope) => (
             <label key={scope.value} className="flex items-start gap-3 rounded-xl border border-border px-3 py-2">
@@ -1538,7 +1582,7 @@ function OAuthClientFormModal({
               />
               <span>
                 <span className="block text-sm font-medium">{scope.label}</span>
-                <span className="text-xs leading-5 text-muted-foreground">{scope.description}</span>
+                <span className="text-xs leading-5 text-muted-foreground">{scope.value === "openid" ? t("oauthManagement.scopeOpenId") : scope.value === "profile" ? t("oauthManagement.scopeProfile") : t("oauthManagement.scopeEmail")}</span>
               </span>
             </label>
           ))}
@@ -1563,6 +1607,7 @@ function PaymentApplicationFormModal({
   onSecret: (payload: { paymentId: string; secretKey: string }) => void
   startTransition: ReturnType<typeof useTransition>[1]
 }) {
+  const t = useTranslations("member")
   const router = useRouter()
   const [form, setForm] = useState<PaymentApplicationFormState>(() => getInitialPaymentForm(application))
 
@@ -1592,10 +1637,10 @@ function PaymentApplicationFormModal({
         const result = await response.json().catch(() => null)
 
         if (!response.ok || result?.code !== 0) {
-          throw new Error(result?.message ?? "提交 Payment 应用失败")
+          throw new Error(result?.message ?? t("oauthManagement.paymentAppSubmitFailed"))
         }
 
-        toast.success(application ? "Payment 应用已重新提交审核" : "Payment 应用申请已提交", "Payment 应用")
+        toast.success(application ? t("oauthManagement.paymentAppResubmitted") : t("oauthManagement.paymentAppSubmitted"), t("oauthManagement.paymentApplication"))
         if (!application) {
           onSecret({
             paymentId: String(result.data?.application?.paymentId ?? ""),
@@ -1607,7 +1652,7 @@ function PaymentApplicationFormModal({
         }
         onClose()
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "提交 Payment 应用失败", "Payment 应用")
+        toast.error(error instanceof Error ? error.message : t("oauthManagement.paymentAppSubmitFailed"), t("oauthManagement.paymentApplication"))
       }
     })
   }
@@ -1615,8 +1660,8 @@ function PaymentApplicationFormModal({
   return (
       <FormModal
         open
-        title={application ? "修改 Payment 应用" : "申请 Payment 应用"}
-        description="Payment 应用用于第三方网站发起积分支付。审核通过后才可调用支付接口；回调地址会在支付成功后通过浏览器 GET 跳转访问。"
+        title={application ? t("oauthManagement.paymentEdit") : t("oauthManagement.paymentApply")}
+        description={t("oauthManagement.paymentFormDescription")}
       size="lg"
       closeDisabled={isPending}
       closeOnEscape={!isPending}
@@ -1627,29 +1672,29 @@ function PaymentApplicationFormModal({
       }}
       footer={({ formId }) => (
         <div className="flex justify-end gap-3">
-          <Button type="button" variant="ghost" disabled={isPending} onClick={onClose}>取消</Button>
-          <Button type="submit" form={formId} disabled={isPending}>{isPending ? "提交中..." : "提交审核"}</Button>
+          <Button type="button" variant="ghost" disabled={isPending} onClick={onClose}>{t("oauthManagement.cancel")}</Button>
+          <Button type="submit" form={formId} disabled={isPending}>{isPending ? t("oauthManagement.submitting") : t("oauthManagement.submitReview")}</Button>
         </div>
       )}
     >
       <div className="grid gap-4 md:grid-cols-2">
         <label className="flex flex-col gap-2">
-          <span className="text-sm font-medium">应用名称 *</span>
-          <Input value={form.name} onChange={(event) => updateForm("name", event.target.value)} placeholder="例如 我的在线商店" required />
+          <span className="text-sm font-medium">{t("oauthManagement.appName")}</span>
+          <Input value={form.name} onChange={(event) => updateForm("name", event.target.value)} placeholder={t("oauthManagement.paymentAppNamePlaceholder")} required />
         </label>
         <label className="flex flex-col gap-2">
-          <span className="text-sm font-medium">网站地址</span>
+          <span className="text-sm font-medium">{t("oauthManagement.paymentHomepage")}</span>
           <Input value={form.homepageUrl} onChange={(event) => updateForm("homepageUrl", event.target.value)} placeholder="https://example.com" />
         </label>
       </div>
       <label className="flex flex-col gap-2">
-        <span className="text-sm font-medium">支付回调地址 *</span>
+        <span className="text-sm font-medium">{t("oauthManagement.paymentCallbackRequired")}</span>
         <Input value={form.callbackUrl} onChange={(event) => updateForm("callbackUrl", event.target.value)} placeholder="https://example.com/payment/callback" required />
-        <span className="text-xs text-muted-foreground">支付成功后，用户浏览器会携带 transaction_id、amount、status、signature 等查询参数跳转到此地址。</span>
+        <span className="text-xs text-muted-foreground">{t("oauthManagement.callbackParamsDescription")}</span>
       </label>
       <label className="flex flex-col gap-2">
-        <span className="text-sm font-medium">应用描述</span>
-        <Textarea value={form.description} onChange={(event) => updateForm("description", event.target.value)} rows={4} placeholder="说明支付用途，方便你后续识别应用。" />
+        <span className="text-sm font-medium">{t("oauthManagement.appDescription")}</span>
+        <Textarea value={form.description} onChange={(event) => updateForm("description", event.target.value)} rows={4} placeholder={t("oauthManagement.paymentDescriptionPlaceholder")} />
       </label>
     </FormModal>
   )
@@ -1662,6 +1707,7 @@ function SecretOnceModal({
   secret: SecretOnceState | null
   onClose: () => void
 }) {
+  const t = useTranslations("member")
   if (!secret) {
     return null
   }
@@ -1670,9 +1716,9 @@ function SecretOnceModal({
   async function copy(value: string, label: string) {
     try {
       await navigator.clipboard.writeText(value)
-      toast.success(`${label} 已复制`, currentSecret.namespace)
+      toast.success(t("oauthManagement.copied", { label }), currentSecret.namespace)
     } catch {
-      toast.error("复制失败，请手动复制", currentSecret.namespace)
+      toast.error(t("oauthManagement.copyFailed"), currentSecret.namespace)
     }
   }
 
@@ -1685,7 +1731,7 @@ function SecretOnceModal({
       onClose={onClose}
       footer={(
         <div className="flex justify-end">
-          <Button type="button" onClick={onClose}>我已保存</Button>
+          <Button type="button" onClick={onClose}>{t("oauthManagement.saved")}</Button>
         </div>
       )}
     >
@@ -1702,13 +1748,14 @@ function SecretOnceModal({
 }
 
 function SecretRow({ label, value, onCopy }: { label: string; value: string; onCopy: () => void }) {
+  const t = useTranslations("member")
   return (
     <div className="rounded-xl border border-border bg-muted/25 px-3 py-2">
       <div className="mb-2 flex items-center justify-between gap-3">
         <span className="text-xs font-medium text-muted-foreground">{label}</span>
         <Button type="button" variant="outline" size="sm" onClick={onCopy}>
           <Copy data-icon="inline-start" />
-          复制
+          {t("oauthManagement.copy")}
         </Button>
       </div>
       <code className="block break-all text-sm">{value}</code>
@@ -1717,27 +1764,28 @@ function SecretRow({ label, value, onCopy }: { label: string; value: string; onC
 }
 
 function OAuthClientStatusBadge({ status }: { status: OAuthClientListItem["status"] }) {
+  const t = useTranslations("member")
   if (status === "APPROVED") {
     return (
       <Badge className="border-transparent bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200">
         <CheckCircle2 data-icon="inline-start" />
-        已通过
+        {t("oauthManagement.approved")}
       </Badge>
     )
   }
 
   if (status === "REJECTED") {
-    return <Badge className="border-transparent bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-200">已驳回</Badge>
+    return <Badge className="border-transparent bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-200">{t("oauthManagement.rejected")}</Badge>
   }
 
   if (status === "DISABLED") {
-    return <Badge className="border-transparent bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-200">已禁用</Badge>
+    return <Badge className="border-transparent bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-200">{t("oauthManagement.disabled")}</Badge>
   }
 
   return (
     <Badge className="border-transparent bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-200">
       <KeyRound data-icon="inline-start" />
-      待审核
+      {t("oauthManagement.pendingReview")}
     </Badge>
   )
 }
@@ -1749,11 +1797,12 @@ function PaymentTransactionStatusBadge({
   status: PaymentTransactionListItem["status"]
   expired?: boolean
 }) {
+  const t = useTranslations("member")
   if (status === "COMPLETED") {
     return (
       <Badge variant="secondary">
         <CheckCircle2 data-icon="inline-start" />
-        已完成
+        {t("oauthManagement.completed")}
       </Badge>
     )
   }
@@ -1762,48 +1811,49 @@ function PaymentTransactionStatusBadge({
     return (
       <Badge variant="outline">
         <ReceiptText data-icon="inline-start" />
-        {expired ? "已过期" : "待支付"}
+        {expired ? t("oauthManagement.expired") : t("oauthManagement.awaitingPayment")}
       </Badge>
     )
   }
 
   if (status === "PROCESSING") {
-    return <Badge variant="outline">处理中</Badge>
+    return <Badge variant="outline">{t("oauthManagement.processing")}</Badge>
   }
 
   if (status === "FAILED") {
-    return <Badge variant="outline">失败</Badge>
+    return <Badge variant="outline">{t("oauthManagement.failed")}</Badge>
   }
 
   if (status === "CANCELLED") {
-    return <Badge variant="outline">已取消</Badge>
+    return <Badge variant="outline">{t("oauthManagement.cancelled")}</Badge>
   }
 
-  return <Badge variant="outline">已退款</Badge>
+  return <Badge variant="outline">{t("oauthManagement.refunded")}</Badge>
 }
 
 function PaymentApplicationStatusBadge({ status }: { status: PaymentApplicationListItem["status"] }) {
+  const t = useTranslations("member")
   if (status === "ACTIVE") {
     return (
       <Badge className="border-transparent bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200">
         <CreditCard data-icon="inline-start" />
-        已通过
+        {t("oauthManagement.approved")}
       </Badge>
     )
   }
 
   if (status === "REJECTED") {
-    return <Badge className="border-transparent bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-200">已驳回</Badge>
+    return <Badge className="border-transparent bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-200">{t("oauthManagement.rejected")}</Badge>
   }
 
   if (status === "DISABLED") {
-    return <Badge className="border-transparent bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-200">已禁用</Badge>
+    return <Badge className="border-transparent bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-200">{t("oauthManagement.disabled")}</Badge>
   }
 
   return (
     <Badge className="border-transparent bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-200">
       <KeyRound data-icon="inline-start" />
-      待审核
+      {t("oauthManagement.pendingReview")}
     </Badge>
   )
 }

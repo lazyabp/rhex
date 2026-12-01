@@ -23,6 +23,7 @@ import { describeVipTierBilling, resolveVipTierPrice } from "@/lib/vip-tier-pric
 import { getVipLevel, isVipActive } from "@/lib/vip-status"
 import { getZones } from "@/lib/zones"
 import type { SessionActor } from "@/lib/auth"
+import { getTranslations } from "next-intl/server"
 
 export type SettingsTabKey = "profile" | "invite" | "post-management" | "board-applications" | "level" | "badges" | "verifications" | "points" | "follows" | "oauth-apps"
 export type ProfileTabKey = "basic" | "privacy" | "notifications" | "accounts" | "browsing"
@@ -54,40 +55,40 @@ const BUILT_IN_POST_MANAGEMENT_TAB_KEYS = new Set<string>([
 
 export const settingsTabs: SettingsTabKey[] = ["profile", "invite", "post-management", "board-applications", "level", "badges", "verifications", "points", "follows", "oauth-apps"]
 export const profileTabs: Array<{ key: ProfileTabKey; label: string }> = [
-  { key: "basic", label: "资料设置" },
-  { key: "privacy", label: "隐私设置" },
-  { key: "notifications", label: "通知设置" },
-  { key: "accounts", label: "账号绑定" },
-  { key: "browsing", label: "浏览设置" },
+  { key: "basic", label: "Profile" },
+  { key: "privacy", label: "Privacy" },
+  { key: "notifications", label: "Notifications" },
+  { key: "accounts", label: "Account binding" },
+  { key: "browsing", label: "Browsing" },
 ]
 export const postManagementTabs: Array<{ key: BuiltInPostManagementTabKey; label: string }> = [
-  { key: "posts", label: "我的帖子" },
-  { key: "replies", label: "我的回复" },
-  { key: "favorites", label: "我的收藏" },
-  { key: "collections", label: "我的合集" },
-  { key: "likes", label: "我的点赞" },
+  { key: "posts", label: "Posts" },
+  { key: "replies", label: "Replies" },
+  { key: "favorites", label: "Favorites" },
+  { key: "collections", label: "Collections" },
+  { key: "likes", label: "Likes" },
 ]
 export const followTabs: Array<{ key: FollowTabKey; label: string }> = [
-  { key: "boards", label: "节点" },
-  { key: "users", label: "用户" },
-  { key: "followers", label: "粉丝" },
-  { key: "tags", label: "标签" },
-  { key: "posts", label: "帖子" },
-  { key: "history", label: "足迹" },
-  { key: "blocks", label: "拉黑" },
+  { key: "boards", label: "Boards" },
+  { key: "users", label: "Users" },
+  { key: "followers", label: "Followers" },
+  { key: "tags", label: "Tags" },
+  { key: "posts", label: "Posts" },
+  { key: "history", label: "History" },
+  { key: "blocks", label: "Blocked" },
 ]
 
 export const settingsTabTitles: Record<SettingsTabKey, string> = {
-  profile: "个人设置",
-  invite: "邀请中心",
-  "post-management": "帖子管理",
-  "board-applications": "节点申请",
-  level: "等级中心",
-  badges: "勋章中心",
-  verifications: "认证中心",
-  points: "积分记录",
-  follows: "关注管理",
-  "oauth-apps": "开发者应用",
+  profile: "Profile",
+  invite: "Invitations",
+  "post-management": "Post management",
+  "board-applications": "Board applications",
+  level: "Level",
+  badges: "Badges",
+  verifications: "Verification",
+  points: "Points",
+  follows: "Follows",
+  "oauth-apps": "Developer apps",
 }
 
 type SettingsMobileView = "detail"
@@ -553,6 +554,7 @@ async function loadSettingsTabData(
 function resolveVipPricing(
   user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>,
   settings: Awaited<ReturnType<typeof getSiteSettings>>,
+  t: Awaited<ReturnType<typeof getTranslations<"member">>>,
 ) {
   const vipActive = isVipActive(user)
   const vipLevel = vipActive ? getVipLevel(user) : 0
@@ -567,11 +569,11 @@ function resolveVipPricing(
 
   const inviteCodePriceDescription = vipActive
     ? vipLevel >= 3
-      ? "你当前按 VIP3 价购买邀请码"
+      ? t("invite.vip3Price")
       : vipLevel === 2
-        ? "你当前按 VIP2 价购买邀请码"
-        : "你当前按 VIP1 价购买邀请码"
-    : "你当前按普通用户价格购买邀请码"
+        ? t("invite.vip2Price")
+        : t("invite.vip1Price")
+    : t("invite.normalPrice")
 
   const nicknameChangePointCost = resolveVipTierPrice(user, {
     normal: settings.nicknameChangePointCost,
@@ -606,6 +608,7 @@ function resolveVipPricing(
 }
 
 export async function loadSettingsPageData(searchParams?: RawSettingsSearchParams): Promise<SettingsPageData> {
+  const t = await getTranslations("member")
   const initialRoute = resolveSettingsRoute(searchParams)
   const [currentUser, settings, addonPostManagementTabs] = await Promise.all([
     getCurrentUser(),
@@ -650,7 +653,7 @@ export async function loadSettingsPageData(searchParams?: RawSettingsSearchParam
           owner: currentUser,
           viewer: currentUser,
         })
-      : Promise.resolve({ allowed: false, reason: "个人介绍功能已关闭。" }),
+      : Promise.resolve({ allowed: false, reason: t("invite.introductionDisabled") }),
   ])
 
   if (!profile) {
@@ -661,7 +664,7 @@ export async function loadSettingsPageData(searchParams?: RawSettingsSearchParam
     ? addonPostManagementTabs.find((tab) => tab.key === route.currentPostTab) ?? null
     : null
   const invitePath = `/register?invite=${encodeURIComponent(profile.username)}`
-  const pricing = resolveVipPricing(currentUser, settings)
+  const pricing = resolveVipPricing(currentUser, settings, t)
   const badgeDisplayItems = tabData.badges.map((badge) => ({
     id: badge.id,
     name: badge.name,

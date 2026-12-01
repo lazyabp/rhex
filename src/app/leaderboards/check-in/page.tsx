@@ -1,10 +1,12 @@
 import { LeaderboardPageShell } from "@/components/leaderboards/leaderboard-page-shell"
+import { getTranslations } from "next-intl/server"
 import { getCheckInLeaderboard, MAX_COMMUNITY_LEADERBOARD_LIMIT } from "@/lib/community-leaderboards"
 import { formatCompactNumber, formatNumber } from "@/lib/formatters"
 import { getLeaderboardPageChromeData } from "@/lib/leaderboard-page-chrome"
 
 export default async function CheckInLeaderboardPage() {
   const chrome = await getLeaderboardPageChromeData()
+  const t = await getTranslations("account")
 
   const leaderboard = await getCheckInLeaderboard(chrome.currentUser
     ? {
@@ -21,30 +23,30 @@ export default async function CheckInLeaderboardPage() {
   return (
     <LeaderboardPageShell
       eyebrow="Check-in Leaderboard"
-      title="签到排行榜"
-      description="按累计签到天数降序排列；累计天数相同时，当前连续签到更高的用户排在前面。"
+      title={t("leaderboards.checkInTitle")}
+      description={t("leaderboards.checkInDescription")}
       totalUsers={leaderboard.totalUsers}
       entries={leaderboard.entries}
       currentUserEntry={leaderboard.currentUserEntry}
-      currentUserHint={chrome.currentUser ? "你当前还未进入签到排行榜，完成签到后会自动参与排名。" : "登录后可查看你的个人名次。"}
-      emptyText="暂时还没有可展示的签到排行数据。"
+      currentUserHint={chrome.currentUser ? t("leaderboards.checkInNotRanked") : t("leaderboards.loginHint")}
+      emptyText={t("leaderboards.checkInEmpty")}
       primaryHref="/"
-      primaryLabel="返回首页"
+      primaryLabel={t("leaderboards.home")}
       secondaryHref="/settings?tab=level"
-      secondaryLabel="成长进度"
-      scoreColumnLabel="累计签到"
+      secondaryLabel={t("leaderboards.levelProgress")}
+      scoreColumnLabel={t("leaderboards.totalCheckIns")}
       tabs={[
-        { href: "/leaderboards/points", label: `${chrome.settings.pointName}榜` },
-        { href: "/leaderboards/check-in", label: "签到榜", active: true },
+        { href: "/leaderboards/points", label: t("leaderboards.pointsTab", { pointName: chrome.settings.pointName }) },
+        { href: "/leaderboards/check-in", label: t("leaderboards.checkInTab"), active: true },
       ]}
       chrome={chrome}
       renderMetric={(entry) => (
         <span title={`连签 ${formatNumber(entry.currentCheckInStreak)} 天 · 最长 ${formatNumber(entry.maxCheckInStreak)} 天`}>
-          连签 {formatCompactNumber(entry.currentCheckInStreak)} 天 · 最长 {formatCompactNumber(entry.maxCheckInStreak)} 天
+          {t("leaderboards.currentStreak", { current: formatCompactNumber(entry.currentCheckInStreak), maximum: formatCompactNumber(entry.maxCheckInStreak) })}
         </span>
       )}
-      renderMetricValue={(entry) => `${formatCompactNumber(entry.checkInDays)} 天`}
-      renderMeta={(entry) => <span title={`最长 ${formatNumber(entry.maxCheckInStreak)} 天`}>最长 {formatCompactNumber(entry.maxCheckInStreak)} 天</span>}
+      renderMetricValue={(entry) => t("leaderboards.days", { count: formatCompactNumber(entry.checkInDays) })}
+      renderMeta={(entry) => <span title={t("leaderboards.longest", { count: formatNumber(entry.maxCheckInStreak) })}>{t("leaderboards.longest", { count: formatCompactNumber(entry.maxCheckInStreak) })}</span>}
     />
   )
 }

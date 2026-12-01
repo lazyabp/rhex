@@ -19,6 +19,7 @@ import { getPostPath } from "@/lib/post-links"
 import type { SiteSettingsData } from "@/lib/site-settings.types"
 import { cn } from "@/lib/utils"
 import { AddonSlotRenderer } from "@/addons-host"
+import { getTranslations } from "next-intl/server"
 
 interface HotTopicItem {
   id: string
@@ -81,7 +82,10 @@ export function buildHomeSidebarCurrentUserSettings(settings: SiteSettingsData):
 }
 
 export async function HomeSidebarPanels({ user, hotTopics, postLinkDisplayMode = "SLUG", announcements = [], showAnnouncements = true, friendLinks = [], friendLinksEnabled = false, createPostHref, topPanels = [], middlePanels = [], bottomPanels = [], stats = null, siteName, siteDescription, siteLogoPath, siteIconPath, currentUserSettings, stickyTopClass = "top-20", sticky = true, selfServeAdsSurface = "global" }: HomeSidebarPanelsProps) {
-  const selfServeAdsPanel = selfServeAdsSurface ? await getSelfServeAdsSidebarPanel(selfServeAdsSurface) : null
+  const [selfServeAdsPanel, t] = await Promise.all([
+    selfServeAdsSurface ? getSelfServeAdsSidebarPanel(selfServeAdsSurface) : Promise.resolve(null),
+    getTranslations("community"),
+  ])
   const sidebarPanels = groupHomeSidebarPanels([
     ...topPanels,
     ...middlePanels,
@@ -106,7 +110,7 @@ export async function HomeSidebarPanels({ user, hotTopics, postLinkDisplayMode =
       <div className="mobile-sidebar-section rounded-xl border border-border bg-card p-3 shadow-xs shadow-black/5 dark:shadow-black/30">
         <div className="mb-3 flex items-center gap-1.5">
           <Flame className="h-4 w-4 text-orange-500 dark:text-orange-400" />
-          <h3 className="text-sm font-semibold">今日热帖</h3>
+          <h3 className="text-sm font-semibold">{t("sidebar.trendingToday")}</h3>
         </div>
         <div className="flex flex-col gap-1.5">
           {hotTopics.map((topic) => {
@@ -117,7 +121,7 @@ export async function HomeSidebarPanels({ user, hotTopics, postLinkDisplayMode =
               <UserAvatar name={topic.authorName} avatarPath={topic.authorAvatarPath} size="xs" />
               <div className="min-w-0 flex-1">
                 <div title={topic.title} className="truncate text-[0.9rem] leading-5">{topic.title}</div>
-                <div className="mt-0.5 text-[0.733rem] leading-4 text-muted-foreground">最后回复：{topic.lastReplyAuthorName ?? topic.authorName} · {topic.lastRepliedAt}</div>
+                <div className="mt-0.5 text-[0.733rem] leading-4 text-muted-foreground">{t("sidebar.lastReply", { name: topic.lastReplyAuthorName ?? topic.authorName, date: topic.lastRepliedAt })}</div>
               </div>
             </PostListLink>
           )})}
@@ -135,10 +139,10 @@ export async function HomeSidebarPanels({ user, hotTopics, postLinkDisplayMode =
             <div className="flex items-center gap-2">
               <Link2 className="h-5 w-5 text-sky-500" />
               <div>
-                <h3 className="font-semibold">友情链接</h3>
+                <h3 className="font-semibold">{t("sidebar.friendLinks")}</h3>
               </div>
             </div>
-            <Link href="/link" className="text-xs text-muted-foreground transition hover:text-foreground">全部链接</Link>
+            <Link href="/link" className="text-xs text-muted-foreground transition hover:text-foreground">{t("sidebar.allLinks")}</Link>
           </div>
           {friendLinks.length > 0 ? (
             <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
@@ -150,7 +154,7 @@ export async function HomeSidebarPanels({ user, hotTopics, postLinkDisplayMode =
             </div>
           ) : (
             <div className="rounded-[18px] border border-dashed border-border px-3 py-4 text-xs leading-6 text-muted-foreground">
-              当前还没有已通过的友情链接，审核通过后会显示在这里。
+              {t("sidebar.emptyFriendLinks")}
             </div>
           )}
         </section>
@@ -164,7 +168,7 @@ export async function HomeSidebarPanels({ user, hotTopics, postLinkDisplayMode =
             {currentUserSettings ? (
               <HomeSidebarCurrentUserReadingHistory />
             ) : user ? (
-              <ReadingHistoryPanel variant="sidebar" title="近期访问" limit={5} moreHref="/settings?tab=follows&followTab=history" showOnlyToday requireLoggedIn isLoggedIn hideWhenEmpty stabilizeLayoutOnHydration />
+              <ReadingHistoryPanel variant="sidebar" title={t("sidebar.recentVisits")} limit={5} moreHref="/settings?tab=follows&followTab=history" showOnlyToday requireLoggedIn isLoggedIn hideWhenEmpty stabilizeLayoutOnHydration />
             ) : null}
     </div>
   )

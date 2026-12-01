@@ -13,6 +13,7 @@ export interface CurrentUserClient {
   username: string
   nickname: string | null
   displayName?: string | null
+  preferredLocale?: string | null
   avatarPath: string | null
   role: string
   roleBadge?: PublicUserRoleBadge | null

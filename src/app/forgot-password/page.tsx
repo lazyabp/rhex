@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form"
@@ -12,13 +13,15 @@ import { canSendSms } from "@/lib/sms"
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings()
+  const t = await getTranslations("auth")
 
   return {
-    title: `找回密码 - ${settings.siteName}`,
+    title: t("forgotPassword.metaTitle", { siteName: settings.siteName }),
   }
 }
 
 export default async function ForgotPasswordPage() {
+  const t = await getTranslations("auth")
   const [user, settings, smsAvailable] = await Promise.all([
     getCurrentUser(),
     getSiteSettings(),
@@ -40,12 +43,12 @@ export default async function ForgotPasswordPage() {
             <AddonSurfaceRenderer surface="auth.forgot-password.panel">
               <Card>
                 <CardHeader>
-                  <CardTitle>找回密码</CardTitle>
+                  <CardTitle>{t("forgotPassword.panelTitle")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <ForgotPasswordForm settings={settings} smsAvailable={smsAvailable} />
                   <p className="mt-4 text-center text-sm text-muted-foreground">
-                    想起密码了？<Link href="/login" className="font-medium text-foreground hover:underline">返回登录</Link>
+                    {t("forgotPassword.backPrompt")}<Link href="/login" className="font-medium text-foreground hover:underline">{t("forgotPassword.backLink")}</Link>
                   </p>
                 </CardContent>
               </Card>

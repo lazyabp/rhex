@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { Bell, ChevronRight, Loader2 } from "lucide-react"
 import { useEffect, useState } from "react"
+import { useTranslations } from "next-intl"
 
 import { Badge } from "@/components/ui/badge"
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
@@ -71,6 +72,7 @@ function HeaderUnreadBadge({ count, className }: { count: number; className?: st
 }
 
 export function HeaderNotificationsPopover({ unreadCount, badgeClassName }: HeaderNotificationsPopoverProps) {
+  const t = useTranslations("account")
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<HeaderNotificationItem[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -113,7 +115,7 @@ export function HeaderNotificationsPopover({ unreadCount, badgeClassName }: Head
         const payload = await response.json().catch(() => null) as HeaderNotificationsResponse | null
 
         if (!response.ok) {
-          throw new Error(payload?.message || "未读通知加载失败")
+          throw new Error(payload?.message || t("notifications.loadUnreadFailed"))
         }
 
         const nextItems = Array.isArray(payload?.data?.items) ? payload.data.items : []
@@ -126,7 +128,7 @@ export function HeaderNotificationsPopover({ unreadCount, badgeClassName }: Head
           return
         }
 
-        setErrorMessage(error instanceof Error ? error.message : "未读通知加载失败")
+        setErrorMessage(error instanceof Error ? error.message : t("notifications.loadUnreadFailed"))
       })
         .finally(() => {
           if (!abortController.signal.aborted) {
@@ -138,7 +140,7 @@ export function HeaderNotificationsPopover({ unreadCount, badgeClassName }: Head
     return () => {
       abortController.abort()
     }
-  }, [loaded, open])
+  }, [loaded, open, t])
 
   async function handleMarkAllRead() {
     if (markingAllRead || visibleUnreadCount <= 0) {
@@ -155,14 +157,14 @@ export function HeaderNotificationsPopover({ unreadCount, badgeClassName }: Head
       const payload = await response.json().catch(() => null) as HeaderNotificationsActionResponse | null
 
       if (!response.ok) {
-        throw new Error(payload?.message || "全部已读失败")
+        throw new Error(payload?.message || t("notifications.readAllFailed"))
       }
 
       setItems([])
       setVisibleUnreadCount(0)
       setLoaded(true)
     } catch (error: unknown) {
-      setErrorMessage(error instanceof Error ? error.message : "全部已读失败")
+      setErrorMessage(error instanceof Error ? error.message : t("notifications.readAllFailed"))
     } finally {
       setMarkingAllRead(false)
     }
@@ -193,7 +195,7 @@ export function HeaderNotificationsPopover({ unreadCount, badgeClassName }: Head
       const payload = await response.json().catch(() => null) as HeaderNotificationsActionResponse | null
 
       if (!response.ok) {
-        throw new Error(payload?.message || "标记通知失败")
+        throw new Error(payload?.message || t("notifications.markFailed"))
       }
 
       setItems((current) => current.filter((candidate) => candidate.id !== item.id))
@@ -201,7 +203,7 @@ export function HeaderNotificationsPopover({ unreadCount, badgeClassName }: Head
       setOpen(false)
       window.location.assign(item.relatedUrl)
     } catch (error: unknown) {
-      setErrorMessage(error instanceof Error ? error.message : "标记通知失败")
+      setErrorMessage(error instanceof Error ? error.message : t("notifications.markFailed"))
     } finally {
       setMarkingReadId("")
     }
@@ -216,7 +218,7 @@ export function HeaderNotificationsPopover({ unreadCount, badgeClassName }: Head
             variant="ghost"
             size="icon"
             className="relative size-8 rounded-md"
-            aria-label={visibleUnreadCount > 0 ? `打开通知，${visibleUnreadCount} 条未读` : "打开通知"}
+            aria-label={visibleUnreadCount > 0 ? t("notifications.unreadMessage", { count: visibleUnreadCount }) : t("notifications.popoverTitle")}
           />
         )}
       >
@@ -235,15 +237,15 @@ export function HeaderNotificationsPopover({ unreadCount, badgeClassName }: Head
               <Bell className="size-4" />
             </span>
             <div className="min-w-0 flex-1">
-              <PopoverTitle className="text-base font-semibold">通知消息</PopoverTitle>
+              <PopoverTitle className="text-base font-semibold">{t("notifications.popoverTitle")}</PopoverTitle>
               <PopoverDescription className="text-xs">
-                {visibleUnreadCount > 0 ? `${visibleUnreadCount} 条未读消息` : "暂无未读消息"}
+                {visibleUnreadCount > 0 ? t("notifications.unreadMessage", { count: visibleUnreadCount }) : t("notifications.noUnread")}
               </PopoverDescription>
             </div>
             {visibleUnreadCount > 0 ? (
               <div className="flex shrink-0 items-center gap-2">
                 <Badge variant="secondary">
-                  未读
+                  {t("notifications.unread")}
                 </Badge>
                 <Button
                   type="button"
@@ -252,7 +254,7 @@ export function HeaderNotificationsPopover({ unreadCount, badgeClassName }: Head
                   disabled={markingAllRead}
                   onClick={handleMarkAllRead}
                 >
-                  {markingAllRead ? "处理中" : "全部已读"}
+                  {markingAllRead ? t("notifications.markAllProcessing") : t("notifications.markAllRead")}
                 </Button>
               </div>
             ) : null}
@@ -265,7 +267,7 @@ export function HeaderNotificationsPopover({ unreadCount, badgeClassName }: Head
           {loading ? (
             <div className="flex items-center justify-center gap-2 px-3 py-8 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />
-              正在加载未读消息
+              {t("notifications.loading")}
             </div>
           ) : errorMessage ? (
             <div className="rounded-xl bg-destructive/10 px-3 py-4 text-sm text-destructive">
@@ -286,14 +288,14 @@ export function HeaderNotificationsPopover({ unreadCount, badgeClassName }: Head
                   </div>
                   <p className="mt-1 line-clamp-1 text-sm font-medium text-foreground group-hover:text-primary">{item.title}</p>
                   <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">{item.content}</p>
-                  <p className="mt-1.5 truncate text-[11px] text-muted-foreground">来源：{item.senderName}</p>
+                  <p className="mt-1.5 truncate text-[11px] text-muted-foreground">{t("notifications.source", { name: item.senderName })}</p>
                 </a>
               ))}
             </div>
           ) : (
             <div className="px-3 py-8 text-center">
-              <p className="text-sm font-medium">暂时没有未读消息</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">可以前往通知中心查看全部历史消息。</p>
+              <p className="text-sm font-medium">{t("notifications.noUnreadEmpty")}</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("notifications.noUnreadHint")}</p>
             </div>
           )}
         </div>
@@ -305,7 +307,7 @@ export function HeaderNotificationsPopover({ unreadCount, badgeClassName }: Head
           className="flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => setOpen(false)}
         >
-          <span>{items.length > 0 ? "查看更多通知" : "前往通知中心"}</span>
+          <span>{items.length > 0 ? t("notifications.viewAll") : t("notifications.goCenter")}</span>
           <ChevronRight className="size-4 text-muted-foreground" />
         </Link>
       </PopoverContent>

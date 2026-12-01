@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { SiteHeader } from "@/components/site-header"
@@ -9,11 +10,14 @@ import { getPaymentOrderStatusForUser } from "@/lib/payment-gateway"
 import { getSiteSettings } from "@/lib/site-settings"
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings()
+  const [settings, t] = await Promise.all([
+    getSiteSettings(),
+    getTranslations("payments"),
+  ])
 
   return {
-    title: `充值结果 - ${settings.siteName}`,
-    description: `查看 ${settings.siteName} ${settings.pointName} 充值订单的支付与到账状态。`,
+    title: t("result.metadataTitle", { siteName: settings.siteName }),
+    description: t("result.metadataDescription", { siteName: settings.siteName, pointName: settings.pointName }),
   }
 }
 

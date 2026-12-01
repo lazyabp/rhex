@@ -16,6 +16,18 @@ import type { AvatarCropModalProps } from "@/components/profile/avatar-crop-moda
 import type { MarkdownEmojiItem } from "@/lib/markdown-emoji"
 import type { UserProfileVisibility } from "@/lib/user-profile-settings"
 import { markContentMutated, markContentMutationRefreshHandled } from "@/lib/content-mutation-marker.client"
+import { useTranslations } from "next-intl"
+
+type MemberTranslator = ReturnType<typeof useTranslations<"member">>
+
+function ProfileIntroductionEditorLoading() {
+  const t = useTranslations("member")
+  return (
+    <div className="flex min-h-[320px] items-center justify-center rounded-xl border border-dashed border-border bg-background/60 text-sm text-muted-foreground">
+      {t("profile.loadingEditor")}
+    </div>
+  )
+}
 
 const AvatarCropModal = dynamic<AvatarCropModalProps>(
   () => import("@/components/profile/avatar-crop-modal").then((module) => module.AvatarCropModal),
@@ -29,11 +41,7 @@ const ProfileIntroductionEditor = dynamic<AddonEditorProps>(
   () => import("@/components/addon-editor").then((module) => module.AddonEditor),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex min-h-[320px] items-center justify-center rounded-xl border border-dashed border-border bg-background/60 text-sm text-muted-foreground">
-        编辑器加载中...
-      </div>
-    ),
+    loading: () => <ProfileIntroductionEditorLoading />,
   },
 )
 
@@ -69,55 +77,28 @@ interface ProfileEditFormProps {
 
 type ProfileSectionKey = "basic" | "avatar" | "email" | "phone" | "password" | "privacy"
 
-const profileSectionLabels: Record<ProfileSectionKey, string> = {
-  basic: "基础资料",
-  avatar: "头像",
-  email: "邮箱",
-  phone: "手机",
-  password: "密码",
-  privacy: "隐私",
-}
-
-const genderOptions = [
-  { value: "unknown", label: "保密" },
-  { value: "male", label: "男" },
-  { value: "female", label: "女" },
-]
-
-const visibilityOptions: Array<{ value: UserProfileVisibility; label: string }> = [
-  { value: "PUBLIC", label: "公开" },
-  { value: "MEMBERS", label: "登录公开" },
-  { value: "PRIVATE", label: "仅自己可见" },
-]
-
-const visibilityLabelMap: Record<UserProfileVisibility, string> = {
-  PUBLIC: "公开",
-  MEMBERS: "登录公开",
-  PRIVATE: "仅自己可见",
-}
-
-function getActivityVisibilityDescription(visibility: UserProfileVisibility) {
+function getActivityVisibilityDescription(visibility: UserProfileVisibility, t: MemberTranslator) {
   if (visibility === "PUBLIC") {
-    return "任何访问你主页的人都能看到最近帖子与最近回复。"
+    return t("profile.activityPublic")
   }
 
   if (visibility === "MEMBERS") {
-    return "只有登录用户能看到最近帖子与最近回复。"
+    return t("profile.activityMembers")
   }
 
-  return "只有你自己能看到最近帖子与最近回复。"
+  return t("profile.activityPrivate")
 }
 
-function getIntroductionVisibilityDescription(visibility: UserProfileVisibility) {
+function getIntroductionVisibilityDescription(visibility: UserProfileVisibility, t: MemberTranslator) {
   if (visibility === "PUBLIC") {
-    return "任何访问你主页的人都能看到“介绍”标签内容。"
+    return t("profile.introductionPublic")
   }
 
   if (visibility === "MEMBERS") {
-    return "只有登录用户能看到“介绍”标签内容。"
+    return t("profile.introductionMembers")
   }
 
-  return "只有你自己能看到“介绍”标签内容。"
+  return t("profile.introductionPrivate")
 }
 
 function revokeObjectUrl(url: string) {
@@ -155,6 +136,7 @@ export function ProfileEditForm({
   initialSection = "basic",
   availableSections = ["basic", "avatar", "email", "password", "privacy"],
 }: ProfileEditFormProps) {
+  const t = useTranslations("member")
   const router = useRouter()
   const { refresh: refreshCurrentUser } = useCurrentUser()
   const normalizedAvatarMaxFileSizeMb = Number.isFinite(avatarMaxFileSizeMb) && avatarMaxFileSizeMb > 0 ? avatarMaxFileSizeMb : 2
@@ -212,25 +194,25 @@ export function ProfileEditForm({
   const hasSavedAvatar = normalizedSavedAvatarPath.length > 0
   const nicknameHint = nicknameChangePointCost > 0
     ? nicknameChanged
-      ? `本次修改昵称将扣除 ${nicknameChangePointCost} ${pointName}。${nicknameChangePriceDescription ? `${nicknameChangePriceDescription}。` : ""}昵称全站唯一。`
-      : `修改昵称需消耗 ${nicknameChangePointCost} ${pointName}。${nicknameChangePriceDescription ? `${nicknameChangePriceDescription}。` : ""}昵称全站唯一。`
-    : `${nicknameChangePriceDescription ? `${nicknameChangePriceDescription}，` : ""}昵称全站唯一，当前修改免费。`
+      ? t("profile.nicknameHintCost", { cost: nicknameChangePointCost, pointName, description: nicknameChangePriceDescription ? `${nicknameChangePriceDescription}. ` : "" })
+      : t("profile.nicknameHintPaid", { cost: nicknameChangePointCost, pointName, description: nicknameChangePriceDescription ? `${nicknameChangePriceDescription}. ` : "" })
+    : t("profile.nicknameHintFree", { description: nicknameChangePriceDescription ? `${nicknameChangePriceDescription}, ` : "" })
   const introductionHint = introductionChangePointCost > 0
     ? introductionChanged
-      ? `本次修改介绍将扣除 ${introductionChangePointCost} ${pointName}。${introductionChangePriceDescription ? `${introductionChangePriceDescription}。` : ""}支持 Markdown。`
-      : `修改介绍需消耗 ${introductionChangePointCost} ${pointName}。${introductionChangePriceDescription ? `${introductionChangePriceDescription}。` : ""}支持 Markdown。`
-    : `${introductionChangePriceDescription ? `${introductionChangePriceDescription}，` : ""}当前修改介绍免费，支持 Markdown。`
+      ? t("profile.introductionHintCost", { cost: introductionChangePointCost, pointName, description: introductionChangePriceDescription ? `${introductionChangePriceDescription}. ` : "" })
+      : t("profile.introductionHintPaid", { cost: introductionChangePointCost, pointName, description: introductionChangePriceDescription ? `${introductionChangePriceDescription}. ` : "" })
+    : t("profile.introductionHintFree", { description: introductionChangePriceDescription ? `${introductionChangePriceDescription}, ` : "" })
   const avatarHint = avatarChangePointCost > 0
     ? !hasSavedAvatar
-      ? `你还没有设置头像，首次设置免费。${avatarChangePriceDescription ? `${avatarChangePriceDescription}。` : ""}`
-      : `更换头像或重置头像将消耗 ${avatarChangePointCost} ${pointName}。${avatarChangePriceDescription ? `${avatarChangePriceDescription}。` : ""}`
-    : `${avatarChangePriceDescription ? `${avatarChangePriceDescription}，` : ""}首次设置、更换头像和重置头像当前都免费。`
+      ? t("profile.avatarHintFirstFree", { description: avatarChangePriceDescription ? `${avatarChangePriceDescription}. ` : "" })
+      : t("profile.avatarHintPaid", { cost: avatarChangePointCost, pointName, description: avatarChangePriceDescription ? `${avatarChangePriceDescription}. ` : "" })
+    : t("profile.avatarHintAllFree", { description: avatarChangePriceDescription ? `${avatarChangePriceDescription}, ` : "" })
   const avatarRules = [
     avatarChangePointCost > 0
-      ? `首次设置头像不需要消耗${pointName}，更换头像或重置头像会消耗 ${avatarChangePointCost} ${pointName}。`
-      : `首次设置头像不需要消耗${pointName}，更换头像或重置头像当前也免费。`,
-    "请不要上传涉及违法、暴力、色情、政治敏感等违规图片作为头像。",
-    "若发现违规头像，将视情况做封禁账号处理。",
+      ? t("profile.avatarUploadRulePaid", { pointName, cost: avatarChangePointCost })
+      : t("profile.avatarUploadRuleFree", { pointName }),
+    t("profile.avatarRuleIllegal"),
+    t("profile.policyAvatar"),
   ]
 
 
@@ -289,7 +271,7 @@ export function ProfileEditForm({
       ? Math.max(0, responsePointCost)
       : Math.max(0, fallbackPointCost)
 
-    toast.success(`头像保存成功，消耗 ${consumedPointCost} ${pointName}`, "头像保存成功")
+    toast.success(t("profile.avatarSavedCost", { cost: consumedPointCost, pointName }), t("profile.avatarSaved"))
   }
 
   async function saveAvatarFile(file: File) {
@@ -312,12 +294,12 @@ export function ProfileEditForm({
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.message ?? "头像上传失败")
+        throw new Error(result.message ?? t("profile.avatarUploadFailed"))
       }
 
       const uploadedPath = result.data?.urlPath ?? ""
       if (!uploadedPath) {
-        throw new Error("头像上传成功，但未返回文件地址")
+        throw new Error(t("profile.avatarUploadNoUrl"))
       }
 
       const profileResult = await updateAvatarProfile(uploadedPath)
@@ -329,7 +311,7 @@ export function ProfileEditForm({
       showAvatarSaveSuccess(profileResult, hasSavedAvatar ? avatarChangePointCost : 0)
     } catch (error) {
       updatePreviewUrl(fallbackPreviewUrl)
-      toast.error(error instanceof Error ? error.message : "头像保存失败", "头像保存失败")
+      toast.error(error instanceof Error ? error.message : t("profile.avatarSaveFailed"), t("profile.avatarSaveFailed"))
       throw error
     } finally {
       setUploading(false)
@@ -373,7 +355,7 @@ export function ProfileEditForm({
     const result = await response.json()
 
     if (!response.ok) {
-      throw new Error(result.message ?? "保存失败")
+      throw new Error(result.message ?? t("profile.saveFailed"))
     }
 
     refreshAfterProfileMutation()
@@ -396,7 +378,7 @@ export function ProfileEditForm({
     const result = await response.json()
 
     if (!response.ok) {
-      throw new Error(result.message ?? "头像保存失败")
+      throw new Error(result.message ?? t("profile.avatarSaveFailed"))
     }
 
     refreshAfterProfileMutation()
@@ -417,9 +399,9 @@ export function ProfileEditForm({
         : { introductionVisibility: nextVisibility })
       setActivityVisibility(result.data?.activityVisibility ?? (field === "activity" ? nextVisibility : activityVisibility))
       setIntroductionVisibility(result.data?.introductionVisibility ?? (field === "introduction" ? nextVisibility : introductionVisibility))
-      toast.success(result.message ?? "隐私设置已更新", "隐私设置")
+      toast.success(result.message ?? t("profile.privacyUpdated"), t("profile.titlePrivacy"))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "隐私设置保存失败", "隐私设置")
+      toast.error(error instanceof Error ? error.message : t("profile.privacySaveFailed"), t("profile.titlePrivacy"))
     } finally {
       setPrivacySavingKey(null)
     }
@@ -429,7 +411,7 @@ export function ProfileEditForm({
     event.preventDefault()
 
     if (!pendingNickname.trim()) {
-      toast.warning("昵称不能为空", "修改昵称")
+      toast.warning(t("profile.nicknameRequired"), t("profile.editNicknameTitle"))
       return
     }
 
@@ -440,9 +422,9 @@ export function ProfileEditForm({
       setNickname(result.data?.nickname ?? pendingNickname.trim())
       setPendingNickname(result.data?.nickname ?? pendingNickname.trim())
       setShowNicknameModal(false)
-      toast.success(result.message ?? "昵称已更新", "修改昵称成功")
+      toast.success(result.message ?? t("profile.nicknameUpdated"), t("profile.nicknameUpdatedTitle"))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "修改失败", "修改昵称失败")
+      toast.error(error instanceof Error ? error.message : t("profile.changeFailed"), t("profile.nicknameFailed"))
     } finally {
       setNicknameLoading(false)
     }
@@ -456,9 +438,9 @@ export function ProfileEditForm({
       const result = await updateProfile({ bio, gender })
       setBio(result.data?.bio ?? bio)
       setGender(result.data?.gender ?? gender)
-      toast.success(result.message ?? "基础资料已更新", "保存成功")
+      toast.success(result.message ?? t("profile.basicUpdated"), t("profile.saveSuccess"))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存失败", "基础资料保存失败")
+      toast.error(error instanceof Error ? error.message : t("profile.saveFailed"), t("profile.basicSaveFailed"))
     } finally {
       setProfileLoading(false)
     }
@@ -477,9 +459,9 @@ export function ProfileEditForm({
       setIntroduction(result.data?.introduction ?? pendingIntroduction)
       setPendingIntroduction(result.data?.introduction ?? pendingIntroduction)
       setShowIntroductionModal(false)
-      toast.success(result.message ?? "个人介绍已更新", "修改介绍成功")
+      toast.success(result.message ?? t("profile.introductionUpdated"), t("profile.introductionUpdatedTitle"))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "修改失败", "修改介绍失败")
+      toast.error(error instanceof Error ? error.message : t("profile.changeFailed"), t("profile.introductionSaveFailed"))
     } finally {
       setIntroductionLoading(false)
     }
@@ -492,13 +474,13 @@ export function ProfileEditForm({
     }
 
     if (!file.type.startsWith("image/")) {
-      toast.warning("请选择图片文件后再上传", "头像上传")
+      toast.warning(t("profile.selectImage"), t("profile.avatarUploadTitle"))
       event.target.value = ""
       return
     }
 
     if (file.size > normalizedAvatarMaxFileSizeMb * 1024 * 1024) {
-      toast.warning(`头像大小请控制在 ${normalizedAvatarMaxFileSizeMb}MB 内`, "头像上传")
+      toast.warning(t("profile.avatarSizeLimit", { size: normalizedAvatarMaxFileSizeMb }), t("profile.avatarUploadTitle"))
       event.target.value = ""
       return
     }
@@ -531,7 +513,7 @@ export function ProfileEditForm({
       updatePreviewUrl(nextAvatarPath)
       showAvatarSaveSuccess(result, hasSavedAvatar ? avatarChangePointCost : 0)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存失败", "头像保存失败")
+      toast.error(error instanceof Error ? error.message : t("profile.saveFailed"), t("profile.avatarSaveFailed"))
     } finally {
       setAvatarSaving(false)
     }
@@ -539,7 +521,7 @@ export function ProfileEditForm({
 
   async function handleSendEmailCode() {
     if (!email) {
-      toast.warning("请先填写邮箱地址", "邮箱验证")
+      toast.warning(t("profile.emailRequired"), t("profile.emailVerification"))
       return
     }
 
@@ -557,12 +539,12 @@ export function ProfileEditForm({
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.message ?? "验证码发送失败")
+        throw new Error(result.message ?? t("profile.codeFailed"))
       }
 
-      toast.success(result.message ?? "验证码已发送", "邮箱验证")
+      toast.success(result.message ?? t("profile.codeSent"), t("profile.emailVerification"))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "验证码发送失败", "邮箱验证")
+      toast.error(error instanceof Error ? error.message : t("profile.codeFailed"), t("profile.emailVerification"))
     } finally {
       setSendingCode(false)
     }
@@ -578,9 +560,9 @@ export function ProfileEditForm({
         setEmailVerified(true)
       }
       setEmailCode("")
-      toast.success(result.message ?? "邮箱已更新", "邮箱保存成功")
+      toast.success(result.message ?? t("profile.emailUpdated"), t("profile.emailSaveSuccess"))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存失败", "邮箱保存失败")
+      toast.error(error instanceof Error ? error.message : t("profile.saveFailed"), t("profile.emailSaveFailed"))
     } finally {
       setEmailSaving(false)
     }
@@ -588,7 +570,7 @@ export function ProfileEditForm({
 
   async function handleSendPhoneCode() {
     if (!phone) {
-      toast.warning("请先填写手机号", "手机验证")
+      toast.warning(t("profile.phoneRequired"), t("profile.phoneVerification"))
       return
     }
 
@@ -606,12 +588,12 @@ export function ProfileEditForm({
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.message ?? "验证码发送失败")
+        throw new Error(result.message ?? t("profile.codeFailed"))
       }
 
-      toast.success(result.message ?? "验证码已发送", "手机验证")
+      toast.success(result.message ?? t("profile.codeSent"), t("profile.phoneVerification"))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "验证码发送失败", "手机验证")
+      toast.error(error instanceof Error ? error.message : t("profile.codeFailed"), t("profile.phoneVerification"))
     } finally {
       setSendingPhoneCode(false)
     }
@@ -627,9 +609,9 @@ export function ProfileEditForm({
         setPhoneVerified(true)
       }
       setPhoneCode("")
-      toast.success(result.message ?? "手机号已更新", "手机保存成功")
+      toast.success(result.message ?? t("profile.phoneUpdated"), t("profile.phoneSaveSuccess"))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存失败", "手机保存失败")
+      toast.error(error instanceof Error ? error.message : t("profile.saveFailed"), t("profile.phoneSaveFailed"))
     } finally {
       setPhoneSaving(false)
     }
@@ -642,7 +624,7 @@ export function ProfileEditForm({
           {normalizedSections.map((section) => (
             <SectionTab
               key={section}
-              label={profileSectionLabels[section]}
+              label={t(`profile.section${section === "basic" ? "Basic" : section === "avatar" ? "Avatar" : section === "email" ? "Email" : section === "phone" ? "Phone" : section === "password" ? "Password" : "Privacy"}`)}
               active={activeSection === section}
               onClick={() => setRequestedActiveSection(section)}
             />
@@ -655,28 +637,28 @@ export function ProfileEditForm({
           <div className="rounded-xl  bg-card p-5">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-sm font-medium">昵称</p>
+                <p className="text-sm font-medium">{t("profile.nickname")}</p>
                 <p className="mt-2 text-lg font-semibold">{nickname}</p>
                 <p className="mt-2 text-xs text-muted-foreground">{nicknameHint}</p>
               </div>
               <Button type="button" variant="outline" onClick={() => setShowNicknameModal(true)}>
                 <PencilLine className="mr-2 h-4 w-4" />
-                修改昵称
+                {t("profile.editNickname")}
               </Button>
             </div>
           </div>
 
           <div className="rounded-xl bg-card p-5 space-y-4">
             <div>
-              <p className="text-sm font-medium">账号名</p>
+              <p className="text-sm font-medium">{t("profile.accountName")}</p>
               <p className="mt-2 rounded-full bg-secondary px-4 py-3 text-sm text-muted-foreground">{username}</p>
-              <p className="mt-2 text-xs text-muted-foreground">账号名作为唯一登录标识</p>
+              <p className="mt-2 text-xs text-muted-foreground">{t("profile.usernameHint")}</p>
             </div>
 
             <div className="space-y-2">
-              <p className="text-sm font-medium">性别</p>
+              <p className="text-sm font-medium">{t("profile.gender")}</p>
               <div className="grid gap-3 sm:grid-cols-3">
-                {genderOptions.map((option) => {
+                {[{ value: "unknown", label: t("profile.genderSecret") }, { value: "male", label: t("profile.genderMale") }, { value: "female", label: t("profile.genderFemale") }].map((option) => {
                   const active = gender === option.value
                   return (
                     <button
@@ -693,8 +675,8 @@ export function ProfileEditForm({
             </div>
 
             <div className="space-y-2">
-              <p className="text-sm font-medium">个人简介</p>
-              <textarea value={bio} onChange={(event) => setBio(event.target.value)} className="min-h-[180px] w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-hidden" placeholder="介绍一下你自己，最多 200 字" />
+              <p className="text-sm font-medium">{t("profile.bio")}</p>
+              <textarea value={bio} onChange={(event) => setBio(event.target.value)} className="min-h-[180px] w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-hidden" placeholder={t("profile.bioPlaceholder")} />
               <p className="text-xs text-muted-foreground">{bio.length}/200</p>
             </div>
 
@@ -702,22 +684,22 @@ export function ProfileEditForm({
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">个人介绍</p>
+                    <p className="text-sm font-medium">{t("profile.introduction")}</p>
                     <p className="mt-2 text-xs text-muted-foreground">{introductionHint}</p>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      {introduction.trim() ? `当前已填写 ${introduction.length} 个字符。` : "当前还没有填写个人介绍。"}
+                      {introduction.trim() ? t("profile.introductionCurrent", { count: introduction.length }) : t("profile.introductionEmpty")}
                     </p>
                   </div>
                   <Button type="button" variant="outline" onClick={() => setShowIntroductionModal(true)}>
                     <PencilLine className="mr-2 h-4 w-4" />
-                    修改介绍
+                    {t("profile.editIntroduction")}
                   </Button>
                 </div>
               </div>
             ) : null}
           </div>
 
-          <Button disabled={profileLoading}>{profileLoading ? "保存中..." : "保存基础资料"}</Button>
+          <Button disabled={profileLoading}>{profileLoading ? t("profile.saving") : t("profile.saveBasic")}</Button>
         </form>
       ) : null}
 
@@ -732,16 +714,16 @@ export function ProfileEditForm({
                 </div>
               </div>
               <div>
-                <p className="text-base font-semibold">当前头像</p>
-                <p className="mt-2 text-sm text-muted-foreground">选择图片后，可直接使用原图或剪裁取景并提交保存。</p>
+                <p className="text-base font-semibold">{t("profile.currentAvatar")}</p>
+                <p className="mt-2 text-sm text-muted-foreground">{t("profile.avatarHint")}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{avatarHint}</p>
-                <p className="mt-1 text-xs text-muted-foreground">建议使用清晰正方形头像，大小控制在 {normalizedAvatarMaxFileSizeMb}MB 以内。</p>
+                <p className="mt-1 text-xs text-muted-foreground">{t("profile.avatarSuggestion", { size: normalizedAvatarMaxFileSizeMb })}</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-3 lg:justify-end">
               <input ref={fileInputRef} type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" disabled={uploading} />
               <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
-                {uploading ? "上传中..." : "选择头像"}
+                {uploading ? t("profile.upload") : t("profile.chooseAvatar")}
               </Button>
               <Button
                 type="button"
@@ -749,17 +731,17 @@ export function ProfileEditForm({
                 onClick={handleAvatarReset}
                 disabled={uploading || avatarSaving || (!normalizedPendingAvatarPath && !normalizedSavedAvatarPath)}
               >
-                {avatarSaving ? "保存中..." : "重置头像"}
+                {avatarSaving ? t("profile.saving") : t("profile.resetAvatar")}
               </Button>
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <AvatarPreviewCard label="大尺寸" size="lg" avatarPath={previewUrl || pendingAvatarPath || undefined} name={nickname || username} />
-            <AvatarPreviewCard label="中尺寸" size="md" avatarPath={previewUrl || pendingAvatarPath || undefined} name={nickname || username} />
-            <AvatarPreviewCard label="小尺寸" size="sm" avatarPath={previewUrl || pendingAvatarPath || undefined} name={nickname || username} />
+            <AvatarPreviewCard label={t("avatar.large")} size="lg" avatarPath={previewUrl || pendingAvatarPath || undefined} name={nickname || username} t={t} />
+            <AvatarPreviewCard label={t("avatar.medium")} size="md" avatarPath={previewUrl || pendingAvatarPath || undefined} name={nickname || username} t={t} />
+            <AvatarPreviewCard label={t("avatar.small")} size="sm" avatarPath={previewUrl || pendingAvatarPath || undefined} name={nickname || username} t={t} />
           </div>
           <div className="rounded-xl border border-dashed border-border bg-background/60 p-4">
-            <p className="text-sm font-medium">头像上传说明</p>
+            <p className="text-sm font-medium">{t("profile.avatarUploadHelp")}</p>
             <div className="mt-3 space-y-2 text-xs leading-6 text-muted-foreground">
               {avatarRules.map((rule, index) => (
                 <p key={rule}>{index + 1}. {rule}</p>
@@ -790,28 +772,28 @@ export function ProfileEditForm({
               <Mail className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-medium">邮箱地址</p>
-              <p className="mt-1 text-xs text-muted-foreground">邮箱验证后将锁定不可再修改，请确认填写的是常用邮箱。</p>
+              <p className="text-sm font-medium">{t("profile.emailAddress")}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("profile.emailLockedHint")}</p>
             </div>
           </div>
 
           <div className="space-y-2">
-            <p className="text-sm font-medium">邮箱</p>
-            <input value={email} onChange={(event) => setEmail(event.target.value)} className="h-11 w-full rounded-full border border-border bg-background px-4 text-sm outline-hidden" disabled={emailVerified} placeholder="填写常用邮箱" />
+            <p className="text-sm font-medium">{t("profile.sectionEmail")}</p>
+            <input value={email} onChange={(event) => setEmail(event.target.value)} className="h-11 w-full rounded-full border border-border bg-background px-4 text-sm outline-hidden" disabled={emailVerified} placeholder={t("profile.emailPlaceholder")} />
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            {!emailVerified ? <Button type="button" variant="outline" onClick={handleSendEmailCode} disabled={sendingCode || !email}>{sendingCode ? "发送中..." : "发送邮箱验证码"}</Button> : null}
+            {!emailVerified ? <Button type="button" variant="outline" onClick={handleSendEmailCode} disabled={sendingCode || !email}>{sendingCode ? t("profile.sending") : t("profile.sendEmailCode")}</Button> : null}
           </div>
 
           {!emailVerified ? (
             <div className="space-y-2">
-              <p className="text-sm font-medium">邮箱验证码</p>
-              <input value={emailCode} onChange={(event) => setEmailCode(event.target.value)} className="h-11 w-full rounded-full border border-border bg-background px-4 text-sm outline-hidden" placeholder="输入收到的 6 位验证码" />
+              <p className="text-sm font-medium">{t("password.emailCode")}</p>
+              <input value={emailCode} onChange={(event) => setEmailCode(event.target.value)} className="h-11 w-full rounded-full border border-border bg-background px-4 text-sm outline-hidden" placeholder={t("profile.emailCodePlaceholder")} />
             </div>
           ) : null}
 
-          <Button disabled={emailSaving}>{emailSaving ? "保存中..." : emailVerified ? "邮箱已验证" : "保存并验证邮箱"}</Button>
+          <Button disabled={emailSaving}>{emailSaving ? t("profile.saving") : emailVerified ? t("profile.emailVerified") : t("profile.saveVerifyEmail")}</Button>
         </form>
       ) : null}
 
@@ -822,28 +804,28 @@ export function ProfileEditForm({
               <Smartphone className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-medium">手机号</p>
-              <p className="mt-1 text-xs text-muted-foreground">手机验证后将锁定不可再修改，可用于短信登录和找回密码。</p>
+              <p className="text-sm font-medium">{t("profile.phoneLabel")}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("profile.phoneHint")}</p>
             </div>
           </div>
 
           <div className="space-y-2">
-            <p className="text-sm font-medium">手机号</p>
-            <input value={phone} onChange={(event) => setPhone(event.target.value)} className="h-11 w-full rounded-full border border-border bg-background px-4 text-sm outline-hidden" disabled={phoneVerified} placeholder="填写 11 位手机号" />
+            <p className="text-sm font-medium">{t("profile.phoneLabel")}</p>
+            <input value={phone} onChange={(event) => setPhone(event.target.value)} className="h-11 w-full rounded-full border border-border bg-background px-4 text-sm outline-hidden" disabled={phoneVerified} placeholder={t("profile.phonePlaceholder")} />
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            {!phoneVerified ? <Button type="button" variant="outline" onClick={handleSendPhoneCode} disabled={sendingPhoneCode || !phone}>{sendingPhoneCode ? "发送中..." : "发送短信验证码"}</Button> : null}
+            {!phoneVerified ? <Button type="button" variant="outline" onClick={handleSendPhoneCode} disabled={sendingPhoneCode || !phone}>{sendingPhoneCode ? t("profile.sending") : t("profile.sendSmsCode")}</Button> : null}
           </div>
 
           {!phoneVerified ? (
             <div className="space-y-2">
-              <p className="text-sm font-medium">短信验证码</p>
-              <input value={phoneCode} onChange={(event) => setPhoneCode(event.target.value)} className="h-11 w-full rounded-full border border-border bg-background px-4 text-sm outline-hidden" placeholder="输入收到的 6 位验证码" />
+              <p className="text-sm font-medium">{t("profile.smsCode")}</p>
+              <input value={phoneCode} onChange={(event) => setPhoneCode(event.target.value)} className="h-11 w-full rounded-full border border-border bg-background px-4 text-sm outline-hidden" placeholder={t("profile.emailCodePlaceholder")} />
             </div>
           ) : null}
 
-          <Button disabled={phoneSaving}>{phoneSaving ? "保存中..." : phoneVerified ? "手机已验证" : "保存并验证手机"}</Button>
+          <Button disabled={phoneSaving}>{phoneSaving ? t("profile.saving") : phoneVerified ? t("profile.phoneVerified") : t("profile.saveVerifyPhone")}</Button>
         </form>
       ) : null}
 
@@ -854,8 +836,8 @@ export function ProfileEditForm({
               <UserRound className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-medium">密码修改</p>
-              <p className="mt-1 text-xs text-muted-foreground">为确保账户安全，修改密码后建议重新登录并妥善保管新密码。</p>
+              <p className="text-sm font-medium">{t("profile.passwordSection")}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("profile.passwordHint")}</p>
             </div>
           </div>
           <PasswordChangeForm
@@ -871,29 +853,31 @@ export function ProfileEditForm({
       {activeSection === "privacy" ? (
         <div className="space-y-5 rounded-xl bg-card p-5">
           <div>
-            <p className="text-sm font-medium">主页隐私</p>
+            <p className="text-sm font-medium">{t("profile.homePrivacy")}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {profileIntroductionEnabled ? "分别控制“活动轨迹”和“介绍”在主页上的可见范围，登录公开表示只有登录后才能查看。" : "控制“活动轨迹”在主页上的可见范围，登录公开表示只有登录后才能查看。"}
+              {profileIntroductionEnabled ? t("profile.descriptionPrivacy") : t("profile.descriptionPrivacyNoIntroduction")}
             </p>
           </div>
 
           <div className="grid gap-4 xl:grid-cols-2">
             <PrivacyVisibilityCard
-              title="活动轨迹"
-              description="控制主页里的最近帖子与最近回复。"
+              title={t("profile.activityPrivacy")}
+              description={t("profile.activityPrivacyHint")}
               value={activityVisibility}
               saving={privacySavingKey === "activity"}
-              currentDescription={getActivityVisibilityDescription(activityVisibility)}
+              currentDescription={getActivityVisibilityDescription(activityVisibility, t)}
               onChange={(nextVisibility) => handleVisibilityChange("activity", nextVisibility)}
+              t={t}
             />
             {profileIntroductionEnabled ? (
               <PrivacyVisibilityCard
-                title="介绍"
-                description="控制主页里“介绍”标签的详细内容。"
+                title={t("profile.introductionPrivacy")}
+                description={t("profile.introductionPrivacyHint")}
                 value={introductionVisibility}
                 saving={privacySavingKey === "introduction"}
-                currentDescription={getIntroductionVisibilityDescription(introductionVisibility)}
+                currentDescription={getIntroductionVisibilityDescription(introductionVisibility, t)}
                 onChange={(nextVisibility) => handleVisibilityChange("introduction", nextVisibility)}
+                t={t}
               />
             ) : null}
           </div>
@@ -902,9 +886,9 @@ export function ProfileEditForm({
 
       <Modal
         open={showNicknameModal}
-        title="修改昵称"
+        title={t("profile.editNicknameTitle")}
         hideHeaderCloseButtonOnMobile
-        description="昵称全站唯一，提交后会立即生效。"
+        description={t("profile.editNicknameDescription")}
         onClose={() => {
           setPendingNickname(nickname)
           setShowNicknameModal(false)
@@ -915,18 +899,18 @@ export function ProfileEditForm({
               setPendingNickname(nickname)
               setShowNicknameModal(false)
             }}>
-              取消
+              {t("avatar.cancel")}
             </Button>
             <Button type="submit" form="nickname-edit-form" disabled={nicknameLoading}>
-              {nicknameLoading ? "保存中..." : "确认修改"}
+              {nicknameLoading ? t("profile.saving") : t("profile.confirmChange")}
             </Button>
           </div>
         }
       >
         <form id="nickname-edit-form" onSubmit={handleNicknameSubmit} className="space-y-4">
           <div className="space-y-2">
-            <p className="text-sm font-medium">昵称</p>
-            <input value={pendingNickname} onChange={(event) => setPendingNickname(event.target.value)} className="h-11 w-full rounded-full border border-border bg-background px-4 text-sm outline-hidden" placeholder="输入新的昵称" />
+            <p className="text-sm font-medium">{t("profile.nickname")}</p>
+            <input value={pendingNickname} onChange={(event) => setPendingNickname(event.target.value)} className="h-11 w-full rounded-full border border-border bg-background px-4 text-sm outline-hidden" placeholder={t("profile.nicknamePlaceholder")} />
           </div>
           <p className="text-xs text-muted-foreground">{nicknameHint}</p>
         </form>
@@ -935,9 +919,9 @@ export function ProfileEditForm({
       {profileIntroductionEnabled ? (
         <Modal
           open={showIntroductionModal}
-          title="修改个人介绍"
+          title={t("profile.editIntroductionTitle")}
           hideHeaderCloseButtonOnMobile
-          description="个人介绍支持 Markdown，提交后会按当前身份即时结算。"
+          description={t("profile.editIntroductionDescription")}
           onClose={() => {
             setPendingIntroduction(introduction)
             setShowIntroductionModal(false)
@@ -948,17 +932,17 @@ export function ProfileEditForm({
                 setPendingIntroduction(introduction)
                 setShowIntroductionModal(false)
               }}>
-                取消
+                {t("avatar.cancel")}
               </Button>
               <Button type="submit" form="introduction-edit-form" disabled={introductionLoading}>
-                {introductionLoading ? "保存中..." : "确认修改"}
+                {introductionLoading ? t("profile.saving") : t("profile.confirmChange")}
               </Button>
             </div>
           }
         >
           <form id="introduction-edit-form" onSubmit={handleIntroductionSubmit} className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-medium">个人介绍</p>
+              <p className="text-sm font-medium">{t("profile.introduction")}</p>
               <span className="text-xs text-muted-foreground">{pendingIntroduction.length}/20000</span>
             </div>
             {showIntroductionModal ? (
@@ -971,7 +955,7 @@ export function ProfileEditForm({
                 markdownEmojiMap={markdownEmojiMap}
                 markdownImageUploadEnabled={markdownImageUploadEnabled}
                 renderFullscreenInDialogPortal
-                placeholder="写一段更完整的自我介绍、经历、兴趣或作品清单。支持 Markdown 语法。"
+                placeholder={t("profile.introductionPlaceholder")}
               />
             ) : null}
             <p className="text-xs text-muted-foreground">{introductionHint}</p>
@@ -989,6 +973,7 @@ function PrivacyVisibilityCard({
   saving,
   currentDescription,
   onChange,
+  t,
 }: {
   title: string
   description: string
@@ -996,7 +981,18 @@ function PrivacyVisibilityCard({
   saving: boolean
   currentDescription: string
   onChange: (nextVisibility: UserProfileVisibility) => void
+  t: MemberTranslator
 }) {
+  const visibilityLabelMap = {
+    PUBLIC: t("profile.public"),
+    MEMBERS: t("profile.members"),
+    PRIVATE: t("profile.private"),
+  }
+  const visibilityOptions = [
+    { value: "PUBLIC", label: t("profile.public") },
+    { value: "MEMBERS", label: t("profile.members") },
+    { value: "PRIVATE", label: t("profile.private") },
+  ] as Array<{ value: UserProfileVisibility; label: string }>
   return (
     <div className="rounded-xl border border-border bg-background p-4">
       <div className="space-y-1">
@@ -1005,7 +1001,7 @@ function PrivacyVisibilityCard({
       </div>
 
       <div className="mt-4 rounded-[18px] border border-border/70 bg-card px-4 py-3">
-        <p className="text-sm font-medium">当前：{visibilityLabelMap[value]}</p>
+        <p className="text-sm font-medium">{t("profile.currentValue", { value: visibilityLabelMap[value] })}</p>
         <p className="mt-1 text-xs text-muted-foreground">{currentDescription}</p>
       </div>
 
@@ -1022,7 +1018,7 @@ function PrivacyVisibilityCard({
               onClick={() => onChange(option.value)}
               className="justify-center"
             >
-              {saving && active ? "保存中..." : option.label}
+              {saving && active ? t("profile.saving") : option.label}
             </Button>
           )
         })}
@@ -1036,18 +1032,20 @@ function AvatarPreviewCard({
   size,
   avatarPath,
   name,
+  t,
 }: {
   label: string
   size: "lg" | "md" | "sm"
   avatarPath?: string
   name: string
+  t: MemberTranslator
 }) {
   return (
     <div className="rounded-xl border border-border bg-background/70 px-4 py-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-sm font-medium">{label}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{size === "lg" ? "64px" : size === "md" ? "44px" : "36px"} 展示效果</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t("profile.previewEffect", { size: size === "lg" ? "64" : size === "md" ? "44" : "36" })}</p>
         </div>
         <UserAvatar name={name} avatarPath={avatarPath} size={size} />
       </div>

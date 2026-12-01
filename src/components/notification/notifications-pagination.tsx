@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 
 import { cn } from "@/lib/utils"
 
@@ -15,6 +16,7 @@ function paginationLinkClassName(disabled?: boolean) {
 }
 
 export function NotificationsPagination({ prevHref, nextHref }: NotificationsPaginationProps) {
+  const t = useTranslations("account")
   if (!prevHref && !nextHref) {
     return null
   }
@@ -23,10 +25,10 @@ export function NotificationsPagination({ prevHref, nextHref }: NotificationsPag
     <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-3">
         <Link href={prevHref ?? "#"} aria-disabled={!prevHref} className={paginationLinkClassName(!prevHref)}>
-          上一页
+          {t("notifications.previous")}
         </Link>
         <Link href={nextHref ?? "#"} aria-disabled={!nextHref} className={paginationLinkClassName(!nextHref)}>
-          下一页
+          {t("notifications.next")}
         </Link>
       </div>
     </div>

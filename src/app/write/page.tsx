@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getTranslations } from "next-intl/server"
 import Link from "next/link"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
@@ -57,7 +58,8 @@ function mapBoardOption(board: SiteBoardItem): BoardOptionItem {
 
 export async function generateMetadata(props: PageProps<"/write">): Promise<Metadata> {
   const searchParams = await props.searchParams
-  const mode = readSearchParam(searchParams?.mode) === "edit" ? "编辑帖子" : "发布帖子"
+  const t = await getTranslations("community")
+  const mode = readSearchParam(searchParams?.mode) === "edit" ? t("write.editMode") : t("write.createMode")
   const settings = await getSiteSettings()
 
   return {
@@ -66,6 +68,7 @@ export async function generateMetadata(props: PageProps<"/write">): Promise<Meta
 }
 
 export default async function WritePage(props: PageProps<"/write">) {
+  const t = await getTranslations("community")
   const searchParams = await props.searchParams;
   const [user, zones, boards, settings, levelDefinitions, autoCategorizeConfig] = await Promise.all([
     getCurrentUser(),
@@ -96,7 +99,7 @@ export default async function WritePage(props: PageProps<"/write">) {
     .map((board: SiteBoardItem) => mapBoardOption(board))
 
   const boardOptions: BoardOptionGroup[] = ungroupedBoards.length > 0
-    ? [...groupedBoardOptions, { zone: "未分区节点", items: ungroupedBoards }]
+    ? [...groupedBoardOptions, { zone: t("write.ungrouped"), items: ungroupedBoards }]
     : groupedBoardOptions
 
   if (!user) {
@@ -110,14 +113,14 @@ export default async function WritePage(props: PageProps<"/write">) {
               <CardHeader>
                 <AddonSlotRenderer slot="write.header.before" />
                 <AddonSurfaceRenderer surface="write.header" props={{ mode, settings, user: null }}>
-                  <CardTitle>发布帖子前请先登录</CardTitle>
+                  <CardTitle>{t("write.loginTitle")}</CardTitle>
                 </AddonSurfaceRenderer>
                 <AddonSlotRenderer slot="write.header.after" />
               </CardHeader>
               <CardContent className="space-y-4 text-sm leading-7 text-muted-foreground">
-                <p>为了确保每篇内容都能追溯到明确作者，当前发帖功能需要先登录后再提交。</p>
+                <p>{t("write.loginDescription")}</p>
                 <Link href={buildLoginHrefWithRedirect("/write")}>
-                  <Button>前往登录</Button>
+                  <Button>{t("write.loginAction")}</Button>
                 </Link>
               </CardContent>
             </Card>
@@ -184,18 +187,18 @@ export default async function WritePage(props: PageProps<"/write">) {
             <CardHeader>
               <AddonSlotRenderer slot="write.header.before" />
               <AddonSurfaceRenderer surface="write.header" props={{ mode, settings, user }}>
-                <CardTitle>{mode === "edit" ? "编辑帖子" : "发布新帖子"}</CardTitle>
+                <CardTitle>{mode === "edit" ? t("write.editMode") : t("write.createNew")}</CardTitle>
               </AddonSurfaceRenderer>
               <AddonSlotRenderer slot="write.header.after" />
             </CardHeader>
             <CardContent className="space-y-4">
               {mode === "edit" ? (
                 !editingPost ? (
-                  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">未找到要编辑的帖子。</div>
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{t("write.editNotFound")}</div>
                 ) : !canEditThisPost ? (
-                  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">你无权编辑这篇帖子。</div>
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{t("write.editForbidden")}</div>
                 ) : !isStillEditable ? (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">该帖子已超过可编辑窗口（{formatPostEditWindowLabel(editingPostEditWindowMinutes)}），请回到详情页使用附言追加功能。</div>
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{t("write.editExpired", { minutes: formatPostEditWindowLabel(editingPostEditWindowMinutes) })}</div>
                 ) : (
                   <CreatePostForm
                     boardOptions={boardOptions}

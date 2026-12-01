@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useLocale, useTranslations } from "next-intl"
 import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/rbutton"
@@ -36,6 +37,8 @@ function formatAmountFen(amountFen: number, currency: string) {
 
 export function TopupResultPage({ merchantOrderNo, pointName, initialStatus }: TopupResultPageProps) {
   const router = useRouter()
+  const locale = useLocale()
+  const t = useTranslations("payments")
   const [status, setStatus] = useState(initialStatus)
 
   useEffect(() => {
@@ -57,7 +60,7 @@ export function TopupResultPage({ merchantOrderNo, pointName, initialStatus }: T
         })
         const result = await response.json()
         if (!response.ok || !result?.data) {
-          throw new Error(result?.message ?? "充值订单状态获取失败")
+          throw new Error(t("result.orderStatusFailed"))
         }
 
         if (cancelled) {
@@ -94,26 +97,26 @@ export function TopupResultPage({ merchantOrderNo, pointName, initialStatus }: T
         clearTimeout(timer)
       }
     }
-  }, [initialStatus, merchantOrderNo, status.fulfillmentStatus, status.status])
+  }, [initialStatus, merchantOrderNo, status.fulfillmentStatus, status.status, t])
 
   const succeeded = status.status === "PAID" && status.fulfillmentStatus === "SUCCEEDED"
   const failed = ["FAILED", "CLOSED", "REFUNDED"].includes(status.status) || status.fulfillmentStatus === "FAILED"
   const waitingPayment = ["PENDING", "WAIT_BUYER_PAY"].includes(status.status)
   const title = succeeded
-    ? "充值成功"
+    ? t("result.succeededTitle")
     : failed
-      ? "充值未完成"
+      ? t("result.failedTitle")
       : waitingPayment
-        ? "等待支付完成"
-        : "支付成功，正在到账"
+        ? t("result.waitingTitle")
+        : t("result.processingTitle")
 
   const description = succeeded
-    ? `本次充值已完成，${formatCompactPointValue(status.topup?.totalPoints ?? 0)} ${pointName} 已到账。`
+    ? t("result.succeededDescription", { points: formatCompactPointValue(status.topup?.totalPoints ?? 0), pointName })
     : failed
-      ? (status.lastErrorMessage || "订单未完成，请返回充值页重新发起。")
+      ? t("result.failedDescription")
       : waitingPayment
-        ? "如果你刚刚完成支付，请稍等几秒，系统会自动刷新订单状态。"
-        : "支付已经确认，系统正在处理积分到账，请不要重复付款。"
+        ? t("result.waitingDescription")
+        : t("result.processingDescription")
 
   useEffect(() => {
     if (!succeeded) {
@@ -133,20 +136,20 @@ export function TopupResultPage({ merchantOrderNo, pointName, initialStatus }: T
 
         <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-xl border border-border/70 bg-background/80 p-4">
-            <p className="text-xs text-muted-foreground">支付单号</p>
+            <p className="text-xs text-muted-foreground">{t("result.orderNumber")}</p>
             <p className="mt-2 break-all text-sm font-semibold">{status.merchantOrderNo}</p>
           </div>
           <div className="rounded-xl border border-border/70 bg-background/80 p-4">
-            <p className="text-xs text-muted-foreground">支付金额</p>
+            <p className="text-xs text-muted-foreground">{t("result.amount")}</p>
             <p className="mt-2 text-sm font-semibold">{formatAmountFen(status.amountFen, status.currency)}</p>
           </div>
           <div className="rounded-xl border border-border/70 bg-background/80 p-4">
-            <p className="text-xs text-muted-foreground">支付状态</p>
-            <p className="mt-2 text-sm font-semibold">{status.status}</p>
+            <p className="text-xs text-muted-foreground">{t("result.status")}</p>
+            <p className="mt-2 text-sm font-semibold">{getPaymentStatusLabel(status.status, t)}</p>
           </div>
           <div className="rounded-xl border border-border/70 bg-background/80 p-4">
-            <p className="text-xs text-muted-foreground">履约状态</p>
-            <p className="mt-2 text-sm font-semibold">{status.fulfillmentStatus}</p>
+            <p className="text-xs text-muted-foreground">{t("result.fulfillmentStatus")}</p>
+            <p className="mt-2 text-sm font-semibold">{getFulfillmentStatusLabel(status.fulfillmentStatus, t)}</p>
           </div>
         </div>
 
@@ -154,31 +157,73 @@ export function TopupResultPage({ merchantOrderNo, pointName, initialStatus }: T
           <div className="mt-4 rounded-xl border border-border/70 bg-background/80 p-4">
             <p className="text-sm font-semibold">{status.topup.title}</p>
             <p className="mt-2 text-sm text-muted-foreground">
-              基础 {formatCompactPointValue(status.topup.points)} {pointName}
-              {status.topup.bonusPoints > 0 ? ` + 赠送 ${formatCompactPointValue(status.topup.bonusPoints)} ${pointName}` : ""}
+              {t("result.basePoints", { points: formatCompactPointValue(status.topup.points), pointName })}
+              {status.topup.bonusPoints > 0
+                ? t("result.bonusPoints", { points: formatCompactPointValue(status.topup.bonusPoints), pointName })
+                : ""}
             </p>
-            <p className="mt-1 text-lg font-semibold">共到账 {formatCompactPointValue(status.topup.totalPoints)} {pointName}</p>
+            <p className="mt-1 text-lg font-semibold">{t("result.totalPoints", { points: formatCompactPointValue(status.topup.totalPoints), pointName })}</p>
             {typeof status.userBalance === "number" ? (
-              <p className="mt-1 text-sm text-muted-foreground">当前余额 {formatCompactPointValue(status.userBalance)} {pointName}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("result.currentBalance", { points: formatCompactPointValue(status.userBalance), pointName })}</p>
             ) : null}
           </div>
         ) : null}
 
         <div className="mt-4 flex flex-wrap gap-3 text-sm text-muted-foreground">
-          {status.paidAt ? <span>支付时间：{formatDateTime(status.paidAt)}</span> : null}
-          {status.fulfilledAt ? <span>到账时间：{formatDateTime(status.fulfilledAt)}</span> : null}
-          {status.lastErrorCode ? <span>错误码：{status.lastErrorCode}</span> : null}
+          {status.paidAt ? <span>{t("result.paidAt", { date: formatDateTime(status.paidAt, locale) })}</span> : null}
+          {status.fulfilledAt ? <span>{t("result.fulfilledAt", { date: formatDateTime(status.fulfilledAt, locale) })}</span> : null}
+          {status.lastErrorCode ? <span>{t("result.errorCode", { code: status.lastErrorCode })}</span> : null}
         </div>
       </section>
 
       <div className="flex flex-wrap gap-3">
         <Link href="/topup">
-          <Button type="button">继续充值</Button>
+          <Button type="button">{t("result.continueTopup")}</Button>
         </Link>
         <Link href="/settings?tab=points">
-          <Button type="button" variant="outline">查看积分明细</Button>
+          <Button type="button" variant="outline">{t("result.pointHistory")}</Button>
         </Link>
       </div>
     </div>
   )
+}
+
+type PaymentStatusKey =
+  | "result.paymentStatus.PENDING"
+  | "result.paymentStatus.WAIT_BUYER_PAY"
+  | "result.paymentStatus.PAID"
+  | "result.paymentStatus.FAILED"
+  | "result.paymentStatus.CLOSED"
+  | "result.paymentStatus.REFUNDED"
+  | "result.paymentStatus.UNKNOWN"
+
+type FulfillmentStatusKey =
+  | "result.fulfillment.PENDING"
+  | "result.fulfillment.PROCESSING"
+  | "result.fulfillment.SUCCEEDED"
+  | "result.fulfillment.FAILED"
+  | "result.fulfillment.UNKNOWN"
+
+function getPaymentStatusLabel(status: string, t: (key: PaymentStatusKey) => string) {
+  const keys: Record<string, PaymentStatusKey> = {
+    PENDING: "result.paymentStatus.PENDING",
+    WAIT_BUYER_PAY: "result.paymentStatus.WAIT_BUYER_PAY",
+    PAID: "result.paymentStatus.PAID",
+    FAILED: "result.paymentStatus.FAILED",
+    CLOSED: "result.paymentStatus.CLOSED",
+    REFUNDED: "result.paymentStatus.REFUNDED",
+  }
+
+  return t(keys[status] ?? "result.paymentStatus.UNKNOWN")
+}
+
+function getFulfillmentStatusLabel(status: string, t: (key: FulfillmentStatusKey) => string) {
+  const keys: Record<string, FulfillmentStatusKey> = {
+    PENDING: "result.fulfillment.PENDING",
+    PROCESSING: "result.fulfillment.PROCESSING",
+    SUCCEEDED: "result.fulfillment.SUCCEEDED",
+    FAILED: "result.fulfillment.FAILED",
+  }
+
+  return t(keys[status] ?? "result.fulfillment.UNKNOWN")
 }

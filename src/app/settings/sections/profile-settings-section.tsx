@@ -7,37 +7,30 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { profileTabs } from "@/app/settings/settings-page-loader"
 import type { ProfileTabKey, SettingsPageData } from "@/app/settings/settings-page-loader"
 import { createDefaultUserNotificationPreferences } from "@/lib/user-notification-preferences"
+import { getTranslations } from "next-intl/server"
 
-const profileSectionCopy: Record<ProfileTabKey, { title: string; description: string }> = {
-  basic: {
-    title: "资料设置",
-    description: "在这里维护个人资料与账号信息。",
-  },
-  privacy: {
-    title: "隐私设置",
-    description: "在这里控制个人主页活动轨迹与介绍的公开范围。",
-  },
-  notifications: {
-    title: "通知设置",
-    description: "在这里配置 webhook / 邮箱两个通知渠道，以及不同通知事件的投递偏好。",
-  },
-  accounts: {
-    title: "账号绑定",
-    description: "在这里管理内置第三方登录、插件追加登录方式与 Passkey。",
-  },
-  browsing: {
-    title: "浏览设置",
-    description: "在这里维护当前浏览器的浏览偏好。",
-  },
-}
-
-export function ProfileSettingsSection({ data }: { data: SettingsPageData }) {
+export async function ProfileSettingsSection({ data }: { data: SettingsPageData }) {
+  const t = await getTranslations("member")
   const { route, profile, dbUser, settings, accountBindings } = data
   const profileIntroductionEnabled = settings.userProfileIntroductionEnabled && data.profileIntroductionEditPermission.allowed
-  const panelMeta = profileSectionCopy[route.currentProfileTab]
+  const titleKey = {
+    basic: "profile.titleBasic",
+    privacy: "profile.titlePrivacy",
+    notifications: "profile.titleNotifications",
+    accounts: "profile.titleAccounts",
+    browsing: "profile.titleBrowsing",
+  } as const satisfies Record<ProfileTabKey, string>
+  const descriptionKey = {
+    basic: "profile.descriptionBasic",
+    privacy: "profile.descriptionPrivacy",
+    notifications: "profile.descriptionNotifications",
+    accounts: "profile.descriptionAccounts",
+    browsing: "profile.descriptionBrowsing",
+  } as const satisfies Record<ProfileTabKey, string>
+  const panelTitle = t(titleKey[route.currentProfileTab])
   const panelDescription = route.currentProfileTab === "privacy" && !profileIntroductionEnabled
-    ? "在这里控制个人主页活动轨迹的公开范围。"
-    : panelMeta.description
+    ? t("profile.descriptionPrivacyNoIntroduction")
+    : t(descriptionKey[route.currentProfileTab])
   const basicSections = data.smsDeliveryEnabled
     ? ["basic", "avatar", "email", "phone", "password"] as const
     : ["basic", "avatar", "email", "password"] as const
@@ -46,7 +39,7 @@ export function ProfileSettingsSection({ data }: { data: SettingsPageData }) {
     <Card>
       <CardHeader className="space-y-4">
         <div className="space-y-1">
-          <CardTitle>{panelMeta.title}</CardTitle>
+          <CardTitle>{panelTitle}</CardTitle>
           <p className="text-sm text-muted-foreground">{panelDescription}</p>
         </div>
         <SettingsTabs tabs={profileTabs} queryKey="profileTab" basePath="/settings?tab=profile" />

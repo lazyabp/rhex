@@ -178,6 +178,11 @@ enum ChangeType {
   DECREASE
 }
 
+enum UiTranslationStatus {
+  DRAFT
+  REVIEWED
+}
+
 enum PointEffectTargetType {
   POINTS
   PROBABILITY
@@ -489,6 +494,7 @@ model User {
   bio                              String?
   signature                        String?
   gender                           String?
+  preferredLocale                  String?
   role                             UserRole                       @default(USER)
   status                           UserStatus                     @default(ACTIVE)
   statusExpiresAt                  DateTime?                      @db.Timestamptz(3)
@@ -511,6 +517,9 @@ model User {
   sessionInvalidBefore             DateTime?                      @db.Timestamptz(3)
   createdAt                        DateTime                       @default(now()) @db.Timestamptz(3)
   updatedAt                        DateTime                       @updatedAt @db.Timestamptz(3)
+  preferredLocaleSetting           Locale?                        @relation("UserPreferredLocale", fields: [preferredLocale], references: [code], onDelete: SetNull)
+  localeTranslationsUpdated        UiTranslation[]                @relation("UiTranslationUpdatedBy")
+  siteSettingTranslationsUpdated   SiteSettingTranslation[]        @relation("SiteSettingTranslationEditor")
   inviter                          User?                          @relation("UserInvites", fields: [inviterId], references: [id], onDelete: SetNull)
   invitedUsers                     User[]                         @relation("UserInvites")
   posts                            Post[]
@@ -614,6 +623,39 @@ model User {
   @@index([status, statusExpiresAt])
   @@index([createdAt])
   @@index([inviterId])
+}
+
+model Locale {
+  code         String          @id
+  displayName  String
+  enabled      Boolean         @default(false)
+  isDefault    Boolean         @default(false)
+  sortOrder    Int             @default(0)
+  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @db.Timestamptz(3)
+  translations UiTranslation[]
+  siteSettingTranslations SiteSettingTranslation[]
+  users        User[]          @relation("UserPreferredLocale")
+
+  @@index([enabled, sortOrder])
+}
+
+model UiTranslation {
+  id          String              @id @default(cuid())
+  localeCode  String
+  namespace   String
+  key         String
+  value       String
+  sourceHash  String
+  status      UiTranslationStatus @default(DRAFT)
+  updatedById Int?
+  createdAt   DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime            @updatedAt @db.Timestamptz(3)
+  locale      Locale              @relation(fields: [localeCode], references: [code], onDelete: Cascade)
+  updatedBy   User?               @relation("UiTranslationUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([localeCode, namespace, key])
+  @@index([localeCode, status])
 }
 
 model AuthAccount {
@@ -2385,6 +2427,30 @@ model SiteSetting {
   footerLinksJson               String?  @default("[{\"label\":\"关于\",\"href\":\"/about\"},{\"label\":\"小黑屋\",\"href\":\"/prison\"},{\"label\":\"帮助文档\",\"href\":\"/help\"},{\"label\":\"FAQ\",\"href\":\"/faq\"},{\"label\":\"协议\",\"href\":\"/terms\"}]")
   createdAt                     DateTime @default(now()) @db.Timestamptz(3)
   updatedAt                     DateTime @updatedAt @db.Timestamptz(3)
+  translations                  SiteSettingTranslation[]
+}
+
+model SiteSettingTranslation {
+  id                    String      @id @default(cuid())
+  siteSettingId         String
+  localeCode            String
+  siteName              String?
+  siteSlogan            String?
+  siteDescription       String?
+  siteLogoText          String?
+  siteSeoKeywords       String?
+  pointName             String?
+  footerCopyrightText   String?
+  friendLinkAnnouncement String?
+  updatedById           Int?
+  createdAt             DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime    @updatedAt @db.Timestamptz(3)
+  siteSetting           SiteSetting @relation(fields: [siteSettingId], references: [id], onDelete: Cascade)
+  locale                Locale      @relation(fields: [localeCode], references: [code], onDelete: Cascade)
+  updatedBy             User?       @relation("SiteSettingTranslationEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([siteSettingId, localeCode])
+  @@index([localeCode])
 }
 
 model TaskDefinition {
@@ -2510,7 +2576,7 @@ model CryptoPaymentInvoice {
   updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
   paymentOrder    PaymentOrder @relation(fields: [paymentOrderId], references: [id], onDelete: Cascade)
 
-  @@index([network, asset, receiveAddress, amountAtomic, expiresAt])
+  @@index([network, asset, receiveAddress, amountAtomic, expiresAt], map: "CryptoPaymentInvoice_network_asset_receiveAddress_amountAtomic_")
   @@index([network, asset, expiresAt])
 }
 

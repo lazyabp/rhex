@@ -2,12 +2,14 @@ import type { Metadata } from "next"
 
 import { AddonSlotRenderer, AddonSurfaceRenderBoundary } from "@/addons-host"
 import { SettingsPageContent } from "@/app/settings/settings-page-content"
-import { loadSettingsPageData, resolveSettingsRoute, settingsTabTitles } from "@/app/settings/settings-page-loader"
+import { loadSettingsPageData, resolveSettingsRoute } from "@/app/settings/settings-page-loader"
 import { SettingsShell } from "@/components/settings/settings-shell"
 import { SiteHeader } from "@/components/site-header"
 import { getSiteSettings } from "@/lib/site-settings"
+import { getTranslations } from "next-intl/server"
 
 export async function generateMetadata(props: PageProps<"/settings">): Promise<Metadata> {
+  const t = await getTranslations("member")
   const [searchParams, settings] = await Promise.all([props.searchParams, getSiteSettings()])
   const route = resolveSettingsRoute(searchParams)
   const currentTab = (
@@ -16,9 +18,24 @@ export async function generateMetadata(props: PageProps<"/settings">): Promise<M
   )
     ? "profile"
     : route.currentTab
+  const titleKeys = {
+    profile: "tabs.basic",
+    invite: "nav.invite.label",
+    "post-management": "nav.posts.label",
+    "board-applications": "nav.boardApplications.label",
+    level: "nav.level.label",
+    badges: "nav.badges.label",
+    verifications: "nav.verifications.label",
+    points: "nav.points.label",
+    follows: "nav.follows.label",
+    "oauth-apps": "nav.oauthApps.label",
+  } as const
+  const tabTitle = currentTab === "points"
+    ? t(titleKeys[currentTab], { pointName: settings.pointName })
+    : t(titleKeys[currentTab])
 
   return {
-    title: `${settingsTabTitles[currentTab]} - ${settings.siteName}`,
+    title: `${tabTitle} - ${settings.siteName}`,
   }
 }
 

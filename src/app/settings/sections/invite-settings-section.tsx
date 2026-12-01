@@ -3,40 +3,42 @@ import { InviteLinkCopyButton } from "@/components/invite-link-copy-button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { formatCompactPointValue } from "@/lib/formatters"
 import type { SettingsPageData } from "@/app/settings/settings-page-loader"
+import { getTranslations } from "next-intl/server"
 
-export function InviteSettingsSection({ data }: { data: SettingsPageData }) {
+export async function InviteSettingsSection({ data }: { data: SettingsPageData }) {
+  const t = await getTranslations("member")
   const { profile, settings, invitePath, inviteCodePrice, inviteCodePriceDescription } = data
   const showInviteLink = !settings.registrationRequireInviteCode
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>邀请中心</CardTitle>
+        <CardTitle>{t("invite.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-4 md:grid-cols-3">
           <div className="rounded-xl bg-secondary/60 p-4">
             <p className="text-2xl font-semibold">{profile.inviteCount}</p>
-            <p className="mt-1 text-sm text-muted-foreground">已邀请注册</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("invite.registered")}</p>
           </div>
           <div className="rounded-xl bg-secondary/60 p-4">
             <p className="text-2xl font-semibold">{profile.inviterUsername ?? "-"}</p>
-            <p className="mt-1 text-sm text-muted-foreground">邀请人</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("invite.inviter")}</p>
           </div>
           <div className="rounded-xl bg-secondary/60 p-4">
             <p className="text-2xl font-semibold">{formatCompactPointValue(settings.inviteRewardInviter)}</p>
-            <p className="mt-1 text-sm text-muted-foreground">邀请成功可得 {settings.pointName}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("invite.reward", { pointName: settings.pointName })}</p>
           </div>
         </div>
 
         {showInviteLink ? (
           <div className="space-y-3 rounded-xl border border-border px-4 py-4 text-sm">
             <div>
-              <p className="font-medium">我的邀请链接</p>
+              <p className="font-medium">{t("invite.linkTitle")}</p>
               <div className="mt-2 break-all text-muted-foreground">
                 <InviteLinkCopyButton path={invitePath} />
               </div>
-              <p className="mt-2 text-xs leading-6 text-muted-foreground">把这个链接发给好友，对方注册时会自动带上你的邀请信息。</p>
+              <p className="mt-2 text-xs leading-6 text-muted-foreground">{t("invite.linkHint")}</p>
             </div>
           </div>
         ) : null}

@@ -4,12 +4,14 @@ import { useEffect, useState } from "react"
 
 import { emitCommentReplyToggle, COMMENT_REPLY_STATE_EVENT, type CommentReplyStateDetail } from "@/lib/comment-reply-box-events"
 import { cn } from "@/lib/utils"
+import { useTranslations } from "next-intl"
 
 interface CommentReplyToggleButtonProps {
   threadId: string
 }
 
 export function CommentReplyToggleButton({ threadId }: CommentReplyToggleButtonProps) {
+  const t = useTranslations("community")
   const [active, setActive] = useState(false)
 
   useEffect(() => {
@@ -39,7 +41,7 @@ export function CommentReplyToggleButton({ threadId }: CommentReplyToggleButtonP
         active ? "bg-primary/12 text-primary" : "text-primary hover:bg-primary/8",
       )}
     >
-      <span>回复</span>
+      <span>{t("comment.replyToggle")}</span>
       <kbd
         className={cn(
           "rounded-full border px-2 py-0.5 font-mono text-[11px] leading-none transition-colors",

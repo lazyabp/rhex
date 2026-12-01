@@ -1,38 +1,41 @@
 import { FaqPageFrame } from "@/components/faq-page-frame"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { buildFaqMetadata } from "@/lib/faq"
+import { getTranslations } from "next-intl/server"
 
 export async function generateMetadata() {
-  return buildFaqMetadata("关注与拉黑", "查看关注对象类型、拉黑后的可见性变化与互动限制。")
+  const t = await getTranslations("publicPages")
+  return buildFaqMetadata(t("faq.metadata.socialTitle"), t("faq.metadata.socialDescription"))
 }
 
-export default function SocialSystemFaqPage() {
+export default async function SocialSystemFaqPage() {
+  const t = await getTranslations("publicPages")
   const followTargets = [
-    { title: "关注节点", description: "把常看的节点收进关注管理，后续更容易回到固定讨论区。" },
-    { title: "关注用户", description: "适合持续跟踪某位作者或活跃用户的动态与主页内容。" },
-    { title: "关注标签", description: "你可以围绕某个主题长期追踪相关帖子。" },
-    { title: "关注帖子", description: "适合需要长期跟进回复、开奖、采纳或更新的单个帖子。" },
+    { title: t("faq.social.followBoards"), description: t("faq.social.followBoardsDescription") },
+    { title: t("faq.social.followUsers"), description: t("faq.social.followUsersDescription") },
+    { title: t("faq.social.followTags"), description: t("faq.social.followTagsDescription") },
+    { title: t("faq.social.followPosts"), description: t("faq.social.followPostsDescription") },
   ]
 
   const blockEffects = [
-    "你拉黑对方后，无法继续关注对方；如果对方拉黑了你，你也无法关注对方。",
-    "双方存在拉黑关系时，不能再互相发起或发送私信。",
-    "双方存在拉黑关系时，不能继续在对方帖子下回复，也不能在回复链里继续互动。",
-    "评论列表会按当前查看者过滤拉黑关系，双方评论会互相隐藏。",
-    "如果主页主人拉黑了你，你将无法访问对方主页。",
-    "已拉黑用户会集中出现在“个人设置 > 关注管理 > 拉黑”里，可随时解除。",
+    t("faq.social.block1"),
+    t("faq.social.block2"),
+    t("faq.social.block3"),
+    t("faq.social.block4"),
+    t("faq.social.block5"),
+    t("faq.social.block6"),
   ]
 
   return (
     <FaqPageFrame
       currentPath="/faq/social-system"
-      eyebrow="Social Rules"
-      title="关注与拉黑"
-      description="关注负责内容订阅，拉黑负责关系隔离。两者都不是装饰功能，而是会真实影响信息流、主页访问、评论可见性与私信能力。"
+      eyebrow={t("faq.social.eyebrow")}
+      title={t("faq.social.title")}
+      description={t("faq.social.description")}
     >
       <Card>
         <CardHeader>
-          <CardTitle>关注系统支持什么</CardTitle>
+          <CardTitle>{t("faq.social.supportedFollows")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {followTargets.map((item) => (
@@ -46,7 +49,7 @@ export default function SocialSystemFaqPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>拉黑后会发生什么</CardTitle>
+          <CardTitle>{t("faq.social.blockEffects")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {blockEffects.map((effect) => (
@@ -59,12 +62,12 @@ export default function SocialSystemFaqPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>一个最常见的场景</CardTitle>
+          <CardTitle>{t("faq.social.commonScenario")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 text-sm leading-7 text-muted-foreground md:grid-cols-3">
-          <div className="rounded-xl bg-secondary/40 p-4">用户 A 拉黑用户 B 后，B 不能访问 A 的主页。</div>
-          <div className="rounded-xl bg-secondary/40 p-4">A 和 B 的评论会在对方视角里被过滤掉，不再继续显示。</div>
-          <div className="rounded-xl bg-secondary/40 p-4">后续双方也不能再互相关注、发私信，或继续在对方帖子下互动。</div>
+          <div className="rounded-xl bg-secondary/40 p-4">{t("faq.social.scenario1")}</div>
+          <div className="rounded-xl bg-secondary/40 p-4">{t("faq.social.scenario2")}</div>
+          <div className="rounded-xl bg-secondary/40 p-4">{t("faq.social.scenario3")}</div>
         </CardContent>
       </Card>
     </FaqPageFrame>

@@ -2,26 +2,30 @@ import type { Metadata } from "next"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { SiteHeader } from "@/components/site-header"
+import { formatInteractivePageMessage, getInteractivePageMessages } from "@/i18n/interactive-pages"
+import { getLocale } from "next-intl/server"
 import { getCurrentUser } from "@/lib/auth"
 import { getSiteSettings } from "@/lib/site-settings"
 import { buildMetadataKeywords } from "@/lib/seo"
 import { getYinYangLobbyData, YinYangContractPage } from "@/lib/yinyang-contract"
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings()
+  const [settings, locale] = await Promise.all([getSiteSettings(), getLocale()])
+  const messages = getInteractivePageMessages(locale)
   return {
-    title: `阴阳契 - ${settings.siteName}`,
-    description: `在 ${settings.siteName} 发起双选项积分挑战，参与阴阳契应战、查看胜负排行与积分盈利榜。`,
-    keywords: buildMetadataKeywords(settings.siteSeoKeywords, ["阴阳契", "积分挑战", "排行榜", "赢家榜", "盈利榜"]),
+    title: formatInteractivePageMessage(messages.yinyang.metaTitle, { siteName: settings.siteName }),
+    description: formatInteractivePageMessage(messages.yinyang.metaDescription, { siteName: settings.siteName }),
+    keywords: buildMetadataKeywords(settings.siteSeoKeywords, messages.yinyang.keywords),
   }
 }
 
 export default async function YinYangContractFunPage() {
-  const user = await getCurrentUser()
+  const [user, locale] = await Promise.all([getCurrentUser(), getLocale()])
+  const messages = getInteractivePageMessages(locale)
   const initialData = await getYinYangLobbyData(user)
   const funsAppSlotProps = {
     appId: "yinyang-contract",
-    appName: "阴阳契",
+    appName: messages.yinyang.appName,
     isAuthenticated: Boolean(user),
   }
 

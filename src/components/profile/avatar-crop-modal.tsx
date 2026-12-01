@@ -8,6 +8,7 @@ import { Modal } from "@/components/ui/modal"
 import { UserAvatar } from "@/components/user/user-avatar"
 import { Button } from "@/components/ui/rbutton"
 import { createAvatarCroppedFile, createAvatarCropPreviewUrl } from "@/lib/avatar-crop"
+import { useTranslations } from "next-intl"
 
 export interface AvatarCropModalProps {
   open: boolean
@@ -36,6 +37,7 @@ export function AvatarCropModal({
   onConfirm,
   onUploadOriginal,
 }: AvatarCropModalProps) {
+  const t = useTranslations("member")
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
   const [minZoom, setMinZoom] = useState(1)
@@ -163,23 +165,23 @@ export function AvatarCropModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="剪裁头像"
+      title={t("avatar.title")}
       hideHeaderCloseButtonOnMobile
-      description="可以直接使用原图，或调整取景后剪裁保存。提交成功后头像立即生效。"
+      description={t("avatar.description")}
       size="xl"
       closeDisabled={saving}
       footer={(
         <div className="flex flex-wrap justify-end gap-3">
           <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
-            取消
+            {t("avatar.cancel")}
           </Button>
           {onUploadOriginal ? (
             <Button type="button" variant="outline" onClick={handleUploadOriginal} disabled={saving}>
-              {saving ? "保存中..." : "不剪裁提交保存"}
+              {saving ? t("avatar.saving") : t("avatar.submitOriginal")}
             </Button>
           ) : null}
           <Button type="button" onClick={handleConfirm} disabled={saving || !croppedAreaPixels}>
-            {saving ? "保存中..." : "剪裁并提交保存"}
+            {saving ? t("avatar.saving") : t("avatar.submitCrop")}
           </Button>
         </div>
       )}
@@ -212,8 +214,8 @@ export function AvatarCropModal({
           <div className="rounded-xl border border-border bg-card/70 p-4">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-medium">缩放</p>
-                <p className="mt-1 text-xs text-muted-foreground">拖拽头像区域并放大，确认最终取景。</p>
+                <p className="text-sm font-medium">{t("avatar.zoom")}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{t("avatar.zoomHint")}</p>
               </div>
               <span className="text-sm font-semibold text-foreground">{zoom.toFixed(1)}x</span>
             </div>
@@ -225,25 +227,25 @@ export function AvatarCropModal({
               value={zoom}
               onChange={(event) => setZoom(Number(event.target.value))}
               className="mt-4 w-full accent-foreground"
-              aria-label="头像裁剪缩放"
+              aria-label={t("avatar.zoomAria")}
             />
           </div>
         </div>
 
         <div className="space-y-4">
           <div className="rounded-xl border border-border bg-card p-4">
-            <p className="text-sm font-medium">裁剪结果预览</p>
-            <p className="mt-1 text-xs text-muted-foreground">提交保存前，先看一下三种尺寸下的显示效果。</p>
+            <p className="text-sm font-medium">{t("avatar.preview")}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t("avatar.previewHintLine")}</p>
             <div className="mt-4 space-y-4">
-              <PreviewSize label="大尺寸" size="lg" avatarPath={previewUrl} name={previewName} loading={previewLoading} />
-              <PreviewSize label="中尺寸" size="md" avatarPath={previewUrl} name={previewName} loading={previewLoading} />
-              <PreviewSize label="小尺寸" size="sm" avatarPath={previewUrl} name={previewName} loading={previewLoading} />
+              <PreviewSize label={t("avatar.large")} size="lg" avatarPath={previewUrl} name={previewName} loading={previewLoading} />
+              <PreviewSize label={t("avatar.medium")} size="md" avatarPath={previewUrl} name={previewName} loading={previewLoading} />
+              <PreviewSize label={t("avatar.small")} size="sm" avatarPath={previewUrl} name={previewName} loading={previewLoading} />
             </div>
           </div>
 
           <div className="rounded-xl border border-dashed border-border bg-background/70 p-4 text-xs leading-6 text-muted-foreground">
-            <p>1. 头像会按你当前裁剪结果导出为正方形图片。</p>
-            <p>2. 建议把主体放在圆形框中央，避免小尺寸下边缘被裁掉。</p>
+            <p>1. {t("avatar.exportHint")}</p>
+            <p>2. {t("avatar.previewHint")}</p>
           </div>
         </div>
       </div>
@@ -264,11 +266,12 @@ function PreviewSize({
   name: string
   loading: boolean
 }) {
+  const t = useTranslations("member")
   return (
     <div className="flex items-center justify-between gap-4 rounded-[18px] border border-border bg-background/80 px-4 py-3">
       <div>
         <p className="text-sm font-medium text-foreground">{label}</p>
-        <p className="mt-1 text-xs text-muted-foreground">{size === "lg" ? "64px" : size === "md" ? "44px" : "36px"} 预览</p>
+        <p className="mt-1 text-xs text-muted-foreground">{t("avatar.previewSize", { size: size === "lg" ? "64" : size === "md" ? "44" : "36" })}</p>
       </div>
       <div className={loading ? "opacity-60" : ""}>
         <UserAvatar name={name} avatarPath={avatarPath} size={size} />

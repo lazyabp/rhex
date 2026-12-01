@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useState } from "react"
+import { useTranslations } from "next-intl"
 import { Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/rbutton"
@@ -19,6 +20,7 @@ interface NotificationListItemProps {
 }
 
 export function NotificationListItem({ id, href, isRead, typeLabel, title, content, senderName, createdAt }: NotificationListItemProps) {
+  const t = useTranslations("account")
   const router = useRouter()
   const [isPending, setIsPending] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
@@ -96,11 +98,11 @@ export function NotificationListItem({ id, href, isRead, typeLabel, title, conte
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm">
           <span className="rounded-full bg-secondary px-3 py-1 text-xs">{typeLabel}</span>
-          {!isRead ? <span className="rounded-full bg-rose-100/90 px-2 py-1 text-xs text-rose-700 dark:bg-rose-400/12 dark:text-rose-200">未读</span> : null}
+          {!isRead ? <span className="rounded-full bg-rose-100/90 px-2 py-1 text-xs text-rose-700 dark:bg-rose-400/12 dark:text-rose-200">{t("notifications.unread")}</span> : null}
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">{createdAt}</span>
-          <Button type="button" variant="ghost" size="icon-sm" disabled={isDeleting} aria-label="删除通知" title="删除通知" onClick={handleDelete}>
+          <Button type="button" variant="ghost" size="icon-sm" disabled={isDeleting} aria-label={t("notifications.delete")} title={t("notifications.delete")} onClick={handleDelete}>
             <Trash2 data-icon="inline-start" />
           </Button>
         </div>
@@ -109,8 +111,8 @@ export function NotificationListItem({ id, href, isRead, typeLabel, title, conte
         <h2 className="text-base font-semibold">{title}</h2>
         <p className="mt-2 text-sm leading-7 text-muted-foreground">{content}</p>
         <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-          <span>来源：{senderName}</span>
-          <span>{isDeleting ? "删除中..." : isPending ? "跳转中..." : "点击查看详情"}</span>
+          <span>{t("notifications.source", { name: senderName })}</span>
+          <span>{isDeleting ? t("notifications.deleting") : isPending ? t("notifications.pending") : t("notifications.viewDetails")}</span>
         </div>
       </a>
     </article>

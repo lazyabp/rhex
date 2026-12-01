@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getTranslations } from "next-intl/server"
 import { notFound, redirect } from "next/navigation"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
@@ -7,6 +8,7 @@ import { CollapsibleInfoCard } from "@/components/collapsible-info-card"
 import { ForumPageShell } from "@/components/forum/forum-page-shell"
 import { InfiniteForumPostStream } from "@/components/forum/infinite-forum-post-stream"
 import { PageNumberPagination } from "@/components/page-number-pagination"
+import { getLocaleAlternates } from "@/lib/i18n/metadata"
 
 import { HomeSidebarPanels } from "@/components/home/home-sidebar-panels"
 import { SiteHeader } from "@/components/site-header"
@@ -61,24 +63,26 @@ function buildZonePostsApiPath(slug: string, sort: TaxonomyPostSort) {
 
 export async function generateMetadata(props: PageProps<"/zones/[slug]">): Promise<Metadata> {
   const params = await props.params;
+  const t = await getTranslations("community")
   const [zone, settings] = await Promise.all([getZoneBySlug(params.slug), getSiteSettings()])
 
   if (!zone) {
-    return { title: `分区不存在 - ${settings.siteName}` }
+    return { title: `${t("zones.notFound")} - ${settings.siteName}` }
   }
+
+  const localeAlternates = await getLocaleAlternates(`/zones/${zone.slug}`)
 
   return {
     title: `${zone.name} - ${settings.siteName}`,
     description: zone.description,
-    keywords: buildMetadataKeywords(settings.siteSeoKeywords, [zone.name, zone.slug, zone.description, "分区", "论坛分区"]),
-    alternates: {
-      canonical: `/zones/${zone.slug}`,
-    },
+    keywords: buildMetadataKeywords(settings.siteSeoKeywords, [zone.name, zone.slug, zone.description, t("zones.keywords"), t("zones.badge")]),
+    alternates: localeAlternates,
   }
 }
 
 
 export default async function ZonePage(props: PageProps<"/zones/[slug]">) {
+  const t = await getTranslations("community")
   const searchParams = await props.searchParams
   const params = await props.params
   const settingsPromise = getSiteSettings()
@@ -156,7 +160,7 @@ export default async function ZonePage(props: PageProps<"/zones/[slug]">) {
     searchParams: buildAddonHookSearchParams(searchParams),
   })
   const useInfinitePostList = zone.postListLoadMode === POST_LIST_LOAD_MODE_INFINITE
-  const emptyStateText = currentSort === "featured" ? "当前分区下还没有精华内容。" : "当前分区下还没有公开内容。"
+  const emptyStateText = currentSort === "featured" ? t("zones.featuredEmpty") : t("zones.empty")
   const sortLinks = {
     currentSort,
     latestHref: buildZonePageHref(params.slug, 1, "latest"),
@@ -196,18 +200,18 @@ export default async function ZonePage(props: PageProps<"/zones/[slug]">) {
               <AddonSlotRenderer slot="zone.hero.before" props={zoneSlotProps} />
               <AddonSurfaceRenderer surface="zone.hero" props={zoneSlotProps}>
                 <CollapsibleInfoCard
-                  badge="论坛分区"
+                  badge={t("zones.badge")}
                   title={zone.name}
                   icon={zone.icon}
                   description={zone.description}
-                  summary={`当前分区共覆盖 ${zoneBoards.length} 个节点，累计 ${zone.count} 篇内容`}
+                  summary={t("zones.contentSummary", { count: String(zoneBoards.length), total: String(zone.count) })}
                   summaryActions={<RssSubscribeButton href={`/zones/${zone.slug}/rss.xml`} label="RSS" />}
                   defaultVisibleCount={zoneBoards.length + 1}
                   pills={[
 
                     {
                       id: `zone-${zone.id}`,
-                      label: "全部",
+                      label: t("zones.all"),
                       icon: zone.icon,
                       href: `/zones/${params.slug}`,
                       active: true,
@@ -228,7 +232,7 @@ export default async function ZonePage(props: PageProps<"/zones/[slug]">) {
               <AddonSurfaceRenderer surface="zone.content" props={{ ...zoneSlotProps, posts }}>
                 {!permission.allowed ? (
 
-                  <AccessDeniedCard title="当前分区暂不可访问" description={`该分区设置了${settings.pointName}、等级或 VIP 浏览门槛，未满足条件的用户无法查看分区内容。`} reason={permission.message || "当前没有访问权限"} isLoggedIn={Boolean(currentUser)} redirectTarget={`/zones/${params.slug}`} />
+                  <AccessDeniedCard title={t("zones.deniedTitle")} description={t("zones.deniedDescription", { pointName: settings.pointName })} reason={permission.message || t("common.noAccess")} isLoggedIn={Boolean(currentUser)} redirectTarget={`/zones/${params.slug}`} />
                 ) : (
                   <>
 
@@ -263,6 +267,11 @@ export default async function ZonePage(props: PageProps<"/zones/[slug]">) {
                         hasPrevPage={hasPrevPage}
                         hasNextPage={hasNextPage}
                         buildHref={(targetPage) => buildZonePageHref(params.slug, targetPage, currentSort)}
+                        labels={{
+                          previous: t("common.previousPage"),
+                          next: t("common.nextPage"),
+                          navigation: t("common.pagination"),
+                        }}
                       />
                     )}
                     <AddonSlotRenderer slot="zone.content.after" props={zoneSlotProps} />

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, useTransition } from "react"
 import { Button } from "@/components/ui/rbutton"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { toast } from "@/components/ui/toast"
+import { formatInteractivePageMessage, useInteractivePageMessages } from "@/i18n/interactive-pages"
 import { useContentSafety } from "@/hooks/use-content-safety"
 import { formatCompactPointValue } from "@/lib/formatters"
 import { formatYinYangChallengeTime, type YinYangChallengeCard, type YinYangLobbyData, type YinYangLeaderboardUser } from "@/lib/yinyang-contract-shared"
@@ -12,39 +13,10 @@ import { formatYinYangChallengeTime, type YinYangChallengeCard, type YinYangLobb
 type ApiResponse<T> = { code: number; message?: string; data?: T }
 type ResultFxState = null | { type: "win" | "lose"; title: string; detail: string }
 type EarnerTab = "today-profit" | "today-loss" | "total-profit" | "total-loss"
-type RandomChallengePreset = { question: string; optionA: string; optionB: string; correctOption: "A" | "B" }
-
-const RANDOM_CHALLENGE_PRESETS: RandomChallengePreset[] = [
-  { question: "今天的运势更偏向哪边？", optionA: "稳中求胜", optionB: "险中出奇", correctOption: "A" },
-  { question: "下班之后更适合做什么？", optionA: "回家躺平", optionB: "出去逛逛", correctOption: "B" },
-  { question: "点外卖时今天更适合哪一类？", optionA: "热辣重口", optionB: "清爽轻食", correctOption: "A" },
-  { question: "做任务时应该先处理哪种？", optionA: "最难最重要的", optionB: "最简单最顺手的", correctOption: "A" },
-  { question: "如果今晚熬夜，你更像哪种状态？", optionA: "越战越勇", optionB: "灵魂出走", correctOption: "B" },
-  { question: "今天的灵感来源更像什么？", optionA: "突然开窍", optionB: "慢慢酝酿", correctOption: "B" },
-  { question: "周末更适合哪种节奏？", optionA: "宅家回血", optionB: "社交充电", correctOption: "A" },
-  { question: "遇到分歧时你更该怎么选？", optionA: "相信直觉", optionB: "相信证据", correctOption: "B" },
-  { question: "今天更适合听哪类音乐？", optionA: "热血节奏", optionB: "安静慢歌", correctOption: "A" },
-  { question: "如果现在来一杯饮料，你更该点？", optionA: "冰美式", optionB: "全糖奶茶", correctOption: "A" },
-  { question: "今天适合先完成哪件事？", optionA: "清理待办", optionB: "先摸鱼放空", correctOption: "A" },
-  { question: "今晚刷剧更适合哪种类型？", optionA: "悬疑烧脑", optionB: "轻松喜剧", correctOption: "B" },
-  { question: "今天出门更容易遇到什么？", optionA: "贵人相助", optionB: "意外插曲", correctOption: "B" },
-  { question: "面对突发情况更该先做什么？", optionA: "先冷静判断", optionB: "先快速行动", correctOption: "A" },
-  { question: "如果今晚学习，你更适合哪种模式？", optionA: "高强度冲刺", optionB: "碎片化慢学", correctOption: "A" },
-  { question: "今天的社交状态更像哪一种？", optionA: "妙语连珠", optionB: "能躲就躲", correctOption: "B" },
-  { question: "今天更适合什么颜色？", optionA: "黑金气场", optionB: "白蓝治愈", correctOption: "A" },
-  { question: "如果现在立刻出门，你更可能忘记什么？", optionA: "手机", optionB: "钥匙", correctOption: "B" },
-  { question: "今天更适合在哪种环境工作？", optionA: "安静独处", optionB: "热闹氛围", correctOption: "A" },
-  { question: "当灵感来了，你更该怎么处理？", optionA: "立刻记录", optionB: "先放着等会儿", correctOption: "A" },
-  { question: "今天更容易在哪方面翻车？", optionA: "时间管理", optionB: "情绪控制", correctOption: "A" },
-  { question: "如果只能做一个选择，今晚更该？", optionA: "早点睡觉", optionB: "继续熬夜", correctOption: "A" },
-  { question: "今天更适合哪个关键词？", optionA: "稳", optionB: "冲", correctOption: "A" },
-  { question: "如果朋友突然约你，你更该？", optionA: "果断答应", optionB: "礼貌拒绝", correctOption: "B" },
-  { question: "今天最可能带来好运的是？", optionA: "坚持原计划", optionB: "临场改打法", correctOption: "A" },
-  { question: "现在更适合做哪种决策？", optionA: "保守稳健", optionB: "大胆一试", correctOption: "B" },
-  { question: "今天更接近哪种气质？", optionA: "冷静审慎", optionB: "疯感上头", correctOption: "A" },
-  { question: "如果要见重要的人，你更该选？", optionA: "提前准备", optionB: "现场发挥", correctOption: "A" },
-  { question: "今天更适合哪种工作法？", optionA: "单线程推进", optionB: "多线程乱杀", correctOption: "A" },
-  { question: "今天更适合相信什么？", optionA: "经验", optionB: "运气", correctOption: "A" },
+const RANDOM_CHALLENGE_CORRECT_OPTIONS = [
+  "A", "B", "A", "A", "B", "B", "A", "B", "A", "A",
+  "A", "B", "B", "A", "A", "B", "A", "B", "A", "A",
+  "A", "A", "A", "B", "A", "B", "A", "A", "A", "A",
 ] as const
 
 interface YinYangContractPageProps {
@@ -53,6 +25,7 @@ interface YinYangContractPageProps {
 }
 
 export function YinYangContractPage({ initialData, canPlay }: YinYangContractPageProps) {
+  const messages = useInteractivePageMessages().yinyang
   const [data, setData] = useState(initialData)
   const [question, setQuestion] = useState("")
   const [optionA, setOptionA] = useState("")
@@ -85,7 +58,7 @@ export function YinYangContractPage({ initialData, canPlay }: YinYangContractPag
 
   async function submit(action: "create" | "accept", payload: Record<string, unknown>) {
     if (!canPlay) {
-      toast.error("请先登录后再参与阴阳契", "未登录")
+      toast.error(messages.loginToPlay, messages.notLoggedIn)
       return
     }
 
@@ -97,7 +70,7 @@ export function YinYangContractPage({ initialData, canPlay }: YinYangContractPag
       })
       const result = await response.json() as ApiResponse<YinYangLobbyData>
       if (!response.ok || !result.data) {
-        toast.error(result.message ?? "操作失败", "阴阳契")
+        toast.error(result.message ?? messages.actionFailed, messages.appName)
         return
       }
 
@@ -106,14 +79,14 @@ export function YinYangContractPage({ initialData, canPlay }: YinYangContractPag
       const pointsDelta = nextPoints - previousPoints
 
       setData(result.data)
-      toast.success(result.message ?? "操作成功", "阴阳契")
+      toast.success(result.message ?? messages.actionSucceeded, messages.appName)
 
       if (action === "accept") {
         setSelectedChallenge(null)
         if (pointsDelta > 0) {
-          setResultFx({ type: "win", title: "挑战胜利", detail: `本局净赚 ${formatCompactPointValue(pointsDelta)} ${result.data.summary.pointName}` })
+          setResultFx({ type: "win", title: messages.challengeWon, detail: formatInteractivePageMessage(messages.winDetail, { amount: formatCompactPointValue(pointsDelta), pointName: result.data.summary.pointName }) })
         } else if (pointsDelta < 0) {
-          setResultFx({ type: "lose", title: "挑战失利", detail: `本局亏损 ${formatCompactPointValue(Math.abs(pointsDelta))} ${result.data.summary.pointName}` })
+          setResultFx({ type: "lose", title: messages.challengeLost, detail: formatInteractivePageMessage(messages.lossDetail, { amount: formatCompactPointValue(Math.abs(pointsDelta)), pointName: result.data.summary.pointName }) })
         }
       }
 
@@ -139,7 +112,7 @@ export function YinYangContractPage({ initialData, canPlay }: YinYangContractPag
 
   function refreshLobby() {
     if (!canPlay) {
-      toast.error("请先登录后再刷新阴阳契数据", "未登录")
+      toast.error(messages.loginToRefresh, messages.notLoggedIn)
       return
     }
 
@@ -150,21 +123,23 @@ export function YinYangContractPage({ initialData, canPlay }: YinYangContractPag
       })
       const result = await response.json() as ApiResponse<YinYangLobbyData>
       if (!response.ok || !result.data) {
-        toast.error(result.message ?? "刷新失败", "阴阳契")
+        toast.error(result.message ?? messages.refreshFailed, messages.appName)
         return
       }
       setData(result.data)
-      toast.success("大厅数据已刷新", "阴阳契")
+      toast.success(messages.lobbyRefreshed, messages.appName)
     })
   }
 
   function rollRandomChallenge() {
-    const preset = RANDOM_CHALLENGE_PRESETS[Math.floor(Math.random() * RANDOM_CHALLENGE_PRESETS.length)]
+    const presetIndex = Math.floor(Math.random() * messages.presets.length)
+    const preset = messages.presets[presetIndex]
+    if (!preset) return
     setQuestion(preset.question)
     setOptionA(preset.optionA)
     setOptionB(preset.optionB)
-    setCorrectOption(preset.correctOption)
-    toast.success("已随机生成一组题目", "阴阳契")
+    setCorrectOption(RANDOM_CHALLENGE_CORRECT_OPTIONS[presetIndex] ?? "A")
+    toast.success(messages.randomChallengeGenerated, messages.appName)
   }
 
   return (
@@ -214,23 +189,23 @@ export function YinYangContractPage({ initialData, canPlay }: YinYangContractPag
           <Card className="rounded-xl">
             <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
               <div>
-                <CardTitle className="text-base">我的概览</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">查看当前积分、胜负场和盈利情况。</p>
+                <CardTitle className="text-base">{messages.myOverview}</CardTitle>
+                <p className="mt-1 text-sm text-muted-foreground">{messages.overviewDescription}</p>
               </div>
-              <Button type="button" variant="outline" className="rounded-full" onClick={() => setHistoryModalOpen(true)}>我的近期挑战</Button>
+              <Button type="button" variant="outline" className="rounded-full" onClick={() => setHistoryModalOpen(true)}>{messages.recentChallenges}</Button>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
               <div className="grid grid-cols-2 gap-3">
-                <StatCard label="当前积分" value={`${formatCompactPointValue(data.summary.points)} ${data.summary.pointName}`} />
-                <StatCard label="胜 / 负" value={`${data.summary.winCount} / ${data.summary.loseCount}`} />
-                <StatCard label="今日盈利" value={formatCompactPointValue(data.summary.todayProfitPoints)} tone="green" />
-                <StatCard label="今日亏损" value={formatCompactPointValue(data.summary.todayLossPoints)} tone="red" />
-                <StatCard label="总盈利" value={formatCompactPointValue(data.summary.totalProfitPoints)} tone="green" />
-                <StatCard label="总亏损" value={formatCompactPointValue(data.summary.totalLossPoints)} tone="red" />
+                <StatCard label={messages.currentPoints} value={`${formatCompactPointValue(data.summary.points)} ${data.summary.pointName}`} />
+                <StatCard label={messages.winsLosses} value={`${data.summary.winCount} / ${data.summary.loseCount}`} />
+                <StatCard label={messages.todayProfit} value={formatCompactPointValue(data.summary.todayProfitPoints)} tone="green" />
+                <StatCard label={messages.todayLoss} value={formatCompactPointValue(data.summary.todayLossPoints)} tone="red" />
+                <StatCard label={messages.totalProfit} value={formatCompactPointValue(data.summary.totalProfitPoints)} tone="green" />
+                <StatCard label={messages.totalLoss} value={formatCompactPointValue(data.summary.totalLossPoints)} tone="red" />
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3">
-                <Button type="button" variant="outline" className="rounded-full" onClick={() => setWinnerLeaderboardOpen(true)}>赢家排行榜</Button>
-                <Button type="button" variant="outline" className="rounded-full" onClick={() => setEarnerLeaderboardOpen(true)}>赚积分排行榜</Button>
+                <Button type="button" variant="outline" className="rounded-full" onClick={() => setWinnerLeaderboardOpen(true)}>{messages.winnerLeaderboard}</Button>
+                <Button type="button" variant="outline" className="rounded-full" onClick={() => setEarnerLeaderboardOpen(true)}>{messages.earnerLeaderboard}</Button>
               </div>
             </CardContent>
           </Card>
@@ -240,16 +215,16 @@ export function YinYangContractPage({ initialData, canPlay }: YinYangContractPag
           <Card className="rounded-xl">
             <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
               <div>
-                <CardTitle className="text-base">开放挑战大厅</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">点击任一挑战进入应战弹窗，确认答案后完成结算。</p>
+                <CardTitle className="text-base">{messages.openLobby}</CardTitle>
+                <p className="mt-1 text-sm text-muted-foreground">{messages.lobbyDescription}</p>
               </div>
               <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" className="rounded-full" disabled={isPending || !canPlay} onClick={refreshLobby}>刷新</Button>
-                <Button type="button" className="rounded-full" disabled={!canPlay} onClick={() => setCreateModalOpen(true)}>发起挑战</Button>
+                <Button type="button" variant="outline" className="rounded-full" disabled={isPending || !canPlay} onClick={refreshLobby}>{messages.refresh}</Button>
+                <Button type="button" className="rounded-full" disabled={!canPlay} onClick={() => setCreateModalOpen(true)}>{messages.createChallenge}</Button>
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
-              {data.openChallenges.length === 0 ? <EmptyState text="暂无开放挑战，快来发起第一场。" /> : data.openChallenges.map((challenge) => (
+              {data.openChallenges.length === 0 ? <EmptyState text={messages.noOpenChallenges} /> : data.openChallenges.map((challenge) => (
                 <ChallengeListItem
                   key={challenge.id}
                   challenge={challenge}
@@ -273,16 +248,18 @@ function ChallengeListItem({ challenge, pointName, isMine, onOpen }: {
   isMine: boolean
   onOpen: () => void
 }) {
+  const messages = useInteractivePageMessages().yinyang
+
   return (
     <button type="button" onClick={onOpen} className="w-full rounded-xl border border-border bg-background p-4 text-left transition-colors hover:bg-accent/40">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="font-medium text-foreground">{challenge.question}</div>
-          <div className="mt-1 text-xs text-muted-foreground">发起人：{challenge.creatorName} · {formatYinYangChallengeTime(challenge.createdAt)}</div>
+          <div className="mt-1 text-xs text-muted-foreground">{formatInteractivePageMessage(messages.challengeCreator, { name: challenge.creatorName, time: formatYinYangChallengeTime(challenge.createdAt) })}</div>
         </div>
         <div className="flex flex-col items-end gap-2">
-          <div className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">彩头 {formatCompactPointValue(challenge.stakePoints)} {pointName}</div>
-          <span className={`text-xs ${isMine ? "text-amber-600" : "text-muted-foreground"}`}>{isMine ? "这是你发起的挑战" : "点击进入应战"}</span>
+          <div className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">{formatInteractivePageMessage(messages.stake, { amount: formatCompactPointValue(challenge.stakePoints), pointName })}</div>
+          <span className={`text-xs ${isMine ? "text-amber-600" : "text-muted-foreground"}`}>{isMine ? messages.yourChallenge : messages.acceptChallenge}</span>
         </div>
       </div>
     </button>
@@ -316,42 +293,43 @@ function CreateChallengeModal({ open, canPlay, isPending, question, optionA, opt
   onRollRandom: () => void
   onSubmit: () => void
 }) {
+  const messages = useInteractivePageMessages().yinyang
 
   if (!open) return null
 
   return (
-    <ModalShell title="发起阴阳挑战" description="设置问题、双答案与正确答案，提交后挑战会进入大厅。" onClose={onClose}>
+    <ModalShell title={messages.createModalTitle} description={messages.createModalDescription} onClose={onClose}>
       <div className="space-y-4 text-sm">
-        <Field label="问题" action={<Button type="button" variant="outline" className="h-8 rounded-full px-3 text-xs" onClick={onRollRandom}>🎲 骰子</Button>} hint={<span className={`inline-flex text-xs ${questionSafety.overLimit ? "text-rose-500" : "text-muted-foreground"}`}>{questionSafety.length}/120</span>}>
-          <textarea value={question} onChange={(event) => onQuestionChange(event.target.value)} className={`min-h-[110px] w-full rounded-[16px] border bg-background px-4 py-3 text-sm outline-hidden ${questionSafety.overLimit ? "border-rose-400 focus-visible:border-rose-500" : "border-border"}`} placeholder="输入挑战问题" />
+        <Field label={messages.question} action={<Button type="button" variant="outline" className="h-8 rounded-full px-3 text-xs" onClick={onRollRandom}>{messages.dice}</Button>} hint={<span className={`inline-flex text-xs ${questionSafety.overLimit ? "text-rose-500" : "text-muted-foreground"}`}>{questionSafety.length}/120</span>}>
+          <textarea value={question} onChange={(event) => onQuestionChange(event.target.value)} className={`min-h-[110px] w-full rounded-[16px] border bg-background px-4 py-3 text-sm outline-hidden ${questionSafety.overLimit ? "border-rose-400 focus-visible:border-rose-500" : "border-border"}`} placeholder={messages.questionPlaceholder} />
         </Field>
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="答案 A" hint={<span className={`inline-flex text-xs ${optionASafety.overLimit ? "text-rose-500" : "text-muted-foreground"}`}>{optionASafety.length}/40</span>}>
-            <input value={optionA} onChange={(event) => onOptionAChange(event.target.value)} className={`h-11 w-full rounded-[16px] border bg-background px-4 text-sm outline-hidden ${optionASafety.overLimit ? "border-rose-400 focus-visible:border-rose-500" : "border-border"}`} placeholder="输入答案 A" />
+          <Field label={messages.answerA} hint={<span className={`inline-flex text-xs ${optionASafety.overLimit ? "text-rose-500" : "text-muted-foreground"}`}>{optionASafety.length}/40</span>}>
+            <input value={optionA} onChange={(event) => onOptionAChange(event.target.value)} className={`h-11 w-full rounded-[16px] border bg-background px-4 text-sm outline-hidden ${optionASafety.overLimit ? "border-rose-400 focus-visible:border-rose-500" : "border-border"}`} placeholder={messages.answerAPlaceholder} />
           </Field>
-          <Field label="答案 B" hint={<span className={`inline-flex text-xs ${optionBSafety.overLimit ? "text-rose-500" : "text-muted-foreground"}`}>{optionBSafety.length}/40</span>}>
-            <input value={optionB} onChange={(event) => onOptionBChange(event.target.value)} className={`h-11 w-full rounded-[16px] border bg-background px-4 text-sm outline-hidden ${optionBSafety.overLimit ? "border-rose-400 focus-visible:border-rose-500" : "border-border"}`} placeholder="输入答案 B" />
+          <Field label={messages.answerB} hint={<span className={`inline-flex text-xs ${optionBSafety.overLimit ? "text-rose-500" : "text-muted-foreground"}`}>{optionBSafety.length}/40</span>}>
+            <input value={optionB} onChange={(event) => onOptionBChange(event.target.value)} className={`h-11 w-full rounded-[16px] border bg-background px-4 text-sm outline-hidden ${optionBSafety.overLimit ? "border-rose-400 focus-visible:border-rose-500" : "border-border"}`} placeholder={messages.answerBPlaceholder} />
           </Field>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="正确答案">
+          <Field label={messages.correctAnswer}>
             <select value={correctOption} onChange={(event) => onCorrectOptionChange(event.target.value === "B" ? "B" : "A")} className="h-11 w-full rounded-[16px] border border-border bg-background px-4 text-sm outline-hidden">
-              <option value="A">答案 A</option>
-              <option value="B">答案 B</option>
+              <option value="A">{messages.answerAOption}</option>
+              <option value="B">{messages.answerBOption}</option>
             </select>
           </Field>
-          <Field label={`积分彩头（${minStakePoints}-${maxStakePoints}）`}>
+          <Field label={formatInteractivePageMessage(messages.stakeRange, { min: minStakePoints, max: maxStakePoints })}>
             <input value={stakePoints} onChange={(event) => onStakePointsChange(event.target.value)} className="h-11 w-full rounded-[16px] border border-border bg-background px-4 text-sm outline-hidden" inputMode="numeric" />
           </Field>
         </div>
         <div className="rounded-[16px] bg-muted p-4 text-xs leading-6 text-muted-foreground">
-          <p>发起挑战时会先托管扣除彩头，应战后由系统自动按配置税率结算。</p>
-          <p>当前税率：{(taxRateBps / 100).toFixed(2)}%，每日可发起 {dailyCreateLimit} 次、可应战 {dailyAcceptLimit} 次。</p>
+          <p>{messages.escrowDescription}</p>
+          <p>{formatInteractivePageMessage(messages.taxAndLimits, { rate: (taxRateBps / 100).toFixed(2), createLimit: dailyCreateLimit, acceptLimit: dailyAcceptLimit })}</p>
         </div>
         <div className="flex items-center justify-end gap-3">
-          <Button type="button" variant="outline" className="rounded-full" onClick={onClose}>关闭</Button>
-          <Button type="button" className="rounded-full" disabled={isPending || !canPlay || !createFormValid} onClick={onSubmit}>{isPending ? "提交中..." : "确认发起"}</Button>
+          <Button type="button" variant="outline" className="rounded-full" onClick={onClose}>{messages.close}</Button>
+          <Button type="button" className="rounded-full" disabled={isPending || !canPlay || !createFormValid} onClick={onSubmit}>{isPending ? messages.submitting : messages.confirmCreate}</Button>
 
         </div>
       </div>
@@ -366,22 +344,24 @@ function ChallengeAcceptModal({ challenge, pointName, disabled, onClose, onAccep
   onClose: () => void
   onAccept: (selectedOption: "A" | "B") => void
 }) {
+  const messages = useInteractivePageMessages().yinyang
+
   if (!challenge) return null
 
   return (
-    <ModalShell title="应战确认" description="确认你要选择的答案，提交后将立即结算本局挑战。" onClose={onClose}>
+    <ModalShell title={messages.acceptModalTitle} description={messages.acceptModalDescription} onClose={onClose}>
       <div className="space-y-4 text-sm">
         <div className="rounded-[16px] bg-muted p-4">
           <div className="font-medium text-foreground">{challenge.question}</div>
           <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
-            <span>发起人：{challenge.creatorName}</span>
-            <span>彩头：{formatCompactPointValue(challenge.stakePoints)} {pointName}</span>
-            <span>奖励：{formatCompactPointValue(challenge.rewardPoints)} {pointName}</span>
+            <span>{formatInteractivePageMessage(messages.challengeCreatorName, { name: challenge.creatorName })}</span>
+            <span>{formatInteractivePageMessage(messages.challengeStake, { amount: `${formatCompactPointValue(challenge.stakePoints)} ${pointName}` })}</span>
+            <span>{formatInteractivePageMessage(messages.reward, { amount: formatCompactPointValue(challenge.rewardPoints), pointName })}</span>
           </div>
         </div>
         <div className="grid gap-3">
-          <Button type="button" variant="outline" disabled={disabled} className="h-auto justify-start rounded-[18px] px-4 py-4 text-left" onClick={() => onAccept("A")}>选择 A：{challenge.optionA}</Button>
-          <Button type="button" variant="outline" disabled={disabled} className="h-auto justify-start rounded-[18px] px-4 py-4 text-left" onClick={() => onAccept("B")}>选择 B：{challenge.optionB}</Button>
+          <Button type="button" variant="outline" disabled={disabled} className="h-auto justify-start rounded-[18px] px-4 py-4 text-left" onClick={() => onAccept("A")}>{formatInteractivePageMessage(messages.selectAnswerA, { option: challenge.optionA })}</Button>
+          <Button type="button" variant="outline" disabled={disabled} className="h-auto justify-start rounded-[18px] px-4 py-4 text-left" onClick={() => onAccept("B")}>{formatInteractivePageMessage(messages.selectAnswerB, { option: challenge.optionB })}</Button>
         </div>
       </div>
     </ModalShell>
@@ -389,14 +369,16 @@ function ChallengeAcceptModal({ challenge, pointName, disabled, onClose, onAccep
 }
 
 function RecentChallengesModal({ open, challenges, onClose, currentUserId }: { open: boolean; challenges: YinYangChallengeCard[]; onClose: () => void; currentUserId: number | null }) {
+  const messages = useInteractivePageMessages().yinyang
+
   if (!open) return null
 
   return (
-    <ModalShell title="我的近期挑战" description="查看最近参与的挑战结果、彩头、奖励与答案记录。" onClose={onClose} size="lg">
+    <ModalShell title={messages.recentChallenges} description={messages.recentDescription} onClose={onClose} size="lg">
       <div className="space-y-3 text-sm">
-        {challenges.length === 0 ? <EmptyState text="你还没有参与过阴阳契挑战。" /> : challenges.map((challenge) => {
+        {challenges.length === 0 ? <EmptyState text={messages.noChallenges} /> : challenges.map((challenge) => {
           const opponentName = currentUserId === challenge.creatorId
-            ? (challenge.challengerName ?? "暂无对手")
+            ? (challenge.challengerName ?? messages.noOpponent)
             : currentUserId === challenge.challengerId
               ? challenge.creatorName
               : (challenge.challengerName ?? challenge.creatorName)
@@ -408,12 +390,12 @@ function RecentChallengesModal({ open, challenges, onClose, currentUserId }: { o
                 <span className="text-xs text-muted-foreground">{formatYinYangChallengeTime(challenge.settledAt ?? challenge.createdAt)}</span>
               </div>
               <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
-                <span>对方：{opponentName}</span>
-                <span>状态：{resolveStatusText(challenge.status)}</span>
-                <span>彩头：{formatCompactPointValue(challenge.stakePoints)}</span>
-                <span>奖励：{formatCompactPointValue(challenge.rewardPoints)}</span>
-                {challenge.selectedOption ? <span>应战选择：{challenge.selectedOption}</span> : null}
-                {challenge.correctOption ? <span>正确答案：{challenge.correctOption}</span> : null}
+                <span>{formatInteractivePageMessage(messages.opponent, { name: opponentName })}</span>
+                <span>{formatInteractivePageMessage(messages.status, { status: resolveStatusText(challenge.status, messages) })}</span>
+                <span>{formatInteractivePageMessage(messages.challengeStake, { amount: formatCompactPointValue(challenge.stakePoints) })}</span>
+                <span>{formatInteractivePageMessage(messages.challengeReward, { amount: formatCompactPointValue(challenge.rewardPoints) })}</span>
+                {challenge.selectedOption ? <span>{formatInteractivePageMessage(messages.selectedAnswer, { option: challenge.selectedOption })}</span> : null}
+                {challenge.correctOption ? <span>{formatInteractivePageMessage(messages.correctAnswerRecord, { option: challenge.correctOption })}</span> : null}
               </div>
             </div>
           )
@@ -424,11 +406,13 @@ function RecentChallengesModal({ open, challenges, onClose, currentUserId }: { o
 }
 
 function WinnerLeaderboardModal({ open, items, onClose }: { open: boolean; items: YinYangLeaderboardUser[]; onClose: () => void }) {
+  const messages = useInteractivePageMessages().yinyang
+
   if (!open) return null
 
   return (
-    <ModalShell title="赢家排行榜" description="按胜场优先排序，展示最能赢下挑战的玩家。" onClose={onClose} size="lg">
-      <LeaderboardList items={items} getMetric={(item) => `胜 ${item.winCount} · 负 ${item.loseCount} · 胜率 ${(item.winRate * 100).toFixed(1)}%`} />
+    <ModalShell title={messages.winnerLeaderboard} description={messages.winnerDescription} onClose={onClose} size="lg">
+      <LeaderboardList items={items} getMetric={(item) => formatInteractivePageMessage(messages.winMetric, { wins: item.winCount, losses: item.loseCount, rate: (item.winRate * 100).toFixed(1) })} />
     </ModalShell>
   )
 }
@@ -440,13 +424,14 @@ function EarnerLeaderboardModal({ open, items, onClose }: { open: boolean; items
 }
 
 function EarnerLeaderboardModalBody({ items, onClose }: { items: YinYangLeaderboardUser[]; onClose: () => void }) {
+  const messages = useInteractivePageMessages().yinyang
   const [activeTab, setActiveTab] = useState<EarnerTab>("today-profit")
 
   const tabConfig: Array<{ id: EarnerTab; label: string }> = [
-    { id: "today-profit", label: "今日盈利" },
-    { id: "today-loss", label: "今日亏损" },
-    { id: "total-profit", label: "总盈利" },
-    { id: "total-loss", label: "总亏损" },
+    { id: "today-profit", label: messages.todayProfit },
+    { id: "today-loss", label: messages.todayLoss },
+    { id: "total-profit", label: messages.totalProfit },
+    { id: "total-loss", label: messages.totalLoss },
   ]
 
   const sortedItems = [...items].sort((left, right) => {
@@ -457,14 +442,14 @@ function EarnerLeaderboardModalBody({ items, onClose }: { items: YinYangLeaderbo
   })
 
   const metricText = (item: YinYangLeaderboardUser) => {
-    if (activeTab === "today-profit") return `今日盈利 ${formatCompactPointValue(item.todayProfitPoints)}`
-    if (activeTab === "today-loss") return `今日亏损 ${formatCompactPointValue(item.todayLossPoints)}`
-    if (activeTab === "total-profit") return `总盈利 ${formatCompactPointValue(item.totalProfitPoints)}`
-    return `总亏损 ${formatCompactPointValue(item.totalLossPoints)}`
+    if (activeTab === "today-profit") return formatInteractivePageMessage(messages.todayProfitMetric, { amount: formatCompactPointValue(item.todayProfitPoints) })
+    if (activeTab === "today-loss") return formatInteractivePageMessage(messages.todayLossMetric, { amount: formatCompactPointValue(item.todayLossPoints) })
+    if (activeTab === "total-profit") return formatInteractivePageMessage(messages.totalProfitMetric, { amount: formatCompactPointValue(item.totalProfitPoints) })
+    return formatInteractivePageMessage(messages.totalLossMetric, { amount: formatCompactPointValue(item.totalLossPoints) })
   }
 
   return (
-    <ModalShell title="赚积分排行榜" description="按今日与历史盈亏维度查看最会赚、最敢赌的玩家。" onClose={onClose} size="lg">
+    <ModalShell title={messages.earnerLeaderboard} description={messages.earnerDescription} onClose={onClose} size="lg">
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
           {tabConfig.map((tab) => (
@@ -478,8 +463,10 @@ function EarnerLeaderboardModalBody({ items, onClose }: { items: YinYangLeaderbo
 }
 
 function LeaderboardList({ items, getMetric }: { items: YinYangLeaderboardUser[]; getMetric: (item: YinYangLeaderboardUser) => string }) {
+  const messages = useInteractivePageMessages().yinyang
+
   if (items.length === 0) {
-    return <EmptyState text="暂无排行数据。" />
+    return <EmptyState text={messages.noLeaderboard} />
   }
 
   return (
@@ -537,6 +524,8 @@ function LeaderboardList({ items, getMetric }: { items: YinYangLeaderboardUser[]
 }
 
 function ModalShell({ title, description, children, onClose, size = "md" }: { title: string; description: string; children: React.ReactNode; onClose: () => void; size?: "md" | "lg" }) {
+  const messages = useInteractivePageMessages().yinyang
+
   return (
     <div className="fixed inset-0 z-65 flex items-center justify-center bg-slate-950/55 px-4 backdrop-blur-sm">
       <div className={`w-full rounded-xl border border-border bg-background shadow-[0_30px_80px_rgba(15,23,42,0.24)] ${size === "lg" ? "max-w-3xl" : "max-w-xl"}`}>
@@ -545,7 +534,7 @@ function ModalShell({ title, description, children, onClose, size = "md" }: { ti
             <h3 className="text-lg font-semibold text-foreground">{title}</h3>
             <p className="mt-1 text-sm text-muted-foreground">{description}</p>
           </div>
-          <Button type="button" variant="ghost" className="rounded-full" onClick={onClose}>关闭</Button>
+          <Button type="button" variant="ghost" className="rounded-full" onClick={onClose}>{messages.close}</Button>
         </div>
         <div className="max-h-[78vh] overflow-y-auto px-6 py-5">{children}</div>
       </div>
@@ -587,6 +576,8 @@ function EmptyState({ text }: { text: string }) {
 }
 
 function AnimatedCardTitle({ previousKing, currentKing }: { previousKing: string | null; currentKing: string | null }) {
+  const messages = useInteractivePageMessages().yinyang
+
   return (
     <div className="relative overflow-hidden rounded-[18px] border border-amber-200/60 bg-linear-to-r from-slate-950 via-slate-900 to-slate-950 px-4 py-3 shadow-[0_16px_40px_rgba(15,23,42,0.18)]">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(251,191,36,0.28),transparent_45%),radial-gradient(circle_at_bottom,rgba(96,165,250,0.22),transparent_40%)]" />
@@ -594,12 +585,12 @@ function AnimatedCardTitle({ previousKing, currentKing }: { previousKing: string
       <div className="relative space-y-2 text-center">
         <div className="flex items-center justify-center gap-2 text-sm font-semibold tracking-[0.24em] text-amber-100">
           <span className="text-amber-300 animate-[pulse_1.8s_ease-in-out_infinite]">✦</span>
-          <span className="bg-linear-to-r from-amber-200 via-white to-sky-200 bg-clip-text text-transparent">阴阳契 - 命定双生</span>
+          <span className="bg-linear-to-r from-amber-200 via-white to-sky-200 bg-clip-text text-transparent">{messages.pageTitle}</span>
           <span className="text-sky-300 animate-[pulse_1.8s_ease-in-out_infinite]">✦</span>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-200/90">
-          <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1">昨日阴阳王：{previousKing ?? "暂无"}</span>
-          <span className="rounded-full border border-sky-300/30 bg-sky-300/10 px-3 py-1">今日阴阳王：{currentKing ?? "暂无"}</span>
+          <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1">{formatInteractivePageMessage(messages.previousKing, { name: previousKing ?? messages.noKing })}</span>
+          <span className="rounded-full border border-sky-300/30 bg-sky-300/10 px-3 py-1">{formatInteractivePageMessage(messages.currentKing, { name: currentKing ?? messages.noKing })}</span>
         </div>
       </div>
     </div>
@@ -642,9 +633,9 @@ function ResultFxOverlay({ state, onClose }: { state: ResultFxState; onClose: ()
   )
 }
 
-function resolveStatusText(status: YinYangChallengeCard["status"]) {
-  if (status === "OPEN") return "待应战"
-  if (status === "LOCKED") return "结算中"
-  if (status === "SETTLED") return "已结算"
-  return "已取消"
+function resolveStatusText(status: YinYangChallengeCard["status"], messages: ReturnType<typeof useInteractivePageMessages>["yinyang"]) {
+  if (status === "OPEN") return messages.statusOpen
+  if (status === "LOCKED") return messages.statusLocked
+  if (status === "SETTLED") return messages.statusSettled
+  return messages.statusCancelled
 }

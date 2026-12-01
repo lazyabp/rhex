@@ -43,6 +43,10 @@ const adminSettingsSectionDetails: Record<
     label: "页脚导航",
     subTabs: [],
   },
+  translations: {
+    label: "语言与翻译",
+    subTabs: [],
+  },
   apps: {
     label: "顶部导航",
     subTabs: [],

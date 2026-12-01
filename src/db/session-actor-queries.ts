@@ -5,6 +5,7 @@ export const sessionActorSelect = {
   id: true,
   username: true,
   nickname: true,
+  preferredLocale: true,
   avatarPath: true,
   role: true,
   status: true,

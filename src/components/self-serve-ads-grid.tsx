@@ -3,6 +3,7 @@
 import Image from "next/image"
 import Link from "next/link"
 
+import { formatInteractivePageMessage, useInteractivePageMessages } from "@/i18n/interactive-pages"
 import type { SelfServeAdItem } from "@/lib/self-serve-ads.shared"
 
 type SelfServeAdsGridProps = {
@@ -19,11 +20,8 @@ function buildPurchaseHref(slotType: "IMAGE" | "TEXT", slotIndex: number) {
   return `/funs/self-serve-ads/purchase?slotType=${slotType}&slotIndex=${slotIndex}`
 }
 
-function formatExpiryText(item: SelfServeAdItem) {
-  return item.endsAt ? `到期：${item.endsAt}` : "到期时间待确认"
-}
-
 export function SelfServeAdsGrid({ imageSlots, textSlots, placeholderLabel, variant = "sidebar" }: SelfServeAdsGridProps) {
+  const messages = useInteractivePageMessages().selfServeAds
   const isPage = variant === "page"
 
   return (
@@ -31,7 +29,7 @@ export function SelfServeAdsGrid({ imageSlots, textSlots, placeholderLabel, vari
       {imageSlots.length > 0 ? (
         <div className={isPage ? "grid gap-3 md:grid-cols-2" : "flex flex-col gap-2"}>
           {imageSlots.map((item) => (
-            <ImageAdSlot key={item.id} item={item} placeholderLabel={placeholderLabel} isPage={isPage} />
+            <ImageAdSlot key={item.id} item={item} placeholderLabel={placeholderLabel} isPage={isPage} messages={messages} />
           ))}
         </div>
       ) : null}
@@ -39,7 +37,7 @@ export function SelfServeAdsGrid({ imageSlots, textSlots, placeholderLabel, vari
       {textSlots.length > 0 ? (
         <div className={isPage ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3" : "grid grid-cols-2 gap-2"}>
           {textSlots.map((item) => (
-            <TextAdSlot key={item.id} item={item} placeholderLabel={placeholderLabel} isPage={isPage} />
+            <TextAdSlot key={item.id} item={item} placeholderLabel={placeholderLabel} isPage={isPage} messages={messages} />
           ))}
         </div>
       ) : null}
@@ -47,7 +45,7 @@ export function SelfServeAdsGrid({ imageSlots, textSlots, placeholderLabel, vari
   )
 }
 
-function ImageAdSlot({ item, placeholderLabel, isPage }: { item: SelfServeAdItem; placeholderLabel: string; isPage: boolean }) {
+function ImageAdSlot({ item, placeholderLabel, isPage, messages }: { item: SelfServeAdItem; placeholderLabel: string; isPage: boolean; messages: ReturnType<typeof useInteractivePageMessages>["selfServeAds"] }) {
   if (item.isPlaceholder) {
     return (
       <Link
@@ -56,8 +54,8 @@ function ImageAdSlot({ item, placeholderLabel, isPage }: { item: SelfServeAdItem
           ? `flex ${IMAGE_AD_ASPECT_CLASS_NAME} w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border bg-background px-4 py-5 text-sm font-medium text-muted-foreground transition hover:border-foreground/20 hover:text-foreground`
           : `flex ${IMAGE_AD_ASPECT_CLASS_NAME} w-full items-center justify-center rounded-xl border border-dashed border-border bg-background text-xs font-medium text-muted-foreground transition hover:border-foreground/20 hover:text-foreground`}
       >
-        <span>{placeholderLabel || "点击购买"}</span>
-        {isPage ? <span className="text-xs font-normal">图片广告位 #{item.slotIndex + 1}</span> : null}
+        <span>{placeholderLabel || messages.clickToPurchase}</span>
+        {isPage ? <span className="text-xs font-normal">{formatInteractivePageMessage(messages.imageSlot, { index: item.slotIndex + 1 })}</span> : null}
       </Link>
     )
   }
@@ -75,7 +73,7 @@ function ImageAdSlot({ item, placeholderLabel, isPage }: { item: SelfServeAdItem
         {item.imageUrl ? (
           <Image
             src={item.imageUrl}
-            alt={`图片广告位 ${item.slotIndex + 1}`}
+            alt={formatInteractivePageMessage(messages.imageSlot, { index: item.slotIndex + 1 })}
             fill
             sizes={isPage ? IMAGE_AD_IMAGE_SIZES : "320px"}
             unoptimized
@@ -85,14 +83,14 @@ function ImageAdSlot({ item, placeholderLabel, isPage }: { item: SelfServeAdItem
       </div>
       {isPage ? (
         <div className="border-t border-border/70 px-3 py-2 text-[11px] text-muted-foreground">
-          {formatExpiryText(item)}
+          {item.endsAt ? formatInteractivePageMessage(messages.expiry, { date: item.endsAt }) : messages.expiryPending}
         </div>
       ) : null}
     </a>
   )
 }
 
-function TextAdSlot({ item, placeholderLabel, isPage }: { item: SelfServeAdItem; placeholderLabel: string; isPage: boolean }) {
+function TextAdSlot({ item, placeholderLabel, isPage, messages }: { item: SelfServeAdItem; placeholderLabel: string; isPage: boolean; messages: ReturnType<typeof useInteractivePageMessages>["selfServeAds"] }) {
   if (item.isPlaceholder) {
     return (
       <Link
@@ -101,8 +99,8 @@ function TextAdSlot({ item, placeholderLabel, isPage }: { item: SelfServeAdItem;
           ? "flex min-h-[96px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border bg-background px-4 py-4 text-sm font-medium text-muted-foreground transition hover:border-foreground/20 hover:text-foreground"
           : "flex items-center justify-center rounded-xl border border-dashed border-border bg-background px-3 py-2 text-[11px] text-muted-foreground transition hover:border-foreground/20 hover:text-foreground"}
       >
-        <span>{placeholderLabel || "点击购买"}</span>
-        {isPage ? <span className="text-xs font-normal">文字广告位 #{item.slotIndex + 1}</span> : null}
+        <span>{placeholderLabel || messages.clickToPurchase}</span>
+        {isPage ? <span className="text-xs font-normal">{formatInteractivePageMessage(messages.textSlot, { index: item.slotIndex + 1 })}</span> : null}
       </Link>
     )
   }
@@ -118,7 +116,7 @@ function TextAdSlot({ item, placeholderLabel, isPage }: { item: SelfServeAdItem;
       style={{ color: item.textColor ?? "#0f172a", backgroundColor: item.backgroundColor ?? "#f8fafc" }}
     >
       <span className={isPage ? "break-words text-sm font-medium" : "block truncate text-[11px] font-medium"}>{item.title}</span>
-      {isPage ? <span className="mt-3 block text-xs opacity-75">{formatExpiryText(item)}</span> : null}
+      {isPage ? <span className="mt-3 block text-xs opacity-75">{item.endsAt ? formatInteractivePageMessage(messages.expiry, { date: item.endsAt }) : messages.expiryPending}</span> : null}
     </a>
   )
 }

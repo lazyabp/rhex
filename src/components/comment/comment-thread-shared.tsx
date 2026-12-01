@@ -16,6 +16,7 @@ import { formatCompactPointValue } from "@/lib/formatters"
 import type { MarkdownEmojiItem } from "@/lib/markdown-emoji"
 import type { PostRewardPoolEffectFeedback, PostRewardPoolEffectFeedbackBadge } from "@/lib/post-reward-effect-feedback"
 import { cn } from "@/lib/utils"
+import { useTranslations } from "next-intl"
 
 type ThreadEntry = SiteCommentItem | SiteCommentReplyItem
 
@@ -52,11 +53,12 @@ export function CommentAuthorIdentityBadges({
   authorRole: "USER" | "MODERATOR" | "ADMIN"
   roleBadge?: SiteCommentItem["authorRoleBadge"] | SiteCommentReplyItem["authorRoleBadge"]
 }) {
+  const t = useTranslations("community")
   const adminBadge = roleBadge === undefined
     ? authorRole === "ADMIN"
-      ? { label: "Admin", tooltip: "管理员" }
+      ? { label: "Admin", tooltip: t("comment.adminTooltip") }
       : authorRole === "MODERATOR"
-        ? { label: "Mod", tooltip: "版主" }
+        ? { label: "Mod", tooltip: t("comment.modTooltip") }
         : null
     : roleBadge
       ? {
@@ -68,19 +70,22 @@ export function CommentAuthorIdentityBadges({
 
   return (
     <span className="inline-flex items-center gap-1">
-      {isPostAuthor ? <CommentIdentityBadge label="OP" tooltip="本贴作者" tone="brand" /> : null}
+      {isPostAuthor ? <CommentIdentityBadge label="OP" tooltip={t("comment.opTooltip")} tone="brand" /> : null}
       {isPostAuthor && adminBadge ? <span className="text-[10px] text-muted-foreground/70">|</span> : null}
       {adminBadge ? <CommentIdentityBadge label={adminBadge.label} tooltip={adminBadge.tooltip} /> : null}
     </span>
   )
 }
 
-export function CommentRewardBadge({ rewardClaim, pointName = "积分" }: { rewardClaim?: SiteCommentItem["rewardClaim"] | SiteCommentReplyItem["rewardClaim"]; pointName?: string }) {
+export function CommentRewardBadge({ rewardClaim, pointName }: { rewardClaim?: SiteCommentItem["rewardClaim"] | SiteCommentReplyItem["rewardClaim"]; pointName?: string }) {
+  const t = useTranslations("community")
   if (!rewardClaim) return null
   const isJackpot = rewardClaim.rewardMode === "JACKPOT"
+  const resolvedPointName = pointName ?? t("comment.defaultPointName")
+  const rewardLabel = t(isJackpot ? "comment.jackpotLabel" : "comment.redPacketLabel")
 
   return (
-    <Tooltip enableMobileTap content={`${isJackpot ? "聚宝盆" : "红包"}奖励 +${formatCompactPointValue(rewardClaim.amount)} ${pointName},财源滚滚!`}>
+    <Tooltip enableMobileTap content={t("comment.rewardTip", { reward: rewardLabel, amount: formatCompactPointValue(rewardClaim.amount), pointName: resolvedPointName })}>
       <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold leading-none shadow-xs ring-1 ring-white/70 transition-transform duration-200 group-hover:-translate-y-0.5 motion-safe:animate-pulse", isJackpot ? "border-amber-200 bg-amber-50 text-amber-700 shadow-amber-100/80 dark:border-amber-400/20 dark:bg-amber-500/12 dark:text-amber-200" : "border-rose-200 bg-rose-50 text-rose-600 shadow-rose-100/80 dark:border-rose-400/20 dark:bg-rose-500/12 dark:text-rose-200")}>
         <PostRewardPoolIcon mode={rewardClaim.rewardMode} className="h-3.5 w-3.5" />
         <span>+{formatCompactPointValue(rewardClaim.amount)}</span>
@@ -89,12 +94,14 @@ export function CommentRewardBadge({ rewardClaim, pointName = "积分" }: { rewa
   )
 }
 
-export function CommentJackpotDepositBadge({ feedback, pointName = "积分" }: { feedback?: PostRewardPoolEffectFeedback | null; pointName?: string }) {
+export function CommentJackpotDepositBadge({ feedback, pointName }: { feedback?: PostRewardPoolEffectFeedback | null; pointName?: string }) {
+  const t = useTranslations("community")
   const jackpotDepositPoints = feedback?.jackpotDepositPoints
   if (typeof jackpotDepositPoints !== "number" || jackpotDepositPoints < 0) return null
+  const resolvedPointName = pointName ?? t("comment.defaultPointName")
 
   return (
-    <Tooltip enableMobileTap content={`添砖加瓦:此评论为聚宝盆加了 ${formatCompactPointValue(jackpotDepositPoints)} ${pointName}`}>
+    <Tooltip enableMobileTap content={t("comment.jackpotDeposit", { amount: formatCompactPointValue(jackpotDepositPoints), pointName: resolvedPointName })}>
       <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-semibold leading-none text-emerald-700 shadow-xs dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
         <Image src="/apps/redpacked/z.svg" alt="" width={14} height={14} className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>+ {formatCompactPointValue(jackpotDepositPoints)}</span>
@@ -104,6 +111,7 @@ export function CommentJackpotDepositBadge({ feedback, pointName = "积分" }: {
 }
 
 export function CommentRewardEffectBadge({ feedback }: { feedback: PostRewardPoolEffectFeedback }) {
+  const t = useTranslations("community")
   const primaryEvent = feedback.events[0]
   if (!primaryEvent) return null
   const badges = feedback.badges && feedback.badges.length > 0
@@ -113,8 +121,8 @@ export function CommentRewardEffectBadge({ feedback }: { feedback: PostRewardPoo
   const badgeMap = new Map(badges.map((badge) => [badge.name, badge] as const))
   const visibleBadges = badges.slice(0, 2)
   const headline = badges.length > 0
-    ? badges.map((badge) => badge.name || "勋章特效").join(" + ")
-    : "勋章特效"
+    ? badges.map((badge) => badge.name || t("comment.rewardBadgeEffect")).join(" + ")
+    : t("comment.rewardBadgeEffect")
 
   return (
     <Tooltip
@@ -124,7 +132,7 @@ export function CommentRewardEffectBadge({ feedback }: { feedback: PostRewardPoo
           <div className="space-y-2">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold leading-4 text-background">{headline}</p>
-              <p className="text-[10px] leading-4 text-background/70">这次回复触发了勋章效果</p>
+              <p className="text-[10px] leading-4 text-background/70">{t("comment.triggeredBadgeEffect")}</p>
             </div>
            
           </div>
@@ -189,8 +197,8 @@ export function CommentRewardEffectBadge({ feedback }: { feedback: PostRewardPoo
 
 export function getCommentUnavailableMessage(params: { isAdmin: boolean; status: SiteCommentItem["status"] | SiteCommentReplyItem["status"]; authorStatus: SiteCommentItem["authorStatus"] | SiteCommentReplyItem["authorStatus"] }) {
   if (params.isAdmin) return null
-  if (params.status === "HIDDEN") return "该评论可能因违反社区规定被下线😞"
-  if (params.authorStatus === "MUTED" || params.authorStatus === "BANNED") return "该用户因违反社区规定已被禁言/封禁😞"
+  if (params.status === "HIDDEN") return "This comment is offline because it violated community rules."
+  if (params.authorStatus === "MUTED" || params.authorStatus === "BANNED") return "This user was muted or banned for violating community rules."
   return null
 }
 
@@ -199,8 +207,9 @@ export function CommentUnavailablePlaceholder({ message }: { message: string }) 
 }
 
 export function AdminCommentStatusNotice({ status }: { status: SiteCommentItem["status"] | SiteCommentReplyItem["status"] }) {
+  const t = useTranslations("community")
   if (status !== "HIDDEN") return null
-  return <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-[12px] leading-5 text-amber-700 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-200">该评论已下线，仅管理员可见</div>
+  return <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-[12px] leading-5 text-amber-700 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-200">{t("comment.hiddenAdminNotice")}</div>
 }
 
 export function CommentReviewStatusNotice({ status, reviewNote, isAdmin, isOwner }: {
@@ -209,14 +218,15 @@ export function CommentReviewStatusNotice({ status, reviewNote, isAdmin, isOwner
   isAdmin: boolean
   isOwner: boolean
 }) {
+  const t = useTranslations("community")
   if (status !== "PENDING") {
     return null
   }
 
   const description = isAdmin
-    ? "该评论待审核，当前仅管理员和评论作者可见。"
+    ? t("comment.pendingAdmin")
     : isOwner
-      ? "该评论正在审核中，当前仅你和管理员可见。"
+      ? t("comment.pendingOwner")
       : null
 
   if (!description) {
@@ -226,55 +236,55 @@ export function CommentReviewStatusNotice({ status, reviewNote, isAdmin, isOwner
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-[12px] leading-5 text-amber-700 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-200">
       <div>{description}</div>
-      {reviewNote ? <div className="mt-1 opacity-90">审核说明：{reviewNote}</div> : null}
+      {reviewNote ? <div className="mt-1 opacity-90">{t("comment.reviewNote", { note: reviewNote })}</div> : null}
     </div>
   )
 }
 
-export function buildCommentAdminActions({ entry, isAdmin, adminRole, canPinComment = false, pinningCommentId = null, markingGodCommentId = null, currentUserId, canOfflineOwnComment = false, canOfflineUserComment = false }: { entry: ThreadEntry; isAdmin: boolean; adminRole?: "ADMIN" | "MODERATOR" | null; canPinComment?: boolean; pinningCommentId?: string | null; markingGodCommentId?: string | null; currentUserId?: number; canOfflineOwnComment?: boolean; canOfflineUserComment?: boolean }) {
+export function buildCommentAdminActions({ entry, isAdmin, adminRole, canPinComment = false, pinningCommentId = null, markingGodCommentId = null, currentUserId, canOfflineOwnComment = false, canOfflineUserComment = false, labels }: { entry: ThreadEntry; isAdmin: boolean; adminRole?: "ADMIN" | "MODERATOR" | null; canPinComment?: boolean; pinningCommentId?: string | null; markingGodCommentId?: string | null; currentUserId?: number; canOfflineOwnComment?: boolean; canOfflineUserComment?: boolean; labels: { processing: string; markGod: string; unmarkGod: string; pinComment: string; unpinComment: string; offlineOwn: string; offlineComment: string; showComment: string; deleteComment: string; activateUser: string; unmuteUser: string; banUser: string; muteUser: string } }) {
   const actions: CommentAdminAction[] = []
   const canRestrictEntryAuthor = adminRole === "ADMIN"
     ? entry.authorRole !== "ADMIN"
     : entry.authorRole === "USER"
   const canRestoreEntryAuthor = adminRole === "ADMIN" || entry.authorRole === "USER"
   if (isAdmin && entry.status === "NORMAL" && "isGodComment" in entry) {
-    actions.push({ key: entry.isGodComment ? "comment.unmarkGod" : "comment.markGod", label: markingGodCommentId === entry.id ? "处理中..." : entry.isGodComment ? "取消神评" : "设为神评", targetId: entry.id, disabled: markingGodCommentId === entry.id })
+    actions.push({ key: entry.isGodComment ? "comment.unmarkGod" : "comment.markGod", label: markingGodCommentId === entry.id ? labels.processing : entry.isGodComment ? labels.unmarkGod : labels.markGod, targetId: entry.id, disabled: markingGodCommentId === entry.id })
   }
   if (canPinComment && "isPinnedByAuthor" in entry) {
-    actions.push({ key: entry.isPinnedByAuthor ? "comment.unpinByAuthor" : "comment.pinByAuthor", label: pinningCommentId === entry.id ? "处理中..." : entry.isPinnedByAuthor ? "取消置顶" : "置顶评论", targetId: entry.id, disabled: pinningCommentId === entry.id })
+    actions.push({ key: entry.isPinnedByAuthor ? "comment.unpinByAuthor" : "comment.pinByAuthor", label: pinningCommentId === entry.id ? labels.processing : entry.isPinnedByAuthor ? labels.unpinComment : labels.pinComment, targetId: entry.id, disabled: pinningCommentId === entry.id })
   }
   if (!isAdmin && currentUserId && entry.status === "NORMAL") {
     if (currentUserId === entry.authorId && canOfflineOwnComment) {
-      actions.push({ key: "comment.offline", label: "下线自己的评论", tone: "danger", targetId: entry.id })
+      actions.push({ key: "comment.offline", label: labels.offlineOwn, tone: "danger", targetId: entry.id })
     } else if (currentUserId !== entry.authorId && canOfflineUserComment) {
-      actions.push({ key: "comment.offline", label: "下线评论", tone: "danger", targetId: entry.id })
+      actions.push({ key: "comment.offline", label: labels.offlineComment, tone: "danger", targetId: entry.id })
     }
   }
   if (!isAdmin) return actions
   if (entry.status === "HIDDEN") {
-    actions.push({ key: "comment.show", label: "上线评论", targetId: entry.id })
-    actions.push({ key: "comment.delete", label: "删除评论", tone: "danger", targetId: entry.id })
-    if (entry.authorStatus === "BANNED" && adminRole === "ADMIN") actions.push({ key: "user.activate", label: "解除封禁", targetId: String(entry.authorId), username: entry.authorUsername, payload: { commentId: entry.id } })
-    if (entry.authorStatus === "MUTED" && canRestoreEntryAuthor) actions.push({ key: "user.activate", label: "解除禁言", targetId: String(entry.authorId), username: entry.authorUsername, payload: { commentId: entry.id } })
+    actions.push({ key: "comment.show", label: labels.showComment, targetId: entry.id })
+    actions.push({ key: "comment.delete", label: labels.deleteComment, tone: "danger", targetId: entry.id })
+    if (entry.authorStatus === "BANNED" && adminRole === "ADMIN") actions.push({ key: "user.activate", label: labels.activateUser, targetId: String(entry.authorId), username: entry.authorUsername, payload: { commentId: entry.id } })
+    if (entry.authorStatus === "MUTED" && canRestoreEntryAuthor) actions.push({ key: "user.activate", label: labels.unmuteUser, targetId: String(entry.authorId), username: entry.authorUsername, payload: { commentId: entry.id } })
     return actions
   }
-  actions.push({ key: "comment.hide", label: "下线评论", tone: "danger", targetId: entry.id })
-  actions.push({ key: "comment.delete", label: "删除评论", tone: "danger", targetId: entry.id })
+  actions.push({ key: "comment.hide", label: labels.offlineComment, tone: "danger", targetId: entry.id })
+  actions.push({ key: "comment.delete", label: labels.deleteComment, tone: "danger", targetId: entry.id })
   if (entry.authorStatus === "BANNED") {
-    if (adminRole === "ADMIN") actions.push({ key: "user.activate", label: "解除封禁", targetId: String(entry.authorId), username: entry.authorUsername, payload: { commentId: entry.id } })
+    if (adminRole === "ADMIN") actions.push({ key: "user.activate", label: labels.activateUser, targetId: String(entry.authorId), username: entry.authorUsername, payload: { commentId: entry.id } })
     return actions
   }
   if (entry.authorStatus === "MUTED") {
-    if (canRestoreEntryAuthor) actions.push({ key: "user.activate", label: "解除禁言", targetId: String(entry.authorId), username: entry.authorUsername, payload: { commentId: entry.id } })
-    if (adminRole === "ADMIN" && canRestrictEntryAuthor) actions.push({ key: "user.ban", label: "封禁用户", tone: "danger", targetId: String(entry.authorId), username: entry.authorUsername, payload: { commentId: entry.id } })
+    if (canRestoreEntryAuthor) actions.push({ key: "user.activate", label: labels.unmuteUser, targetId: String(entry.authorId), username: entry.authorUsername, payload: { commentId: entry.id } })
+    if (adminRole === "ADMIN" && canRestrictEntryAuthor) actions.push({ key: "user.ban", label: labels.banUser, tone: "danger", targetId: String(entry.authorId), username: entry.authorUsername, payload: { commentId: entry.id } })
     return actions
   }
-  if (canRestrictEntryAuthor) actions.push({ key: "user.mute", label: "禁言用户", targetId: String(entry.authorId), username: entry.authorUsername, payload: { commentId: entry.id } })
-  if (adminRole === "ADMIN" && canRestrictEntryAuthor) actions.push({ key: "user.ban", label: "封禁用户", tone: "danger", targetId: String(entry.authorId), username: entry.authorUsername, payload: { commentId: entry.id } })
+  if (canRestrictEntryAuthor) actions.push({ key: "user.mute", label: labels.muteUser, targetId: String(entry.authorId), username: entry.authorUsername, payload: { commentId: entry.id } })
+  if (adminRole === "ADMIN" && canRestrictEntryAuthor) actions.push({ key: "user.ban", label: labels.banUser, tone: "danger", targetId: String(entry.authorId), username: entry.authorUsername, payload: { commentId: entry.id } })
   return actions
 }
 
-export async function copyCommentPermalink(commentId: string, floor: number, postPath?: string) {
+export async function copyCommentPermalink(commentId: string, floor: number, postPath: string | undefined, labels: { copied: string; copySuccess: string; failed: string; copyFailed: string }) {
   if (typeof window === "undefined") return
   const url = new URL(window.location.href)
   if (postPath?.startsWith("/")) {
@@ -283,13 +293,14 @@ export async function copyCommentPermalink(commentId: string, floor: number, pos
   url.hash = `comment-${commentId}`
 
   if (await copyTextToClipboard(url.toString())) {
-    toast.success(`已复制 #${floor} 楼链接`, "复制成功")
+    toast.success(labels.copied, labels.copySuccess)
     return
   }
-  toast.error("复制失败，请手动复制", "复制失败")
+  toast.error(labels.failed, labels.copyFailed)
 }
 
 export function CommentThreadReplyBox({ postId, commentsVisibleToAuthorOnly, anonymousIdentityEnabled, anonymousIdentityDefaultChecked, anonymousIdentitySwitchVisible, markdownEmojiMap, replyTarget, replyHint, isReplyBoxPinned, isReplyBoxFollowing, replyBoxPinnedLayout, replyBoxContainerRef, onDisableReplyBox, onClearReplyTarget, onReplySubmitted, commentLoadMode = COMMENT_LOAD_MODE_PAGINATION }: { postId: string; commentsVisibleToAuthorOnly: boolean; anonymousIdentityEnabled?: boolean; anonymousIdentityDefaultChecked?: boolean; anonymousIdentitySwitchVisible?: boolean; markdownEmojiMap?: MarkdownEmojiItem[]; replyTarget: CommentReplyTarget | null; replyHint: string | null; isReplyBoxPinned: boolean; isReplyBoxFollowing: boolean; replyBoxPinnedLayout: { left: number; width: number }; replyBoxContainerRef: RefObject<HTMLDivElement | null>; onDisableReplyBox: () => void; onClearReplyTarget: () => void; onReplySubmitted?: () => void; commentLoadMode?: CommentLoadMode }) {
+  const t = useTranslations("community")
   const isPinnedLayout = isReplyBoxPinned
   const isFloatingPinnedLayout = isReplyBoxPinned && isReplyBoxFollowing
   const floatingPinnedStyle = isFloatingPinnedLayout
@@ -314,18 +325,18 @@ export function CommentThreadReplyBox({ postId, commentsVisibleToAuthorOnly, ano
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background/82 px-4 py-3 text-xs text-muted-foreground backdrop-blur-sm sm:px-5">
             <span className="inline-flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
               <Keyboard className="h-3.5 w-3.5 shrink-0" />
-              按 <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-foreground">R</kbd> 或 <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-foreground">Esc</kbd> 退出固定
+              {t("comment.fixedKeyboardHint", { rKey: "R", escKey: "Esc" })}
             </span>
             <button type="button" className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-foreground transition-colors hover:bg-accent" onClick={onDisableReplyBox}>
               <Minimize2 className="h-3.5 w-3.5 shrink-0" />
-              收起固定
+              {t("comment.collapsePinnedReply")}
             </button>
           </div>
         ) : null}
         {replyHint ? (
           <div className={cn("flex min-w-0 flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm text-muted-foreground", isPinnedLayout ? "border-b border-border/70 bg-secondary/35 sm:px-5" : "rounded-[16px] border border-border bg-secondary/50")}>
             <span className="min-w-0 flex-1 break-words">{replyHint}</span>
-            <button type="button" className="shrink-0 text-primary transition-opacity hover:opacity-80" onClick={onClearReplyTarget}>改为普通回复</button>
+            <button type="button" className="shrink-0 text-primary transition-opacity hover:opacity-80" onClick={onClearReplyTarget}>{t("comment.ordinaryReply")}</button>
           </div>
         ) : null}
         <CommentForm

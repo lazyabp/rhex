@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 import type { ChangeEvent, ClipboardEvent, KeyboardEvent as ReactKeyboardEvent } from "react"
 import { useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { ChevronLeft, ChevronUp, ImageIcon, MessageSquareMore, Paperclip, Send, SmilePlus, Trash2 } from "lucide-react"
@@ -58,6 +59,7 @@ export function MessageThreadPanel({
   historyError,
   onBack,
 }: MessageThreadPanelProps) {
+  const t = useTranslations("account")
   const recipient = useMemo(() => resolveRecipient(conversation, currentUserId), [conversation, currentUserId])
   const recipientProfileHref = recipient && conversation?.kind !== "SITE_CHAT"
     ? `/users/${recipient.username}`
@@ -73,15 +75,15 @@ export function MessageThreadPanel({
                 type="button"
                 onClick={onBack}
                 className="mx-auto mb-6 inline-flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground transition hover:bg-accent hover:text-foreground xl:hidden"
-                aria-label="返回会话列表"
+                aria-label={t("messages.back")}
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
             ) : null}
             <MessageSquareMore className="mx-auto h-10 w-10 animate-pulse text-muted-foreground" />
             <p className="mt-4 text-sm uppercase tracking-[0.28em] text-muted-foreground">Chat Thread</p>
-            <h2 className="mt-3 text-2xl font-semibold">正在加载会话</h2>
-            <p className="mt-3 text-sm leading-7 text-muted-foreground">会话内容正在加载，请稍候。</p>
+            <h2 className="mt-3 text-2xl font-semibold">{t("messages.loadingThread")}</h2>
+            <p className="mt-3 text-sm leading-7 text-muted-foreground">{t("messages.loadingThreadHint")}</p>
           </div>
         </div>
       )
@@ -96,14 +98,14 @@ export function MessageThreadPanel({
                 type="button"
                 onClick={onBack}
                 className="mx-auto mb-6 inline-flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground transition hover:bg-accent hover:text-foreground xl:hidden"
-                aria-label="返回会话列表"
+                aria-label={t("messages.back")}
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
             ) : null}
             <MessageSquareMore className="mx-auto h-10 w-10 text-rose-500 dark:text-rose-300" />
             <p className="mt-4 text-sm uppercase tracking-[0.28em] text-muted-foreground">Chat Thread</p>
-            <h2 className="mt-3 text-2xl font-semibold">会话不可用</h2>
+            <h2 className="mt-3 text-2xl font-semibold">{t("messages.unavailable")}</h2>
             <p className="mt-3 text-sm leading-7 text-muted-foreground">{conversationError}</p>
           </div>
         </div>
@@ -115,8 +117,8 @@ export function MessageThreadPanel({
         <div>
           <MessageSquareMore className="mx-auto h-10 w-10 text-muted-foreground" />
           <p className="mt-4 text-sm uppercase tracking-[0.28em] text-muted-foreground">Chat Thread</p>
-          <h2 className="mt-3 text-2xl font-semibold">还没有私信会话</h2>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground">去用户主页点击“发私信”，或从现有会话列表中选择一个联系人。</p>
+          <h2 className="mt-3 text-2xl font-semibold">{t("messages.emptyThread")}</h2>
+          <p className="mt-3 text-sm leading-7 text-muted-foreground">{t("messages.emptyThreadHint")}</p>
         </div>
       </div>
     )
@@ -177,6 +179,7 @@ function MessageThreadPanelContent({
   historyError: string
   onBack?: () => void
 }) {
+  const t = useTranslations("account")
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const threadRef = useRef<HTMLDivElement | null>(null)
   const imageInputRef = useRef<HTMLInputElement | null>(null)
@@ -481,7 +484,7 @@ function MessageThreadPanelContent({
               type="button"
               onClick={onBack}
               className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition hover:bg-accent hover:text-foreground xl:hidden"
-              aria-label="返回会话列表"
+              aria-label={t("messages.back")}
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -490,7 +493,7 @@ function MessageThreadPanelContent({
             <Link
               href={recipientProfileHref}
               className="shrink-0 rounded-2xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              aria-label={`查看 ${recipient.displayName} 的主页`}
+              aria-label={t("messages.viewProfile", { name: recipient.displayName })}
             >
               <UserAvatar name={recipient.displayName} avatarPath={recipient.avatarPath} size="md" />
             </Link>
@@ -503,7 +506,7 @@ function MessageThreadPanelContent({
           </div>
         </div>
         <div className="hidden text-right text-xs text-muted-foreground sm:block">
-          <p>最近更新</p>
+          <p>{t("messages.recentUpdate")}</p>
           <p className="mt-1">{conversation.updatedAt}</p>
         </div>
       </div>
@@ -513,7 +516,7 @@ function MessageThreadPanelContent({
           <div className="flex justify-center">
             <Button type="button" variant="outline" className="rounded-full" onClick={handleLoadMore} disabled={loadingHistory}>
               <ChevronUp className="mr-2 h-4 w-4" />
-              {loadingHistory ? "加载中..." : "加载历史消息"}
+              {loadingHistory ? t("messages.loadingHistory") : t("messages.loadHistory")}
             </Button>
           </div>
         ) : null}
@@ -523,7 +526,7 @@ function MessageThreadPanelContent({
         {conversation.messages.length === 0 ? (
           <div className="flex h-full min-h-[220px] items-center justify-center rounded-xl border border-dashed border-border bg-card/80 px-6 text-center dark:bg-secondary/30">
             <div>
-              <p className="text-sm font-medium">还没有聊天记录</p>
+              <p className="text-sm font-medium">{t("messages.noHistory")}</p>
             </div>
           </div>
         ) : null}
@@ -574,13 +577,13 @@ function MessageThreadPanelContent({
                 <div className={cn("mt-2 flex w-full items-center gap-1.5", message.isMine ? "justify-end" : "justify-start")}>
                   <p className="text-xs text-muted-foreground">{message.createdAt}</p>
                   {canDeleteMessage ? (
-                    <Tooltip content="删除消息">
+                    <Tooltip content={t("messages.deleteMessage")}>
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon-xs"
                         className="text-muted-foreground hover:text-destructive"
-                        aria-label="删除消息"
+                        aria-label={t("messages.deleteMessage")}
                         onClick={() => onDeleteMessage?.(message.id)}
                         disabled={deletingThisMessage}
                       >
@@ -597,7 +600,7 @@ function MessageThreadPanelContent({
       </div>
 
       <div className="border-t border-border px-4 py-3 sm:px-5 sm:py-3.5 max-sm:pb-[calc(env(safe-area-inset-bottom)+12px)]">
-        {usingDemoData ? <p className="mb-3 rounded-[18px] bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">当前会话尚未完成数据库接入。</p> : null}
+        {usingDemoData ? <p className="mb-3 rounded-[18px] bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">{t("messages.demoWarning")}</p> : null}
         {error ? <p className="mb-3 rounded-[18px] bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-200">{error}</p> : null}
         {assetUploadPending ? <p className="mb-3 rounded-[18px] bg-secondary px-4 py-3 text-sm text-muted-foreground">{assetUploadLabel}</p> : null}
         <div className="rounded-xl border border-border bg-background px-4 py-3 max-sm:rounded-xl">
@@ -608,7 +611,7 @@ function MessageThreadPanelContent({
             onKeyDown={handleDraftKeyDown}
             onPaste={handlePaste}
             rows={3}
-            placeholder={messageImageUploadEnabled ? "输入消息，回车发送，Shift + Enter 换行，支持粘贴图片" : "输入消息，回车发送，Shift + Enter 换行"}
+            placeholder={messageImageUploadEnabled ? t("messages.inputPlaceholderWithImage") : t("messages.inputPlaceholder")}
             className="w-full resize-none border-none bg-transparent text-sm leading-7 outline-hidden placeholder:text-muted-foreground"
           />
           <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageInputChange} />
@@ -618,13 +621,13 @@ function MessageThreadPanelContent({
               <button
                 ref={emojiButtonRef}
                 type="button"
-                aria-label="表情"
-                title="表情"
+                aria-label={t("messages.emoji")}
+                title={t("messages.emoji")}
                 className="inline-flex items-center justify-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs transition-colors hover:bg-accent max-sm:size-9 max-sm:px-0"
                 onClick={() => setShowEmojiPanel((current) => !current)}
               >
                 <SmilePlus className="h-4 w-4" />
-                <span className="hidden sm:inline">表情</span>
+                <span className="hidden sm:inline">{t("messages.emoji")}</span>
               </button>
               {showEmojiPanel ? (
                 <div ref={emojiPanelRef} className="absolute bottom-[calc(100%+12px)] left-0 z-20 max-h-[min(340px,calc(100vh-160px))] w-[min(440px,calc(100vw-32px))] overflow-hidden rounded-[14px] border border-border bg-background p-0 shadow-2xl">
@@ -638,33 +641,33 @@ function MessageThreadPanelContent({
               {messageImageUploadEnabled ? (
                 <button
                   type="button"
-                  aria-label="图片"
-                  title="图片"
+                  aria-label={t("messages.image")}
+                  title={t("messages.image")}
                   className="inline-flex items-center justify-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60 max-sm:size-9 max-sm:px-0"
                   onClick={() => imageInputRef.current?.click()}
                   disabled={assetUploadPending || isPending}
                 >
                   <ImageIcon className="h-4 w-4" />
-                  <span className="hidden sm:inline">图片</span>
+                  <span className="hidden sm:inline">{t("messages.image")}</span>
                 </button>
               ) : null}
               {messageFileUploadEnabled ? (
                 <button
                   type="button"
-                  aria-label="文件"
-                  title="文件"
+                  aria-label={t("messages.file")}
+                  title={t("messages.file")}
                   className="inline-flex items-center justify-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60 max-sm:size-9 max-sm:px-0"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={assetUploadPending || isPending}
                 >
                   <Paperclip className="h-4 w-4" />
-                  <span className="hidden sm:inline">文件</span>
+                  <span className="hidden sm:inline">{t("messages.file")}</span>
                 </button>
               ) : null}
             </div>
             <Button type="button" className="h-10 rounded-full px-5" onClick={handleSend} disabled={isPending || assetUploadPending}>
               <Send className="mr-2 h-4 w-4" />
-              {isPending ? "发送中..." : assetUploadPending ? "上传中..." : "发送消息"}
+              {isPending ? t("messages.sending") : assetUploadPending ? t("messages.uploading") : t("messages.send")}
             </Button>
           </div>
         </div>

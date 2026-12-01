@@ -6,6 +6,7 @@ import { UserDisplayedBadges } from "@/components/user/user-displayed-badges"
 import { formatCompactNumber, formatCompactPointValue, formatNumber } from "@/lib/formatters"
 import { getPostPath } from "@/lib/post-links"
 import type { SitePostItem } from "@/lib/posts"
+import { getTranslations } from "next-intl/server"
 
 
 interface PostCardListProps {
@@ -16,8 +17,9 @@ interface PostCardListProps {
   postLinkDisplayMode?: "SLUG" | "ID"
 }
 
-export function PostCardList({ posts, pointName = "积分", compact = false, showBoard = true, postLinkDisplayMode = "SLUG" }: PostCardListProps) {
-
+export async function PostCardList({ posts, pointName, compact = false, showBoard = true, postLinkDisplayMode = "SLUG" }: PostCardListProps) {
+  const t = await getTranslations("community")
+  const resolvedPointName = pointName ?? t("common.points")
 
   return (
     <>
@@ -44,7 +46,7 @@ export function PostCardList({ posts, pointName = "积分", compact = false, sho
               {post.bounty ? (
                 <>
                   <span>·</span>
-                  <span>悬赏 {formatCompactPointValue(post.bounty.points)} {pointName}</span>
+                  <span>{t("post.bounty", { points: formatCompactPointValue(post.bounty.points), pointName: resolvedPointName })}</span>
 
                 </>
               ) : null}
@@ -55,9 +57,9 @@ export function PostCardList({ posts, pointName = "积分", compact = false, sho
             </PostListLink>
             {compact ? null : <p className="mt-3 text-sm leading-7 text-muted-foreground">{post.excerpt}</p>}
             <div className={`${compact ? "mt-3" : "mt-4"} flex flex-wrap items-center gap-4 text-sm text-muted-foreground`}>
-              <span className="flex items-center gap-1" title={`${formatNumber(post.stats.comments)} 回复`}><MessageCircle className="h-4 w-4" />{formatCompactNumber(post.stats.comments)}</span>
-              <span className="flex items-center gap-1" title={`${formatNumber(post.stats.likes)} 点赞`}><ThumbsUp className="h-4 w-4" />{formatCompactNumber(post.stats.likes)}</span>
-              <span className="flex items-center gap-1" title={`${formatNumber(post.stats.views)} 浏览`}><Eye className="h-4 w-4" />{formatCompactNumber(post.stats.views)}</span>
+              <span className="flex items-center gap-1" title={t("post.replyCount", { count: formatNumber(post.stats.comments) })}><MessageCircle className="h-4 w-4" />{formatCompactNumber(post.stats.comments)}</span>
+              <span className="flex items-center gap-1" title={t("post.likeCountTitle", { count: formatNumber(post.stats.likes) })}><ThumbsUp className="h-4 w-4" />{formatCompactNumber(post.stats.likes)}</span>
+              <span className="flex items-center gap-1" title={t("post.viewCountTitle", { count: formatNumber(post.stats.views) })}><Eye className="h-4 w-4" />{formatCompactNumber(post.stats.views)}</span>
             </div>
           </div>
         )

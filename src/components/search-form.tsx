@@ -4,6 +4,7 @@ import Link from "next/link"
 import { Search } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { useTranslations } from "next-intl"
 
 import { ExternalSearchOptions } from "@/components/external-search-options"
 import { LevelIcon } from "@/components/level-icon"
@@ -43,6 +44,7 @@ export function SearchForm({
   onNavigate,
   onExternalSearchSelect,
 }: SearchFormProps) {
+  const t = useTranslations("community")
   const router = useRouter()
   const searchParams = useSearchParams()
   const desktopAppsMenuRef = useRef<HTMLDivElement | null>(null)
@@ -141,13 +143,13 @@ export function SearchForm({
                   }}
                   aria-expanded={desktopAppsMenuOpen}
                   aria-haspopup="menu"
-                  aria-label="打开应用菜单"
+                  aria-label={t("search.appMenuAria")}
                 >
                   <HeaderAppTriggerIcon name={appIconName} className="h-4 w-4" />
                 </button>
                 {desktopAppsMenuOpen ? (
                   <div className="absolute left-0 top-[calc(100%+10px)] w-64 rounded-2xl border border-border bg-background p-2 shadow-2xl">
-                    <div className="px-3 pb-2 pt-1 text-xs font-medium text-muted-foreground">应用入口</div>
+                    <div className="px-3 pb-2 pt-1 text-xs font-medium text-muted-foreground">{t("search.appEntries")}</div>
                     <div className="grid gap-1">
                       {appLinks.map((item) => {
                         const isExternal = /^https?:\/\//i.test(item.href)
@@ -192,7 +194,7 @@ export function SearchForm({
               value={keyword}
               onChange={(event) => handleKeywordChange(event.target.value)}
               className={`h-9 w-full rounded-full border border-border bg-muted/50 py-2 pr-4 text-sm focus:outline-hidden focus:ring-primary ${hasDesktopApps ? "pl-16" : "pl-10"}`}
-              placeholder={searchEnabled ? "搜索帖子、用户、节点、标签..." : "输入关键词后选择 Google 或 Bing"}
+              placeholder={searchEnabled ? t("search.inputPlaceholder") : t("search.externalPlaceholder")}
               maxLength={50}
               type="search"
             />
@@ -205,12 +207,12 @@ export function SearchForm({
               value={keyword}
               onChange={(event) => handleKeywordChange(event.target.value)}
               className="w-full bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
-              placeholder={searchEnabled ? "搜索帖子、用户、节点、标签" : "输入关键词后选择 Google 或 Bing"}
+              placeholder={searchEnabled ? t("search.inputPlaceholder") : t("search.externalPlaceholder")}
               maxLength={50}
               type="search"
             />
             <button type="submit" className="shrink-0 rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted">
-              {searchEnabled ? "搜索" : "继续搜索"}
+              {searchEnabled ? t("common.search") : t("search.continue")}
             </button>
           </>
         )}
@@ -227,7 +229,7 @@ export function SearchForm({
                 : "absolute left-0 right-0 top-[calc(100%+12px)] z-20 rounded-xl border border-border bg-background p-3 shadow-soft")}
         >
           <div className={compact ? "px-3 pb-2 pt-1 text-xs font-medium text-muted-foreground" : "px-2 pb-3 text-xs font-medium text-muted-foreground"}>
-            站内搜索已关闭，请选择外部搜索引擎
+            {t("search.externalDisabledHint")}
           </div>
           <ExternalSearchOptions
             keyword={keyword}

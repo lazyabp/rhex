@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronLeft } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { AddonSurfaceClientRenderer } from "@/addons-host/client/addon-surface-client-renderer"
 import { SettingsSidebarNav, type SettingsNavItem } from "@/components/settings/settings-sidebar-nav"
@@ -38,23 +39,24 @@ export function SettingsShell({
   contentBefore,
   contentAfter,
 }: SettingsShellProps) {
+  const t = useTranslations("member")
   const router = useRouter()
   const searchParams = useSearchParams()
   const currentTab = searchParams.get("tab") ?? "profile"
   const mobileView = searchParams.get("mobile")
   const showMobileDetail = mobileView === "detail"
   const navItems: SettingsNavItem[] = [
-    { key: "profile", label: "基础设置", description: "维护基础资料、头像、邮箱与密码。" },
-    { key: "invite", label: "邀请中心", description: "查看邀请数据并管理邀请入口。" },
-    { key: "post-management", label: "帖子管理", description: "查看我的帖子、回复、收藏与点赞。" },
-    ...(boardApplicationEnabled ? [{ key: "board-applications", label: "节点申请", description: "申请新建节点并查看自己的审核记录。" }] : []),
-    { key: "level", label: "我的等级", description: "查看成长进度、升级条件与当前等级。" },
-    { key: "badges", label: "勋章中心", description: "查看已达成状态并手动领取勋章。" },
-    { key: "verifications", label: "账号认证", description: "提交个人认证、商家认证等身份申请。" },
-    { key: "points", label: `${pointName}明细`, description: `查看当前${pointName}余额与全部变动记录。` },
-    { key: "follows", label: "我的关注", description: "查看你关注的节点、用户、标签与帖子。" },
-    { key: "tasks", label: "任务中心", description: "查看新手任务、日常任务与挑战任务进度。", href: "/tasks" },
-    ...(oauthApplicationsVisible ? [{ key: "oauth-apps", label: "开发者应用", description: "管理 OAuth 与 Payment 应用密钥。" }] : []),
+    { key: "profile", label: t("nav.profile.label"), description: t("nav.profile.description") },
+    { key: "invite", label: t("nav.invite.label"), description: t("nav.invite.description") },
+    { key: "post-management", label: t("nav.posts.label"), description: t("nav.posts.description") },
+    ...(boardApplicationEnabled ? [{ key: "board-applications", label: t("nav.boardApplications.label"), description: t("nav.boardApplications.description") }] : []),
+    { key: "level", label: t("nav.level.label"), description: t("nav.level.description") },
+    { key: "badges", label: t("nav.badges.label"), description: t("nav.badges.description") },
+    { key: "verifications", label: t("nav.verifications.label"), description: t("nav.verifications.description") },
+    { key: "points", label: t("nav.points.label", { pointName }), description: t("nav.points.description", { pointName }) },
+    { key: "follows", label: t("nav.follows.label"), description: t("nav.follows.description") },
+    { key: "tasks", label: t("nav.tasks.label"), description: t("nav.tasks.description"), href: "/tasks" },
+    ...(oauthApplicationsVisible ? [{ key: "oauth-apps", label: t("nav.oauthApps.label"), description: t("nav.oauthApps.description") }] : []),
   ] satisfies SettingsNavItem[]
   const currentItem = navItems.find((item) => item.key === currentTab) ?? navItems[0]
 
@@ -91,7 +93,7 @@ export function SettingsShell({
                   onClick={() => router.push(`/settings?tab=${currentItem.key}`)}
                 >
                   <ChevronLeft className="mr-1 h-4 w-4" />
-                  设置
+                  {t("backToSettings")}
                 </Button>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{currentItem.label}</p>
@@ -109,7 +111,7 @@ export function SettingsShell({
 
             <SettingsSidebarNav
               items={navItems}
-              title="Settings"
+              title={t("settings")}
               showDescriptions
               buildHref={(item) => `/settings?tab=${item.key}&mobile=detail`}
               className="p-3 mt-2"

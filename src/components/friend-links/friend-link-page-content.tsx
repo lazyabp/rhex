@@ -1,5 +1,6 @@
 import Image from "next/image"
 import Link from "next/link"
+import { getTranslations } from "next-intl/server"
 import { ArrowUpRight, Link2, ShieldCheck, Sparkles } from "lucide-react"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
@@ -12,7 +13,8 @@ interface FriendLinkPageContentProps {
   applicationEnabled: boolean
 }
 
-export function FriendLinkPageContent({ links, announcement, applicationEnabled }: FriendLinkPageContentProps) {
+export async function FriendLinkPageContent({ links, announcement, applicationEnabled }: FriendLinkPageContentProps) {
+  const t = await getTranslations("publicPages")
   const uniqueHostCount = new Set(links.map((link) => getDisplayHost(link.url))).size
 
   return (
@@ -26,20 +28,20 @@ export function FriendLinkPageContent({ links, announcement, applicationEnabled 
                 <Link2 className="h-5 w-5" />
               </div>
               <Link href="/" className="inline-flex shrink-0 items-center justify-center rounded-full border border-border bg-background/80 px-4 py-2 text-sm text-muted-foreground transition hover:bg-background hover:text-foreground">
-                返回首页
+                {t("friendLinks.backHome")}
               </Link>
             </div>
 
             <div className="mt-5 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">友情链接</h1>
+                  <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("friendLinks.title")}</h1>
 
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <MetaChip icon={ShieldCheck} label="已收录" value={`${links.length} 个站点`} />
-                  <MetaChip icon={Sparkles} label="独立域名" value={`${uniqueHostCount} 个`} />
-                  <MetaChip icon={Link2} label="申请入口" value={applicationEnabled ? "开放中" : "暂未开放"} highlighted={applicationEnabled} />
+                  <MetaChip icon={ShieldCheck} label={t("friendLinks.included")} value={t("friendLinks.siteCount", { count: links.length })} />
+                  <MetaChip icon={Sparkles} label={t("friendLinks.independentDomains")} value={t("friendLinks.domainCount", { count: String(uniqueHostCount) })} />
+                  <MetaChip icon={Link2} label={t("friendLinks.applicationEntry")} value={applicationEnabled ? t("friendLinks.open") : t("friendLinks.unavailable")} highlighted={applicationEnabled} />
                 </div>
               </div>
 
@@ -58,23 +60,23 @@ export function FriendLinkPageContent({ links, announcement, applicationEnabled 
           <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-sky-500" />
-              <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-muted-foreground">申请说明</h2>
+              <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-muted-foreground">{t("friendLinks.applicationInstructions")}</h2>
             </div>
             <p className="mt-4 whitespace-pre-line text-sm leading-7 text-muted-foreground">{announcement}</p>
             <div className="mt-4 space-y-2 rounded-xl border border-border bg-background/70 p-4 text-xs leading-6 text-muted-foreground">
-              <p>提交前请先确认站点链接可访问，并建议提供清晰的 LOGO 图片地址。</p>
-              <p>请填写已放置本站链接的页面地址，系统会自动抓取检测；命中后将直接通过，否则进入人工审核。</p>
-              <p>系统会自动拦截重复链接；审核通过后才会出现在友情链接目录中。</p>
-              <p>{applicationEnabled ? "当前站点已开放友情链接申请入口。" : "当前站点暂未开放友情链接申请入口。"}</p>
+              <p>{t("friendLinks.checkSiteAccess")}</p>
+              <p>{t("friendLinks.verifyLinkPlacement")}</p>
+              <p>{t("friendLinks.duplicateLinkCheck")}</p>
+              <p>{applicationEnabled ? t("friendLinks.applicationOpen") : t("friendLinks.applicationClosed")}</p>
             </div>
           </section>
 
           <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
             <div className="flex flex-col gap-2 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h2 className="text-lg font-semibold">友链目录</h2>
+                <h2 className="text-lg font-semibold">{t("friendLinks.directory")}</h2>
               </div>
-              <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">{links.length} Links</p>
+              <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">{t("friendLinks.links", { count: links.length })}</p>
             </div>
 
             {links.length > 0 ? (
@@ -85,7 +87,7 @@ export function FriendLinkPageContent({ links, announcement, applicationEnabled 
               </div>
             ) : (
               <div className="mt-4 rounded-xl border border-dashed border-border bg-background/70 px-4 py-8 text-center text-sm leading-7 text-muted-foreground">
-                当前还没有已审核通过的友情链接。
+                {t("friendLinks.emptyDirectory")}
               </div>
             )}
           </section>

@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { useTranslations } from "next-intl"
 
 import { ForumFeedView } from "@/components/forum/forum-feed-view"
 import type { FeedSort } from "@/lib/forum-feed"
@@ -37,6 +38,7 @@ function InfiniteForumFeedContent({
   listDisplayMode,
   postLinkDisplayMode = "SLUG",
 }: InfiniteForumFeedProps) {
+  const t = useTranslations("community")
   const [items, setItems] = useState(initialItems)
   const [hasNextPage, setHasNextPage] = useState(initialHasNextPage)
   const [isLoading, setIsLoading] = useState(false)
@@ -65,7 +67,7 @@ function InfiniteForumFeedContent({
       const result = await response.json().catch(() => null) as { data?: FeedApiPayload; message?: string } | null
 
       if (!response.ok || !result?.data) {
-        setError(result?.message || "加载更多帖子失败")
+        setError(result?.message || t("feed.loadMoreFailed"))
         return
       }
 
@@ -81,12 +83,12 @@ function InfiniteForumFeedContent({
       hasNextPageRef.current = nextHasNextPage
       setHasNextPage(nextHasNextPage)
     } catch {
-      setError("加载更多帖子失败")
+      setError(t("feed.loadMoreFailed"))
     } finally {
       isLoadingRef.current = false
       setIsLoading(false)
     }
-  }, [currentSort])
+  }, [currentSort, t])
 
   useEffect(() => {
     if (!hasNextPage || !sentinelRef.current) {
@@ -115,7 +117,7 @@ function InfiniteForumFeedContent({
         <div className="flex flex-col items-center gap-3 py-4">
           <div ref={sentinelRef} className="h-1 w-full" aria-hidden="true" />
           <button type="button" onClick={() => void loadMore()} disabled={isLoading} className="rounded-full border border-border bg-card px-4 py-2 text-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60">
-            {isLoading ? "加载中..." : "继续加载"}
+            {isLoading ? t("feed.loading") : t("feed.loadMore")}
           </button>
         </div>
       ) : null}

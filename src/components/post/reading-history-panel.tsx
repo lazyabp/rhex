@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { ArrowRight, Clock3, Eraser, History } from "lucide-react"
 import { type ReactNode, useMemo, useSyncExternalStore } from "react"
+import { useTranslations } from "next-intl"
 
 import { AddonSurfaceClientRenderer } from "@/addons-host/client/addon-surface-client-renderer"
 import { Button } from "@/components/ui/rbutton"
@@ -50,7 +51,7 @@ export function ReadingHistoryPanel({
   emptyDescription,
   limit,
   moreHref,
-  moreLabel = "更多",
+  moreLabel,
   showOnlyToday = false,
   showClearButton = false,
   requireLoggedIn = false,
@@ -59,6 +60,8 @@ export function ReadingHistoryPanel({
   stabilizeLayoutOnHydration = false,
   className,
 }: ReadingHistoryPanelProps) {
+  const t = useTranslations("member")
+  const resolvedMoreLabel = moreLabel ?? t("readingHistory.more")
   const hydrated = useSyncExternalStore(
     () => () => undefined,
     () => true,
@@ -110,9 +113,9 @@ export function ReadingHistoryPanel({
     return null
   }
 
-  const panelTitle = title ?? (showOnlyToday ? "今日访问" : "足迹")
-  const resolvedEmptyTitle = emptyTitle ?? (showOnlyToday ? "今天还没有访问记录" : "还没有浏览记录")
-  const resolvedEmptyDescription = emptyDescription ?? "打开帖子后会自动写入本地，用于侧边栏和足迹页展示。"
+  const panelTitle = title ?? (showOnlyToday ? t("readingHistory.today") : t("readingHistory.history"))
+  const resolvedEmptyTitle = emptyTitle ?? (showOnlyToday ? t("readingHistory.emptyToday") : t("readingHistory.emptyHistory"))
+  const resolvedEmptyDescription = emptyDescription ?? t("readingHistory.emptyDescription")
   const panelIcon = showOnlyToday ? Clock3 : History
   const Icon = panelIcon
 
@@ -125,7 +128,7 @@ export function ReadingHistoryPanel({
           cardClassName,
           entries,
           moreHref,
-          moreLabel,
+          moreLabel: resolvedMoreLabel,
           panelTitle,
           showClearButton,
           showOnlyToday,
@@ -149,7 +152,7 @@ export function ReadingHistoryPanel({
                     <h3 className={cn("truncate font-semibold", variant === "page" ? "text-base" : "text-sm")}>{panelTitle}</h3>
                     {!showOnlyToday && snapshot.length > 0 ? <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground">{snapshot.length}</span> : null}
                   </div>
-                  {variant === "page" ? <p className="mt-0.5 text-xs text-muted-foreground">数据保存在当前浏览器本地，最多保留 2000 条。</p> : null}
+                  {variant === "page" ? <p className="mt-0.5 text-xs text-muted-foreground">{t("readingHistory.localRetention")}</p> : null}
                 </div>
               </div>
 
@@ -163,12 +166,12 @@ export function ReadingHistoryPanel({
                     disabled={snapshot.length === 0}
                   >
                     <Eraser className="mr-1 h-3.5 w-3.5" />
-                    清空
+                    {t("readingHistory.clear")}
                   </Button>
                 ) : null}
                 {moreHref ? (
                   <Link href={moreHref} className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-                    {moreLabel}
+                    {resolvedMoreLabel}
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 ) : null}
@@ -199,6 +202,7 @@ export function ReadingHistoryPanel({
 }
 
 function HistoryRow({ entry, variant }: { entry: ReadingHistoryEntry; variant: ReadingHistoryPanelVariant }) {
+  const t = useTranslations("member")
   const createdAtText = entry.postCreatedAt ? formatDateTime(entry.postCreatedAt) : null
   const viewedAtText = formatDateTime(entry.viewedAt)
   const viewedRelativeText = formatRelativeTime(entry.viewedAt)
@@ -228,15 +232,15 @@ function HistoryRow({ entry, variant }: { entry: ReadingHistoryEntry; variant: R
                 <span className="truncate">{entry.boardName}</span>
               </span>
             ) : null}
-            <Tooltip content={`浏览于 ${viewedAtText}`}>
+            <Tooltip content={t("readingHistory.viewedAt", { date: viewedAtText })}>
               <span className="inline-flex items-center gap-1">
                 <Clock3 className="h-3 w-3" />
                 <span>{viewedRelativeText}</span>
               </span>
             </Tooltip>
             {variant === "page" && createdAtText ? (
-              <Tooltip content={`发帖于 ${createdAtText}`}>
-                <span className="truncate">发帖 {createdAtText}</span>
+              <Tooltip content={t("readingHistory.postedAt", { date: createdAtText })}>
+                <span className="truncate">{t("readingHistory.posted", { date: createdAtText })}</span>
               </Tooltip>
             ) : null}
           </div>

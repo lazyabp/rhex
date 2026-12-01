@@ -1,5 +1,7 @@
 "use client"
 
+import { useTranslations } from "next-intl"
+
 import { useCurrentUser } from "@/components/current-user-provider"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SidebarUserCard, type SidebarUserCardData } from "@/components/user/sidebar-user-card"
@@ -65,11 +67,13 @@ function resolveCheckInReward(user: NonNullable<ReturnType<typeof useCurrentUser
 }
 
 function HomeSidebarCurrentUserCardSkeleton() {
+  const t = useTranslations("homeSidebar")
+
   return (
     <div
       className="mobile-sidebar-section overflow-hidden rounded-xl border border-border bg-card shadow-xs shadow-black/5 dark:shadow-black/30"
       aria-busy="true"
-      aria-label="正在加载用户信息"
+      aria-label={t("loadingUser")}
     >
       <div className="sidebar-user-card-header p-4">
         <div className="flex items-start justify-between gap-3">

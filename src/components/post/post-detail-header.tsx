@@ -20,6 +20,7 @@ import {
 } from "@/components/user/user-verification-badge"
 import { VipNameTooltip } from "@/components/vip/vip-name-tooltip"
 import { cn } from "@/lib/utils"
+import { useTranslations } from "next-intl"
 import { getVipNameClass } from "@/lib/vip-status"
 
 interface PostDetailHeaderProps {
@@ -108,6 +109,7 @@ function PostStateBadges({
   isPinned: boolean
   isFeatured: boolean
 }) {
+  const t = useTranslations("community")
   if (type === "NORMAL" && (!status || status === "NORMAL") && !isPinned && !isFeatured) {
     return null
   }
@@ -118,12 +120,12 @@ function PostStateBadges({
       <PostStatusBadge status={status} label={statusLabel} reviewNote={reviewNote} compact />
       {isPinned ? (
         <span className="rounded-full bg-orange-100 px-1.5 py-0.5 text-[10px] text-orange-700 dark:bg-orange-500/15 dark:text-orange-200 sm:px-2 sm:text-[11px]">
-          置顶
+          {t("common.pinned")}
         </span>
       ) : null}
       {isFeatured ? (
         <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200 sm:px-2 sm:text-[11px]">
-          精华
+          {t("common.featured")}
         </span>
       ) : null}
     </div>
@@ -151,6 +153,7 @@ function ZoneBoardsDropdown({
   boards: PostDetailHeaderZoneBoards
   activeBoardSlug?: string
 }) {
+  const t = useTranslations("community")
   return (
     <div className="group/zone relative inline-flex items-center">
       <Link
@@ -163,7 +166,7 @@ function ZoneBoardsDropdown({
       <div className="pointer-events-none invisible absolute left-0 top-full z-20 w-72 translate-y-1 pt-2 opacity-0 transition-all duration-150 group-hover/zone:pointer-events-auto group-hover/zone:visible group-hover/zone:translate-y-0 group-hover/zone:opacity-100 group-focus-within/zone:pointer-events-auto group-focus-within/zone:visible group-focus-within/zone:translate-y-0 group-focus-within/zone:opacity-100">
         <div className="rounded-2xl border border-border/70 bg-background/95 p-2 shadow-xl backdrop-blur-md">
           <div className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            {zone.name} 节点
+            {t("post.zoneNodes", { zone: zone.name })}
           </div>
           <div className="mt-1 space-y-1">
             {boards.map((board) => (
@@ -185,7 +188,7 @@ function ZoneBoardsDropdown({
                 </span>
                 {typeof board.count === "number" ? (
                   <span className="shrink-0 text-[11px] text-muted-foreground">
-                    帖 {board.count}
+                            {t("post.zonePostCount", { count: String(board.count) })}
                   </span>
                 ) : null}
               </Link>
@@ -399,6 +402,7 @@ export function PostDetailHeader({
   zone,
   zoneBoards = [],
 }: PostDetailHeaderProps) {
+  const t = useTranslations("community")
   const authorHref = `/users/${post.authorUsername ?? post.author}`
   const boardHref = `/boards/${post.boardSlug}`
   const authorNameClassName = post.authorIsVip
@@ -443,7 +447,7 @@ export function PostDetailHeader({
                   href="/"
                   className="rounded-md px-1 py-0.5 transition-colors hover:bg-accent/60 hover:text-foreground"
                 >
-                  首页
+                  {t("home.latest")}
                 </Link>
                 <ChevronRight className="h-3.5 w-3.5 opacity-50" />
                 {zone ? (

@@ -1,20 +1,9 @@
 "use client"
 
 import dynamic from "next/dynamic"
+import { useTranslations } from "next-intl"
 
 import { cn } from "@/lib/utils"
-
-const DinoGame = dynamic(
-  () => import("@/components/auth/dino-game").then((module) => module.DinoGame),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="auth-dino-card">
-        <div className="auth-dino-status">游戏加载中...</div>
-      </div>
-    ),
-  },
-)
 
 const TrueFocus = dynamic(() => import("@/components/TrueFocus"), {
   ssr: false,
@@ -24,6 +13,23 @@ const TrueFocus = dynamic(() => import("@/components/TrueFocus"), {
     </div>
   ),
 })
+
+function DinoLoading() {
+  const t = useTranslations("auth")
+  return (
+    <div className="auth-dino-card">
+      <div className="auth-dino-status">{t("dino.loading")}</div>
+    </div>
+  )
+}
+
+const DinoGame = dynamic(
+  () => import("@/components/auth/dino-game").then((module) => module.DinoGame),
+  {
+    ssr: false,
+    loading: () => <DinoLoading />,
+  },
+)
 
 interface AuthShowcaseProps {
   className?: string

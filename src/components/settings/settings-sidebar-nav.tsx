@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronRight } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { cn } from "@/lib/utils"
 
@@ -23,12 +24,13 @@ interface SettingsSidebarNavProps {
 
 export function SettingsSidebarNav({
   items,
-  title = "Account",
+  title,
   showDescriptions = false,
   onItemSelect,
   buildHref,
   className,
 }: SettingsSidebarNavProps) {
+  const t = useTranslations("member")
   const router = useRouter()
   const searchParams = useSearchParams()
   const currentTab = searchParams.get("tab") ?? items[0]?.key ?? "profile"
@@ -36,7 +38,7 @@ export function SettingsSidebarNav({
   return (
     <nav className={cn("rounded-xl border border-border bg-card p-2.5 shadow-soft", className)}>
       <div className="mb-2 px-2.5 pt-1.5">
-        <p className="text-[11px] uppercase tracking-[0.22em] text-muted-foreground">{title}</p>
+        <p className="text-[11px] uppercase tracking-[0.22em] text-muted-foreground">{title ?? t("account")}</p>
       </div>
       <div className="space-y-1">
 

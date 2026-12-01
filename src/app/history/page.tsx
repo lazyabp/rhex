@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getTranslations } from "next-intl/server"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { ReadingHistoryPanel } from "@/components/post/reading-history-panel"
@@ -7,14 +8,16 @@ import { getSiteSettings } from "@/lib/site-settings"
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings()
+  const t = await getTranslations("community")
 
   return {
-    title: `${settings.siteName} - 足迹`,
-    description: "查看当前浏览器保存的本地阅读记录与今日访问。",
+    title: `${settings.siteName} - ${t("history.title")}`,
+    description: t("history.metadataDescription"),
   }
 }
 
-export default function ReadingHistoryPage() {
+export default async function ReadingHistoryPage() {
+  const t = await getTranslations("community")
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
@@ -28,9 +31,9 @@ export default function ReadingHistoryPage() {
               surface="history.panel"
               beforeContent={<AddonSlotRenderer slot="history.panel.before" />}
               afterContent={<AddonSlotRenderer slot="history.panel.after" />}
-              title="足迹"
+              title={t("history.title")}
               showClearButton
-              emptyDescription="打开帖子详情后会自动写入当前浏览器本地，可用于今日访问和阅读记录扩展。"
+              emptyDescription={t("history.emptyDescription")}
             />
           </div>
         </AddonSurfaceRenderer>

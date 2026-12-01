@@ -24,6 +24,7 @@ import { buildLoginHrefWithRedirect, getCurrentBrowserAuthRedirectTarget } from 
 import { getPublicUidLabel } from "@/lib/user-presentation"
 import { cn } from "@/lib/utils"
 import { getVipLevel, isVipActive } from "@/lib/vip-status"
+import { useTranslations } from "next-intl"
 
 interface HeaderUserActionsProps {
   user?: (CurrentUserClient & { canAccessAdmin?: boolean }) | null
@@ -63,15 +64,16 @@ function HeaderUnreadBadge({ count, className }: { count: number; className?: st
 }
 
 function HeaderUserActionsSkeleton({ messageEnabled }: { messageEnabled: boolean }) {
+  const t = useTranslations("global")
   return (
     <>
-      <div className="flex items-center gap-1 sm:hidden" aria-busy="true" aria-label="正在加载用户信息">
+      <div className="flex items-center gap-1 sm:hidden" aria-busy="true" aria-label={t("header.loadingUser")}>
         <Skeleton className="size-8 rounded-md" />
         {messageEnabled ? <Skeleton className="size-8 rounded-md" /> : null}
         <Skeleton className="size-8 rounded-md" />
       </div>
 
-      <div className="hidden items-center gap-1.5 sm:flex" aria-busy="true" aria-label="正在加载用户信息">
+      <div className="hidden items-center gap-1.5 sm:flex" aria-busy="true" aria-label={t("header.loadingUser")}>
         <Skeleton className="size-8 rounded-md" />
         {messageEnabled ? <Skeleton className="h-8 w-12 rounded-md" /> : null}
         <Skeleton className="size-8 rounded-full" />
@@ -97,6 +99,7 @@ function UserMenuContent({
   onLogout: () => Promise<void>
   className?: string
 }) {
+  const t = useTranslations("global")
   const userDisplayName = user.displayName ?? user.nickname ?? user.username
   const publicUidLabel = getPublicUidLabel(user)
   const resolveSettingsHref = buildSettingsHref ?? ((tab?: UserMenuSettingsTab) => (tab ? `/settings?tab=${tab}` : "/settings"))
@@ -119,39 +122,39 @@ function UserMenuContent({
       <DropdownMenuGroup>
         <DropdownMenuItem render={<Link href={`/users/${user.username}`} />}>
           <User />
-          个人主页
+          {t("header.profile")}
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link href={resolveSettingsHref("level")} />}>
           <TrendingUp />
-          我的等级
+          {t("header.level")}
         </DropdownMenuItem>
 
         <DropdownMenuItem render={<Link href={resolveSettingsHref("points")} />}>
           <Wallet />
-          积分明细
-          <DropdownMenuShortcut>账单</DropdownMenuShortcut>
+          {t("header.points")}
+          <DropdownMenuShortcut>{t("header.bill")}</DropdownMenuShortcut>
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
         <DropdownMenuItem render={<Link href={resolveSettingsHref()} />}>
           <Settings />
-          设置
+          {t("header.settings")}
         </DropdownMenuItem>
         {includeVip ? (
           <DropdownMenuItem render={<Link href="/vip" />}>
             <Gem />
-            VIP
+            {t("header.vip")}
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuItem render={<Link href={resolveSettingsHref("badges")} />}>
           <Medal />
-          勋章
+          {t("header.badges")}
         </DropdownMenuItem>
         {includeAdminEntry ? (
           <DropdownMenuItem render={<Link href="/admin" />}>
             <LayoutDashboard />
-            后台
+            {t("header.admin")}
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuGroup>
@@ -164,7 +167,7 @@ function UserMenuContent({
           }}
         >
           <LogOut />
-          退出
+          {t("header.logout")}
         </DropdownMenuItem>
       </DropdownMenuGroup>
     </DropdownMenuContent>
@@ -172,6 +175,7 @@ function UserMenuContent({
 }
 
 export function HeaderUserActions({ user: userOverride, messageEnabled = true }: HeaderUserActionsProps = {}) {
+  const t = useTranslations("global")
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -213,7 +217,7 @@ export function HeaderUserActions({ user: userOverride, messageEnabled = true }:
     return (
       <>
         <Link href={loginHref} className="block sm:hidden">
-          <Button variant="ghost" size="icon" className="size-8 rounded-md">
+          <Button variant="ghost" size="icon" className="size-8 rounded-md" aria-label={t("header.login")}>
             <User className="h-4 w-4" />
           </Button>
         </Link>
@@ -222,13 +226,13 @@ export function HeaderUserActions({ user: userOverride, messageEnabled = true }:
             href="/register"
             className="rounded-full px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            注册
+            {t("header.register")}
           </Link>
           <Link
             href={loginHref}
             className="rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
           >
-            登录
+            {t("header.login")}
           </Link>
         </div>
       </>
@@ -247,7 +251,7 @@ export function HeaderUserActions({ user: userOverride, messageEnabled = true }:
 
         {messageEnabled ? (
           <Link href="/messages" className="relative">
-            <Button variant="ghost" size="icon" className="size-8 rounded-md">
+            <Button variant="ghost" size="icon" className="size-8 rounded-md" aria-label={t("header.messages")}>
               <MessageSquareMore className={unreadMessageCount > 0 ? "h-4 w-4 text-rose-600 dark:text-rose-300" : "h-4 w-4"} />
             </Button>
             <HeaderUnreadBadge count={unreadMessageCount} className="right-0.5 top-0.5" />
@@ -256,7 +260,7 @@ export function HeaderUserActions({ user: userOverride, messageEnabled = true }:
 
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button variant="ghost" className="h-8 rounded-md px-1.5" aria-label="打开用户菜单" />}
+            render={<Button variant="ghost" className="h-8 rounded-md px-1.5" aria-label={t("header.openUserMenu")} />}
           >
             <UserAvatar name={userDisplayName} avatarPath={user.avatarPath} size="sm" isVip={vipActive} vipLevel={vipLevel} />
           </DropdownMenuTrigger>
@@ -276,7 +280,7 @@ export function HeaderUserActions({ user: userOverride, messageEnabled = true }:
 
         {messageEnabled ? (
           <Link href="/messages" className="relative">
-            <Button variant="ghost" className="h-8 rounded-md px-3 gap-1.5">
+            <Button variant="ghost" className="h-8 rounded-md px-3 gap-1.5" aria-label={t("header.messages")}>
               <MessageSquareMore className={unreadMessageCount > 0 ? "h-4 w-4 text-rose-600 dark:text-rose-300" : "h-4 w-4"} />
             </Button>
             <HeaderUnreadBadge count={unreadMessageCount} className="right-1 top-0.5" />
@@ -288,7 +292,7 @@ export function HeaderUserActions({ user: userOverride, messageEnabled = true }:
   
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button variant="ghost" size="icon" className="size-8 rounded-md p-0" aria-label="打开用户菜单" />}
+            render={<Button variant="ghost" size="icon" className="size-8 rounded-md p-0" aria-label={t("header.openUserMenu")} />}
           >
             <UserAvatar name={userDisplayName} avatarPath={user.avatarPath} size="sm" isVip={vipActive} vipLevel={vipLevel} />
           </DropdownMenuTrigger>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getTranslations } from "next-intl/server"
 import Link from "next/link"
 import { ArrowRight, Crown, ShieldCheck, Sparkles, TicketCheck } from "lucide-react"
 
@@ -23,80 +24,84 @@ import { cn } from "@/lib/utils"
 import { getVipLevel, getVipNameClass, isVipActive } from "@/lib/vip-status"
 import { getZones } from "@/lib/zones"
 
+type AccountTranslator = Awaited<ReturnType<typeof getTranslations<"account">>>
+
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings()
+  const t = await getTranslations("account")
 
   return {
-    title: `VIP - ${settings.siteName}`,
-    description: `查看 ${settings.siteName} 的 VIP 权益、会员等级说明与开通方式。`,
+    title: `${t("vip.title")} - ${settings.siteName}`,
+    description: t("vip.description"),
   }
 }
 
-function formatPointValue(value: number, pointName: string, suffix: string) {
-  return value > 0 ? `${formatCompactPointValue(value)} ${pointName}${suffix}` : `免费${suffix}`
+function formatPointValue(value: number, pointName: string, suffix: string, t: AccountTranslator) {
+  return value > 0 ? `${formatCompactPointValue(value)} ${pointName}${suffix}` : `${t("vip.free")}${suffix}`
 }
 
-const vipMilestones = (settings: Awaited<ReturnType<typeof getSiteSettings>>) => [
+const vipMilestones = (settings: Awaited<ReturnType<typeof getSiteSettings>>, t: AccountTranslator) => [
   {
     level: 1,
     title: "VIP 1",
-    label: "入门通行",
-    requirement: `使用 ${formatCompactPointValue(settings.vipMonthlyPrice)} ${settings.pointName} 购买月卡，生效 30 天`,
+    label: t("vip.entryLabel"),
+    requirement: t("vip.monthlyRequirement", { price: formatCompactPointValue(settings.vipMonthlyPrice), pointName: settings.pointName }),
     privileges: [
-      "访问 VIP 专属节点、帖子与回复区域",
-      `签到奖励：${settings.checkInVip1RewardText} ${settings.pointName} / 次`,
-      `补签价格：${formatPointValue(settings.checkInVip1MakeUpCardPrice, settings.pointName, " / 次")}`,
-      `修改昵称：${formatPointValue(settings.nicknameChangeVip1PointCost, settings.pointName, " / 次")}`,
-      `购买邀请码：${settings.inviteCodePurchaseEnabled ? formatPointValue(settings.inviteCodeVip1Price, settings.pointName, " / 个") : "未开启"}`,
-      `作者下线帖子：${formatPointValue(settings.postOfflineVip1Price, settings.pointName, " / 次")}`,
+      t("vip.vip1Content"),
+      `${t("vip.checkInReward")} ${settings.checkInVip1RewardText} ${settings.pointName}${t("vip.perTime")}`,
+      `${t("vip.makeUpPrice")}${formatPointValue(settings.checkInVip1MakeUpCardPrice, settings.pointName, t("vip.perTime"), t)}`,
+      `${t("vip.nicknameChange")}${formatPointValue(settings.nicknameChangeVip1PointCost, settings.pointName, t("vip.perTime"), t)}`,
+      `${t("vip.invitationPurchase")}${settings.inviteCodePurchaseEnabled ? formatPointValue(settings.inviteCodeVip1Price, settings.pointName, t("vip.perCount"), t) : t("vip.notEnabled")}`,
+      `${t("vip.postOffline")}${formatPointValue(settings.postOfflineVip1Price, settings.pointName, t("vip.perTime"), t)}`,
     ],
   },
   {
     level: 2,
     title: "VIP 2",
-    label: "进阶身份",
-    requirement: `使用 ${formatCompactPointValue(settings.vipQuarterlyPrice)} ${settings.pointName} 购买季卡，生效 90 天`,
+    label: t("vip.advancedLabel"),
+    requirement: t("vip.quarterlyRequirement", { price: formatCompactPointValue(settings.vipQuarterlyPrice), pointName: settings.pointName }),
     privileges: [
-      "包含 VIP1 全部权益，并可进入更高等级权限节点",
-      `签到奖励：${settings.checkInVip2RewardText} ${settings.pointName} / 次`,
-      `补签价格：${formatPointValue(settings.checkInVip2MakeUpCardPrice, settings.pointName, " / 次")}`,
-      `修改昵称：${formatPointValue(settings.nicknameChangeVip2PointCost, settings.pointName, " / 次")}`,
-      `购买邀请码：${settings.inviteCodePurchaseEnabled ? formatPointValue(settings.inviteCodeVip2Price, settings.pointName, " / 个") : "未开启"}`,
-      `作者下线帖子：${formatPointValue(settings.postOfflineVip2Price, settings.pointName, " / 次")}`,
+      t("vip.vip1Upgrade"),
+      `${t("vip.checkInReward")} ${settings.checkInVip2RewardText} ${settings.pointName}${t("vip.perTime")}`,
+      `${t("vip.makeUpPrice")}${formatPointValue(settings.checkInVip2MakeUpCardPrice, settings.pointName, t("vip.perTime"), t)}`,
+      `${t("vip.nicknameChange")}${formatPointValue(settings.nicknameChangeVip2PointCost, settings.pointName, t("vip.perTime"), t)}`,
+      `${t("vip.invitationPurchase")}${settings.inviteCodePurchaseEnabled ? formatPointValue(settings.inviteCodeVip2Price, settings.pointName, t("vip.perCount"), t) : t("vip.notEnabled")}`,
+      `${t("vip.postOffline")}${formatPointValue(settings.postOfflineVip2Price, settings.pointName, t("vip.perTime"), t)}`,
     ],
   },
   {
     level: 3,
     title: "VIP 3",
-    label: "年度尊享",
-    requirement: `使用 ${formatCompactPointValue(settings.vipYearlyPrice)} ${settings.pointName} 购买年卡，生效 365 天`,
+    label: t("vip.annualLabel"),
+    requirement: t("vip.yearlyRequirement", { price: formatCompactPointValue(settings.vipYearlyPrice), pointName: settings.pointName }),
     privileges: [
-      "包含 VIP1、VIP2 全部权益，并享受最高档位身份能力",
-      `签到奖励：${settings.checkInVip3RewardText} ${settings.pointName} / 次`,
-      `补签价格：${formatPointValue(settings.checkInVip3MakeUpCardPrice, settings.pointName, " / 次")}`,
-      `修改昵称：${formatPointValue(settings.nicknameChangeVip3PointCost, settings.pointName, " / 次")}`,
-      `购买邀请码：${settings.inviteCodePurchaseEnabled ? formatPointValue(settings.inviteCodeVip3Price, settings.pointName, " / 个") : "未开启"}`,
-      `作者下线帖子：${formatPointValue(settings.postOfflineVip3Price, settings.pointName, " / 次")}`,
+      t("vip.vip2Upgrade"),
+      `${t("vip.checkInReward")} ${settings.checkInVip3RewardText} ${settings.pointName}${t("vip.perTime")}`,
+      `${t("vip.makeUpPrice")}${formatPointValue(settings.checkInVip3MakeUpCardPrice, settings.pointName, t("vip.perTime"), t)}`,
+      `${t("vip.nicknameChange")}${formatPointValue(settings.nicknameChangeVip3PointCost, settings.pointName, t("vip.perTime"), t)}`,
+      `${t("vip.invitationPurchase")}${settings.inviteCodePurchaseEnabled ? formatPointValue(settings.inviteCodeVip3Price, settings.pointName, t("vip.perCount"), t) : t("vip.notEnabled")}`,
+      `${t("vip.postOffline")}${formatPointValue(settings.postOfflineVip3Price, settings.pointName, t("vip.perTime"), t)}`,
     ],
   },
 ]
 
 const quickBenefits = [
   {
-    title: "专属内容",
+    titleKey: "vip.exclusiveContent",
     icon: ShieldCheck,
   },
   {
-    title: "身份标识",
+    titleKey: "vip.identityBadge",
     icon: Crown,
   },
   {
-    title: "签到权益",
+    titleKey: "vip.checkInBenefits",
     icon: TicketCheck,
   },
-]
+] as const
 
 export default async function VipPage() {
+  const t = await getTranslations("account")
   const settingsPromise = getSiteSettings()
   const userPromise = getCurrentUser()
   const [user, settings, boards, zones, hotTopics, announcements] = await Promise.all([
@@ -113,10 +118,10 @@ export default async function VipPage() {
         vipExpiresAt: (user as { vipExpiresAt?: string | Date | null }).vipExpiresAt ?? null,
       }
     : null
-  const profileName = user ? ((user as { nickname?: string | null; username?: string }).nickname ?? (user as { username?: string }).username ?? "用户") : "用户"
+  const profileName = user ? ((user as { nickname?: string | null; username?: string }).nickname ?? (user as { username?: string }).username ?? t("users.user")) : t("users.user")
   const currentLevel = getVipLevel(vipUser)
   const vipActive = isVipActive(vipUser)
-  const milestones = vipMilestones(settings)
+  const milestones = vipMilestones(settings, t)
   const sidebarUser = await resolveSidebarUser(user, settings)
   const vipPageProps = { milestones, settings, user, vipUser }
   const vipMain = (
@@ -135,25 +140,25 @@ export default async function VipPage() {
                     </Badge>
                     {user && vipActive ? <VipBadge level={currentLevel} compact showIcon /> : null}
                   </div>
-                  <h1 className="mt-3 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">超级 VIP</h1>
+                  <h1 className="mt-3 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{t("vip.superVip")}</h1>
                 </div>
 
                 <div className="flex flex-col gap-3 lg:items-end">
                   {user ? (
                     <div className="flex flex-wrap items-center gap-2 rounded-full border border-border bg-background px-3 py-2 text-sm">
-                      <span className="text-muted-foreground">当前</span>
+                      <span className="text-muted-foreground">{t("vip.current")}</span>
                       <span className={`font-semibold ${getVipNameClass(vipActive, vipUser?.vipLevel, { emphasize: true, interactive: false })}`}>
                         {profileName}
                       </span>
                       <span className="text-muted-foreground">
-                        {vipActive && vipUser?.vipExpiresAt ? `到期 ${formatDateTime(vipUser.vipExpiresAt)}` : "未开通"}
+                        {vipActive && vipUser?.vipExpiresAt ? t("vip.expires", { date: formatDateTime(vipUser.vipExpiresAt) }) : t("vip.notActive")}
                       </span>
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-sm text-muted-foreground">登录后查看余额与续费状态</span>
+                      <span className="text-sm text-muted-foreground">{t("vip.loginHint")}</span>
                       <Link href={buildLoginHrefWithRedirect("/vip")} className={cn(buttonVariants({ size: "sm" }), "rounded-full px-3")}>
-                        登录查看
+                        {t("vip.loginAction")}
                         <ArrowRight data-icon="inline-end" />
                       </Link>
                     </div>
@@ -164,9 +169,9 @@ export default async function VipPage() {
                       const Icon = benefit.icon
 
                       return (
-                        <Badge key={benefit.title} variant="outline" className="h-7 rounded-full px-2.5 text-muted-foreground">
+                        <Badge key={benefit.titleKey} variant="outline" className="h-7 rounded-full px-2.5 text-muted-foreground">
                           <Icon data-icon="inline-start" />
-                          {benefit.title}
+                          {t(benefit.titleKey)}
                         </Badge>
                       )
                     })}
@@ -199,7 +204,7 @@ export default async function VipPage() {
         <section className="mt-6">
           <div>
             <div>
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">等级权益对照</h2>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">{t("vip.compare")}</h2>
             </div>
           </div>
           <div className="mt-4 grid gap-4 lg:grid-cols-3">

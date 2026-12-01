@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useState } from "react"
+import { useTranslations } from "next-intl"
 import { ChevronLeft, ChevronRight, ExternalLink, Pin } from "lucide-react"
 
 import { MarkdownContentClient as MarkdownContent } from "@/components/markdown-content-client"
@@ -16,6 +17,7 @@ interface HelpDocumentPageContentProps {
 }
 
 export function HelpDocumentPageContent({ items, activeItem, activeItemHtml }: HelpDocumentPageContentProps) {
+  const t = useTranslations("publicPages")
   const [navOpen, setNavOpen] = useState(true)
 
   return (
@@ -27,8 +29,8 @@ export function HelpDocumentPageContent({ items, activeItem, activeItemHtml }: H
               <div className="p-2">
                 <div className="mb-2 flex items-center justify-between gap-3 px-2 py-2">
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold tracking-[0.18em] text-muted-foreground">帮助文档</div>
-                    <div className="mt-1 text-[11px] text-muted-foreground">共 {items.length} 篇内容</div>
+                    <div className="text-xs font-semibold tracking-[0.18em] text-muted-foreground">{t("help.sidebarTitle")}</div>
+                    <div className="mt-1 text-[11px] text-muted-foreground">{t("help.documentCount", { count: items.length })}</div>
                   </div>
                   <Button
                     type="button"
@@ -37,7 +39,7 @@ export function HelpDocumentPageContent({ items, activeItem, activeItemHtml }: H
                     className="shrink-0 rounded-full px-3 text-xs"
                     onClick={() => setNavOpen(false)}
                   >
-                    收起
+                    {t("help.collapse")}
                     <ChevronLeft data-icon="inline-end" />
                   </Button>
                 </div>
@@ -65,7 +67,7 @@ export function HelpDocumentPageContent({ items, activeItem, activeItemHtml }: H
                     return <Link key={item.id} href={item.href} className={className}>{content}</Link>
                   })}
 
-                  {items.length === 0 ? <div className="rounded-[14px] border border-dashed border-border px-3 py-4 text-xs leading-6 text-muted-foreground">当前还没有已发布帮助文档。</div> : null}
+                  {items.length === 0 ? <div className="rounded-[14px] border border-dashed border-border px-3 py-4 text-xs leading-6 text-muted-foreground">{t("help.emptyList")}</div> : null}
                 </div>
               </div>
             </aside>
@@ -75,7 +77,7 @@ export function HelpDocumentPageContent({ items, activeItem, activeItemHtml }: H
             {!navOpen ? (
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-dashed border-border bg-muted/20 px-4 py-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold tracking-[0.16em] text-muted-foreground">帮助目录已收起</p>
+                  <p className="text-xs font-semibold tracking-[0.16em] text-muted-foreground">{t("help.collapsedTitle")}</p>
                 </div>
                 <Button
                   type="button"
@@ -84,7 +86,7 @@ export function HelpDocumentPageContent({ items, activeItem, activeItemHtml }: H
                   className="shrink-0 rounded-full px-3 text-xs"
                   onClick={() => setNavOpen(true)}
                 >
-                  展开目录
+                  {t("help.expand")}
                   <ChevronRight data-icon="inline-end" />
                 </Button>
               </div>
@@ -94,14 +96,14 @@ export function HelpDocumentPageContent({ items, activeItem, activeItemHtml }: H
                 <h2 style={{ color: activeItem.titleColor ?? undefined }} className={activeItem.titleBold ? "text-2xl font-semibold" : "text-2xl font-medium"}>
                   {activeItem.title}
                 </h2>
-                <MarkdownContent content={activeItem.content} html={activeItemHtml} emptyText="暂无帮助文档正文" className="markdown-body mt-4 max-w-none flex-1 text-sm prose prose-sm prose-p:my-3 prose-ul:my-3 prose-ol:my-3 prose-li:my-1" />
+                <MarkdownContent content={activeItem.content} html={activeItemHtml} emptyText={t("help.emptyDocument")} className="markdown-body mt-4 max-w-none flex-1 text-sm prose prose-sm prose-p:my-3 prose-ul:my-3 prose-ol:my-3 prose-li:my-1" />
                 <div className="mt-6 border-t border-border pt-3 text-xs text-muted-foreground">
-                  更新时间 {activeItem.publishedAtText}
+                  {t("help.updatedAt", { date: activeItem.publishedAtText })}
                 </div>
               </article>
             ) : (
               <div className="px-1 py-6 text-sm leading-7 text-muted-foreground">
-                当前没有可直接阅读的帮助正文文档。你仍然可以从左侧点击已配置的帮助链接。
+                {t("help.noReadableDocument")}
               </div>
             )}
           </div>

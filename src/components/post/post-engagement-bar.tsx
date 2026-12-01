@@ -16,6 +16,7 @@ import type { PostRedPacketSummary } from "@/lib/post-red-packets"
 import type { PostGiftRecentEventItem, PostGiftStatItem } from "@/db/post-gift-queries"
 import type { SiteTippingGiftItem } from "@/lib/site-settings"
 import { formatCompactNumber, formatNumber } from "@/lib/formatters"
+import { useTranslations } from "next-intl"
 
 
 
@@ -62,7 +63,8 @@ interface PostEngagementBarProps {
 const engagementToggleClassName = "h-auto min-w-0 rounded-full p-0 text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-transparent aria-pressed:text-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground"
 
 
-export function PostEngagementBar({ postId, postSlug, author, likeCount, favoriteCount = 0, initialLiked = false, initialFavored = false, canReport = false, reportLabel = "当前帖子", redPacket, tipping }: PostEngagementBarProps) {
+export function PostEngagementBar({ postId, postSlug, author, likeCount, favoriteCount = 0, initialLiked = false, initialFavored = false, canReport = false, reportLabel, redPacket, tipping }: PostEngagementBarProps) {
+  const t = useTranslations("community")
 
   const router = useRouter()
   const [likes, setLikes] = useState(likeCount)
@@ -85,8 +87,8 @@ export function PostEngagementBar({ postId, postSlug, author, likeCount, favorit
 
         if (!response.ok) {
           toast.error(
-            result.message ?? (type === "like" ? "点赞失败" : "收藏失败"),
-            type === "like" ? "帖子点赞失败" : "收藏失败",
+            result.message ?? (type === "like" ? t("post.likeFailed") : t("post.favoriteFailed")),
+            type === "like" ? t("post.postLikeFailed") : t("post.favoriteFailed"),
           )
           return
         }
@@ -97,8 +99,8 @@ export function PostEngagementBar({ postId, postSlug, author, likeCount, favorit
           setLikes((current) => current + (nextLiked ? 1 : -1))
           router.refresh()
           toast.success(
-            result.message ?? (nextLiked ? "点赞成功" : "已取消点赞"),
-            nextLiked ? "点赞成功" : "取消点赞成功",
+            result.message ?? (nextLiked ? t("post.likeSucceeded") : t("post.canceledLike")),
+            nextLiked ? t("post.likeSucceeded") : t("post.cancelLikeSucceeded"),
           )
           return
         }
@@ -108,8 +110,8 @@ export function PostEngagementBar({ postId, postSlug, author, likeCount, favorit
         setFavorites((current) => current + (nextFavored ? 1 : -1))
         router.refresh()
         toast.success(
-          result.message ?? (nextFavored ? "收藏成功" : "已取消收藏"),
-          nextFavored ? "收藏成功" : "取消收藏成功",
+          result.message ?? (nextFavored ? t("post.favoriteSucceeded") : t("post.canceledFavorite")),
+          nextFavored ? t("post.favoriteSucceeded") : t("post.cancelFavoriteSucceeded"),
         )
 
         if (nextFavored) {
@@ -118,8 +120,8 @@ export function PostEngagementBar({ postId, postSlug, author, likeCount, favorit
         }
       } catch (error) {
         toast.error(
-          error instanceof Error ? error.message : (type === "like" ? "点赞失败，请稍后重试" : "收藏失败，请稍后重试"),
-          type === "like" ? "帖子点赞失败" : "收藏失败",
+          error instanceof Error ? error.message : t(type === "like" ? "post.likeFailed" : "post.favoriteFailed"),
+          type === "like" ? t("post.postLikeFailed") : t("post.favoriteFailed"),
         )
       }
     })
@@ -160,26 +162,26 @@ export function PostEngagementBar({ postId, postSlug, author, likeCount, favorit
             <Toggle
               type="button"
               pressed={liked}
-              title={liked ? "取消点赞" : "点赞"}
-              aria-label={liked ? "取消点赞" : "点赞"}
+              title={liked ? t("post.cancelLike") : t("post.like")}
+              aria-label={liked ? t("post.cancelLike") : t("post.like")}
               className={engagementToggleClassName}
               onPressedChange={() => runAction("like")}
               disabled={isPending}
             >
               <ThumbsUp className="h-4 w-4" />
-              {likes > 0 ? <span className="tabular-nums" title={`${formatNumber(likes)} 点赞`}>{formatCompactNumber(likes)}</span> : null}
+              {likes > 0 ? <span className="tabular-nums" title={t("post.likeCountTitle", { count: formatNumber(likes) })}>{formatCompactNumber(likes)}</span> : null}
             </Toggle>
             <Toggle
               type="button"
               pressed={favored}
-              title={favored ? "管理收藏合集" : "收藏"}
-              aria-label={favored ? "管理收藏合集" : "收藏"}
+              title={favored ? t("post.manageFavorite") : t("post.favorite")}
+              aria-label={favored ? t("post.manageFavorite") : t("post.favorite")}
               className={engagementToggleClassName}
               onPressedChange={handleFavoriteButtonClick}
               disabled={isPending}
             >
               <Bookmark className="h-4 w-4" />
-              {favorites > 0 ? <span className="tabular-nums" title={`${formatNumber(favorites)} 收藏`}>{formatCompactNumber(favorites)}</span> : null}
+              {favorites > 0 ? <span className="tabular-nums" title={t("post.favoriteCountTitle", { count: formatNumber(favorites) })}>{formatCompactNumber(favorites)}</span> : null}
             </Toggle>
 
             {tipping?.enabled ? (
@@ -207,8 +209,8 @@ export function PostEngagementBar({ postId, postSlug, author, likeCount, favorit
               <ReportDialog
                 targetType="POST"
                 targetId={postId}
-                targetLabel={reportLabel}
-                buttonText="举报帖子"
+                targetLabel={reportLabel ?? t("post.reportCurrentPost")}
+                buttonText={t("post.reportPost")}
                 icon={<Flag className="h-4 w-4" />}
                 buttonClassName="h-auto p-0 text-muted-foreground hover:text-foreground"
               />

@@ -2,6 +2,7 @@
 
 import Image from "next/image"
 import Link from "next/link"
+import { useLocale, useTranslations } from "next-intl"
 import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 
@@ -52,15 +53,21 @@ interface PendingTopupOrderState {
 type WebRuntimeClientType = Extract<PaymentGatewayClientType, "WEB_DESKTOP" | "WEB_MOBILE">
 const TOPUP_PRIMARY_BUTTON_CLASS = "h-11 rounded-2xl bg-foreground px-5 text-background hover:bg-foreground/90"
 const TOPUP_INPUT_GROUP_CLASS = "h-11 rounded-2xl bg-background/80"
-const CRYPTO_NETWORK_LABELS: Record<PaymentGatewayCryptoPaymentDetails["networkCode"], string> = {
-  TRON_TRON20: "Tron（TRC20）",
-  ETHEREUM_ERC20: "Ethereum（ERC20）",
-  BSC_BEP20: "BNB Smart Chain（BEP20）",
-  POLYGON: "Polygon PoS",
-  SOLANA: "Solana",
+const CRYPTO_NETWORK_TRANSLATION_KEYS: Record<
+  PaymentGatewayCryptoPaymentDetails["networkCode"],
+  | "card.cryptoNetwork.TRON_TRON20"
+  | "card.cryptoNetwork.ETHEREUM_ERC20"
+  | "card.cryptoNetwork.BSC_BEP20"
+  | "card.cryptoNetwork.POLYGON"
+  | "card.cryptoNetwork.SOLANA"
+> = {
+  TRON_TRON20: "card.cryptoNetwork.TRON_TRON20",
+  ETHEREUM_ERC20: "card.cryptoNetwork.ETHEREUM_ERC20",
+  BSC_BEP20: "card.cryptoNetwork.BSC_BEP20",
+  POLYGON: "card.cryptoNetwork.POLYGON",
+  SOLANA: "card.cryptoNetwork.SOLANA",
 }
-
-function submitCheckoutForm(html: string) {
+function submitCheckoutForm(html: string, errorMessage: string) {
   const container = document.createElement("div")
   container.style.display = "none"
   container.innerHTML = html
@@ -69,7 +76,7 @@ function submitCheckoutForm(html: string) {
 
   if (!(form instanceof HTMLFormElement)) {
     container.remove()
-    throw new Error("支付表单生成失败")
+    throw new Error(errorMessage)
   }
 
   form.submit()
@@ -105,22 +112,30 @@ function isVisiblePaymentMethod(method: PaymentGatewayCheckoutMethodOption, runt
   return method.checkoutClientType === runtimeClientType
 }
 
-function compactPaymentMethodHint(method: PaymentGatewayCheckoutMethodOption) {
+type PaymentMethodHintKey =
+  | "card.methodHint.scan"
+  | "card.methodHint.mobileWeb"
+  | "card.methodHint.web"
+  | "card.methodHint.app"
+  | "card.methodHint.miniApp"
+  | "card.methodHint.payment"
+
+function compactPaymentMethodHint(method: PaymentGatewayCheckoutMethodOption, t: (key: PaymentMethodHintKey) => string) {
   if (method.presentationType === "QR_CODE") {
-    return "扫码"
+    return t("card.methodHint.scan")
   }
 
   switch (method.checkoutClientType) {
     case "WEB_MOBILE":
-      return "H5"
+      return t("card.methodHint.mobileWeb")
     case "WEB_DESKTOP":
-      return "网页"
+      return t("card.methodHint.web")
     case "APP":
-      return "App"
+      return t("card.methodHint.app")
     case "MINI_APP":
-      return "小程序"
+      return t("card.methodHint.miniApp")
     default:
-      return "支付"
+      return t("card.methodHint.payment")
   }
 }
 
@@ -158,35 +173,45 @@ export function PointsTopupCard({
   customMinAmountFen = 0,
   customMaxAmountFen = 0,
   customPointsPerYuan = 0,
-  heading = "积分充值",
+  heading,
   description = "",
   showStandaloneLink = false,
   standaloneHref = "/topup",
 }: PointsTopupCardProps) {
   const router = useRouter()
+  const locale = useLocale()
+  const t = useTranslations("payments")
   const [loadingId, setLoadingId] = useState("")
   const [pendingOrder, setPendingOrder] = useState<PendingTopupOrderState | null>(null)
   const [customAmountInput, setCustomAmountInput] = useState("")
   const [runtimeClientType] = useState<WebRuntimeClientType>(initialRuntimeClientType)
   const [selectedMethodId, setSelectedMethodId] = useState(() => paymentMethods[0]?.id ?? "")
 
-  const normalizedDescription = description.trim() || `选择一个充值套餐并确认支付方式，支付成功后 ${pointName} 会自动到账。若后台路由到扫码通道，会在当前页显示收款二维码。`
+  const normalizedDescription = description.trim() || t("card.defaultDescription", { pointName })
   const customAmountFen = useMemo(() => parseAmountInputToFen(customAmountInput), [customAmountInput])
   const customAmountRangeText = customAmountEnabled
-    ? `范围 ${formatAmountFen(customMinAmountFen)} - ${formatAmountFen(customMaxAmountFen)}，当前按 1 元 = ${formatCompactPointValue(customPointsPerYuan)} ${pointName} 换算。`
+    ? t("card.amountRange", {
+        minimum: formatAmountFen(customMinAmountFen),
+        maximum: formatAmountFen(customMaxAmountFen),
+        pointsPerYuan: formatCompactPointValue(customPointsPerYuan),
+        pointName,
+      })
     : ""
   const customAmountError = useMemo(() => {
     if (!customAmountEnabled || !customAmountInput.trim()) {
       return ""
     }
     if (customAmountFen === null) {
-      return "请输入正确的金额，最多支持两位小数。"
+      return t("card.invalidAmount")
     }
     if (customAmountFen < customMinAmountFen || customAmountFen > customMaxAmountFen) {
-      return `自定义金额必须在 ${formatAmountFen(customMinAmountFen)} 到 ${formatAmountFen(customMaxAmountFen)} 之间。`
+      return t("card.amountOutOfRange", {
+        minimum: formatAmountFen(customMinAmountFen),
+        maximum: formatAmountFen(customMaxAmountFen),
+      })
     }
     return ""
-  }, [customAmountEnabled, customAmountFen, customAmountInput, customMaxAmountFen, customMinAmountFen])
+  }, [customAmountEnabled, customAmountFen, customAmountInput, customMaxAmountFen, customMinAmountFen, t])
   const customPoints = useMemo(() => {
     if (!customAmountEnabled || customAmountFen === null || customAmountFen <= 0 || customAmountError) {
       return 0
@@ -244,7 +269,7 @@ export function PointsTopupCard({
         })
         const result = await response.json()
         if (!response.ok || !result?.data) {
-          throw new Error(result?.message ?? "充值订单状态获取失败")
+          throw new Error(t("card.orderStatusFailed"))
         }
 
         if (cancelled) {
@@ -254,7 +279,6 @@ export function PointsTopupCard({
         const nextData = result.data as {
           status: string
           fulfillmentStatus: string
-          lastErrorMessage: string | null
         }
 
         if (nextData.status === "PAID" && nextData.fulfillmentStatus === "SUCCEEDED") {
@@ -266,7 +290,7 @@ export function PointsTopupCard({
         if (["FAILED", "CLOSED", "REFUNDED"].includes(nextData.status) || nextData.fulfillmentStatus === "FAILED") {
           setPendingOrder((current) => current ? {
             ...current,
-            statusText: nextData.lastErrorMessage || "订单已关闭，请重新发起充值。",
+            statusText: t("card.orderClosed"),
           } : current)
           return
         }
@@ -274,14 +298,14 @@ export function PointsTopupCard({
         timer = setTimeout(() => {
           void pollOrder()
         }, 3000)
-      } catch (error) {
+      } catch {
         if (cancelled) {
           return
         }
 
         setPendingOrder((current) => current ? {
           ...current,
-          statusText: error instanceof Error ? error.message : "充值订单状态获取失败",
+          statusText: t("card.orderStatusFailed"),
         } : current)
       }
     }
@@ -294,7 +318,7 @@ export function PointsTopupCard({
         clearTimeout(timer)
       }
     }
-  }, [pendingOrder?.merchantOrderNo, router])
+  }, [pendingOrder?.merchantOrderNo, router, t])
 
   async function createTopupOrder(
     payload: { packageId?: string; customAmountFen?: number; preferredChannelCode?: string; clientType?: PaymentGatewayClientType },
@@ -310,7 +334,7 @@ export function PointsTopupCard({
       })
       const result = await response.json()
       if (!response.ok || !result?.data) {
-        throw new Error(result?.message ?? "创建充值订单失败")
+        throw new Error(t("card.checkoutFailed"))
       }
 
       const order = result.data as {
@@ -330,7 +354,7 @@ export function PointsTopupCard({
       }
 
       if (order.presentation.type === "HTML_FORM" && order.presentation.html) {
-        submitCheckoutForm(order.presentation.html)
+        submitCheckoutForm(order.presentation.html, t("card.formGenerationFailed"))
         return
       }
 
@@ -349,20 +373,20 @@ export function PointsTopupCard({
           qrCode: order.presentation.qrCode,
           qrDataUrl,
           cryptoPayment: order.presentation.cryptoPayment ?? null,
-          statusText: `请使用 ${summary.paymentMethodLabel} 完成支付，支付成功后会自动跳转结果页。`,
+          statusText: t("card.checkoutMethod", { paymentMethod: summary.paymentMethodLabel }),
         })
         return
       }
 
-      throw new Error("当前充值订单未返回可用的支付展示信息")
+      throw new Error(t("card.missingPresentation"))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "创建充值订单失败", "充值失败")
+      toast.error(error instanceof Error ? error.message : t("card.checkoutFailed"), t("card.checkoutErrorTitle"))
     }
   }
 
   async function handlePackageTopup(selectedPackage: PaymentGatewayTopupPackage) {
     if (!selectedPaymentMethod) {
-      toast.error("当前没有可用支付方式，请联系管理员检查充值通道配置", "充值失败")
+      toast.error(t("card.noPaymentMethods"), t("card.checkoutErrorTitle"))
       return
     }
 
@@ -391,11 +415,11 @@ export function PointsTopupCard({
     }
 
     if (customAmountFen === null || customAmountError || customPoints <= 0) {
-      toast.error(customAmountError || "请输入正确的自定义充值金额", "充值失败")
+      toast.error(customAmountError || t("card.invalidCustomAmount"), t("card.checkoutErrorTitle"))
       return
     }
     if (!selectedPaymentMethod) {
-      toast.error("当前没有可用支付方式，请联系管理员检查充值通道配置", "充值失败")
+      toast.error(t("card.noPaymentMethods"), t("card.checkoutErrorTitle"))
       return
     }
 
@@ -408,7 +432,7 @@ export function PointsTopupCard({
           clientType: selectedPaymentMethod.checkoutClientType,
         },
         {
-          title: `自定义充值 ${formatAmountFen(customAmountFen)}`,
+          title: t("card.customOrderTitle", { amount: formatAmountFen(customAmountFen) }),
           totalPoints: customPoints,
           paymentMethodLabel: selectedPaymentMethod.label,
         },
@@ -427,19 +451,19 @@ export function PointsTopupCard({
       <div className="flex flex-col gap-4 rounded-xl px-4 py-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="font-medium">{heading}</p>
+            <p className="font-medium">{heading || t("card.heading")}</p>
             <p className="mt-1 text-sm text-muted-foreground">{normalizedDescription}</p>
           </div>
           {showStandaloneLink ? (
             <Link href={standaloneHref} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
-              打开独立充值页
+              {t("card.standaloneLink")}
             </Link>
           ) : null}
         </div>
 
         {displayPaymentMethods.length > 0 ? (
           <div className="rounded-[18px] bg-card/70 p-3">
-            <p className="text-sm font-semibold">支付方式</p>
+            <p className="text-sm font-semibold">{t("card.paymentMethods")}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {displayPaymentMethods.map((method) => {
                 const active = method.id === (selectedPaymentMethod?.id ?? "")
@@ -457,7 +481,7 @@ export function PointsTopupCard({
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-[13px] font-semibold leading-tight">{method.label}</p>
                         {active ? (
-                          <span className="text-[10px] font-medium leading-none">选中</span>
+                          <span className="text-[10px] font-medium leading-none">{t("card.selected")}</span>
                         ) : null}
                       </div>
                       <p className={`mt-1 text-[10px] leading-none ${active ? "text-background/70" : "text-muted-foreground"}`}>
@@ -465,7 +489,7 @@ export function PointsTopupCard({
                       </p>
                       <div className="mt-auto flex items-end justify-between gap-2">
                         <span className={`text-[11px] leading-none ${active ? "text-background/78" : "text-muted-foreground"}`}>
-                          {compactPaymentMethodHint(method)}
+                          {compactPaymentMethodHint(method, t)}
                         </span>
                       </div>
                     </div>
@@ -476,7 +500,7 @@ export function PointsTopupCard({
           </div>
         ) : (
           <div className="rounded-xl border border-dashed border-border bg-card/40 p-4 text-sm text-muted-foreground">
-            当前积分充值已开启，但还没有配置可用支付方式，请联系管理员检查支付通道和路由规则。
+            {t("card.methodsUnavailable")}
           </div>
         )}
 
@@ -484,15 +508,17 @@ export function PointsTopupCard({
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {packages.map((item) => {
               const totalPoints = item.points + item.bonusPoints
-              const bonusText = item.bonusPoints > 0 ? `，赠送 ${formatCompactPointValue(item.bonusPoints)} ${pointName}` : ""
+              const bonusText = item.bonusPoints > 0
+                ? t("card.bonus", { points: formatCompactPointValue(item.bonusPoints), pointName })
+                : ""
               return (
                 <div key={item.id} className="rounded-xl border border-border bg-card/70 p-4">
                   <p className="text-sm font-semibold">{item.title}</p>
                   <p className="mt-2 text-2xl font-semibold">{formatCompactPointValue(totalPoints)} <span className="text-sm font-normal text-muted-foreground">{pointName}</span></p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    基础 {formatCompactPointValue(item.points)} {pointName}{bonusText}
+                    {t("card.basePoints", { points: formatCompactPointValue(item.points), pointName })}{bonusText}
                   </p>
-                  <p className="mt-4 text-sm text-muted-foreground">支付金额 {formatAmountFen(item.amountFen)}</p>
+                  <p className="mt-4 text-sm text-muted-foreground">{t("card.paymentAmount", { amount: formatAmountFen(item.amountFen) })}</p>
                   <Button
                     type="button"
                     size="lg"
@@ -500,7 +526,7 @@ export function PointsTopupCard({
                     disabled={loadingId !== "" || !selectedPaymentMethod}
                     onClick={() => void handlePackageTopup(item)}
                   >
-                    {loadingId === item.id ? "创建订单中..." : `支付 ${formatAmountFen(item.amountFen)} 充值`}
+                    {loadingId === item.id ? t("card.createOrder") : t("card.packageCheckout", { amount: formatAmountFen(item.amountFen) })}
                   </Button>
                 </div>
               )
@@ -512,12 +538,12 @@ export function PointsTopupCard({
           <div className="rounded-xl border border-border bg-card/70 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold">自定义充值金额</p>
+                <p className="text-sm font-semibold">{t("card.customAmount")}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{customAmountRangeText}</p>
               </div>
               {customPoints > 0 ? (
                 <div className="rounded-full bg-secondary px-3 py-1 text-xs text-muted-foreground">
-                  预计到账 {formatCompactPointValue(customPoints)} {pointName}
+                  {t("card.estimatedPoints", { points: formatCompactPointValue(customPoints), pointName })}
                 </div>
               ) : null}
             </div>
@@ -530,7 +556,7 @@ export function PointsTopupCard({
                 <InputGroupInput
                   value={customAmountInput}
                   onChange={(event) => setCustomAmountInput(event.target.value)}
-                  placeholder="输入充值金额，如 68 或 128.50"
+                  placeholder={t("card.customAmountPlaceholder")}
                   inputMode="decimal"
                 />
               </InputGroup>
@@ -541,7 +567,7 @@ export function PointsTopupCard({
                 disabled={loadingId !== "" || customAmountFen === null || Boolean(customAmountError) || customPoints <= 0 || !selectedPaymentMethod}
                 onClick={() => void handleCustomTopup()}
               >
-                {loadingId === "custom" ? "创建订单中..." : `按输入金额充值`}
+                {loadingId === "custom" ? t("card.createOrder") : t("card.customCheckout")}
               </Button>
             </div>
             {customAmountError ? <p className="mt-2 text-xs text-destructive">{customAmountError}</p> : null}
@@ -552,12 +578,12 @@ export function PointsTopupCard({
       <Modal
         open={Boolean(pendingOrder)}
         onClose={() => setPendingOrder(null)}
-        title="支付二维码"
-        description={pendingOrder?.statusText ?? "请使用所选支付方式完成支付"}
+        title={t("card.qrTitle")}
+        description={pendingOrder?.statusText ?? t("card.selectedMethodPrompt")}
         size="md"
         footer={(
           <div className="flex w-full justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setPendingOrder(null)}>关闭</Button>
+            <Button type="button" variant="outline" onClick={() => setPendingOrder(null)}>{t("card.close")}</Button>
           </div>
         )}
       >
@@ -565,16 +591,16 @@ export function PointsTopupCard({
           <div className="flex flex-col gap-4">
             <div className="rounded-xl border border-border bg-background px-4 py-4 text-center">
               <p className="text-sm font-medium">{pendingOrder.packageTitle}</p>
-              <p className="mt-2 text-xs text-muted-foreground">订单号 {pendingOrder.merchantOrderNo}</p>
-              <p className="mt-1 text-xs text-muted-foreground">支付方式 {pendingOrder.paymentMethodLabel}</p>
-              <p className="mt-1 text-sm text-muted-foreground">到账 {formatCompactPointValue(pendingOrder.totalPoints)} {pointName}</p>
+              <p className="mt-2 text-xs text-muted-foreground">{t("card.orderNumber", { orderNumber: pendingOrder.merchantOrderNo })}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("card.paymentMethod", { paymentMethod: pendingOrder.paymentMethodLabel })}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("card.pointsReceived", { points: formatCompactPointValue(pendingOrder.totalPoints), pointName })}</p>
             </div>
 
             {pendingOrder.qrDataUrl ? (
               <div className="flex justify-center">
                 <Image
                   src={pendingOrder.qrDataUrl}
-                  alt="支付二维码"
+                  alt={t("card.qrAlt")}
                   width={240}
                   height={240}
                   unoptimized
@@ -588,18 +614,18 @@ export function PointsTopupCard({
                 <p className="font-semibold">
                   {pendingOrder.cryptoPayment.amount} {pendingOrder.cryptoPayment.asset}
                 </p>
-                <p>网络：{CRYPTO_NETWORK_LABELS[pendingOrder.cryptoPayment.networkCode]}</p>
+                <p>{t("card.network", { network: t(CRYPTO_NETWORK_TRANSLATION_KEYS[pendingOrder.cryptoPayment.networkCode]) })}</p>
                 <p className="break-all">
-                  收款地址：<span className="select-all font-mono text-xs">{pendingOrder.cryptoPayment.receiveAddress}</span>
+                  {t("card.receiveAddress")}<span className="select-all font-mono text-xs">{pendingOrder.cryptoPayment.receiveAddress}</span>
                 </p>
                 <p className="break-all text-xs text-muted-foreground">
-                  代币合约：{pendingOrder.cryptoPayment.tokenAddress}
+                  {t("card.tokenContract", { address: pendingOrder.cryptoPayment.tokenAddress })}
                 </p>
                 <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
-                  请仅通过上述网络发送准确的 {pendingOrder.cryptoPayment.asset} 金额；发送其他网络或代币可能导致资产无法找回。
+                  {t("card.cryptoWarning", { asset: pendingOrder.cryptoPayment.asset })}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  有效期至 {new Date(pendingOrder.cryptoPayment.expiresAt).toLocaleString()}
+                  {t("card.expiresAt", { date: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pendingOrder.cryptoPayment.expiresAt)) })}
                 </p>
               </div>
             ) : null}
@@ -610,7 +636,7 @@ export function PointsTopupCard({
               rel="noreferrer"
               className="block text-center text-sm text-primary underline underline-offset-4"
             >
-              无法扫码时，点这里打开支付链接
+              {t("card.openPaymentLink")}
             </a>
           </div>
         ) : null}

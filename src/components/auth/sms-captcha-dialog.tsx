@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useTranslations } from "next-intl"
 
 import { AuthInlineMessage } from "@/components/auth/auth-form-primitives"
 import { BuiltinCaptchaField } from "@/components/auth/builtin-captcha-field"
@@ -42,6 +43,7 @@ function SmsCaptchaDialogContent({
   onClose,
   onVerified,
 }: SmsCaptchaDialogProps) {
+  const t = useTranslations("auth")
   const [captchaToken, setCaptchaToken] = useState("")
   const [builtinCaptchaCode, setBuiltinCaptchaCode] = useState("")
   const [powNonce, setPowNonce] = useState("")
@@ -57,7 +59,7 @@ function SmsCaptchaDialogContent({
 
   async function handleSubmit() {
     if (!canSubmit) {
-      setMessage(mode === "POW" ? "请先完成工作量证明验证" : "请先完成验证码验证")
+      setMessage(mode === "POW" ? t("captcha.powRequired") : t("captcha.captchaRequired"))
       return
     }
 
@@ -71,23 +73,23 @@ function SmsCaptchaDialogContent({
   return (
     <Modal
       open={open}
-      title="发送短信前验证"
-      description="完成站内验证后继续发送短信验证码。"
+      title={t("captcha.smsDialogTitle")}
+      description={t("captcha.smsDialogDescription")}
       closeDisabled={sending}
       onClose={onClose}
       footer={(
         <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button type="button" variant="outline" disabled={sending} onClick={onClose}>
-            取消
+            {t("captcha.cancel")}
           </Button>
           <Button type="button" disabled={!canSubmit} onClick={() => void handleSubmit()}>
             {sending ? (
               <>
                 <Spinner data-icon="inline-start" />
-                发送中...
+                {t("captcha.sending")}
               </>
             ) : (
-              "继续发送"
+              t("captcha.continueSend")
             )}
           </Button>
         </div>
@@ -95,7 +97,7 @@ function SmsCaptchaDialogContent({
     >
       <div className="flex flex-col gap-4">
         {turnstileMissing ? (
-          <AuthInlineMessage tone="destructive">站点未完成 Turnstile 验证码配置，请联系管理员。</AuthInlineMessage>
+          <AuthInlineMessage tone="destructive">{t("captcha.turnstileMissing")}</AuthInlineMessage>
         ) : null}
 
         {mode === "TURNSTILE" && siteKey ? (

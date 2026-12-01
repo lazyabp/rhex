@@ -8,6 +8,8 @@ import { LevelIcon } from "@/components/level-icon"
 import { SiteAnalytics } from "@/components/site-analytics"
 import { getSiteSettings } from "@/lib/site-settings"
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host";
+import { getLocale } from "next-intl/server"
+import { getLocalizedSiteSettingOverrides } from "@/lib/i18n/server"
 
 function isExternalHref(href: string) {
   return /^https?:\/\//i.test(href)
@@ -84,7 +86,11 @@ function renderFooterCopyrightText(text: string) {
 }
 
 export async function SiteFooter() {
-  const settings = await getSiteSettings()
+  const [baseSettings, locale] = await Promise.all([getSiteSettings(), getLocale()])
+  const settings = {
+    ...baseSettings,
+    ...await getLocalizedSiteSettingOverrides(locale),
+  }
   const fallbackCopyrightText = `${settings.siteName} @ ${new Date().getFullYear()}`
   const footerCopyrightText = settings?.footerCopyrightText?.trim() || fallbackCopyrightText
   const footerBrandingVisible = settings.footerBrandingVisible === undefined || settings.footerBrandingVisible?true:false

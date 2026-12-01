@@ -1,5 +1,7 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
+import { NextIntlClientProvider } from "next-intl"
+import { getLocale } from "next-intl/server"
 
 import { generateRootMetadata, RootRuntimeProviders } from "@/app/root-runtime-providers"
 
@@ -37,11 +39,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const locale = await getLocale()
+
   return (
 
     <html
-      lang="zh-CN"
+      lang={locale}
       suppressHydrationWarning
       className={cn("font-sans", geist.variable)}
       data-root-init="pending"
@@ -52,9 +56,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </noscript>
       </head>
       <body>
-        <Suspense fallback={null}>
-          <RootRuntimeProviders>{children}</RootRuntimeProviders>
-        </Suspense>
+        <NextIntlClientProvider>
+          <Suspense fallback={null}>
+            <RootRuntimeProviders>{children}</RootRuntimeProviders>
+          </Suspense>
+        </NextIntlClientProvider>
 
 
 

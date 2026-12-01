@@ -14,6 +14,7 @@ import type { MarkdownEmojiItem } from "@/lib/markdown-emoji"
 import type { PrivateReplyRecipient } from "@/components/refined-rich-post-editor/types"
 import { dispatchPostReplyCreated } from "@/lib/post-discussion-events"
 import { cn } from "@/lib/utils"
+import { useTranslations } from "next-intl"
 
 interface CommentFormProps {
   postId: string
@@ -61,6 +62,7 @@ export function CommentForm(props: CommentFormProps) {
 }
 
 function CommentFormContent({ postId, commentId, initialContent = "", mode = "create", editWindowMinutes = 5, parentId, replyToUserName, replyToCommentId, compact = false, onCancel, onSubmitted, disabledMessage, commentsVisibleToAuthorOnly = false, anonymousIdentityEnabled = false, anonymousIdentityDefaultChecked = false, anonymousIdentitySwitchVisible = false, markdownEmojiMap, embedded = false, commentLoadMode = COMMENT_LOAD_MODE_PAGINATION }: CommentFormProps) {
+  const t = useTranslations("community")
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -77,10 +79,10 @@ function CommentFormContent({ postId, commentId, initialContent = "", mode = "cr
   )
 
   const helperMessage = privateReplyRecipient
-    ? `本次回复仅 ${privateReplyRecipient.displayName} 和你本人可见。`
+    ? t("comment.privateReply", { name: privateReplyRecipient.displayName })
     : commentsVisibleToAuthorOnly
-    ? "当前帖子开启了评论仅楼主可见，你的评论仅楼主、管理员和你自己可见。"
-    : "可使用 @昵称/用户名 提及他人。"
+    ? t("comment.authorOnly")
+    : t("comment.mentionHint")
   const primaryShortcutKey = shortcutPlatform === "mac" ? "Cmd" : "Ctrl"
   const formClassName = compact
     ? "min-w-0 w-full max-w-full flex flex-col gap-3 overflow-x-hidden rounded-[18px] border border-border bg-card p-4"
@@ -138,9 +140,9 @@ function CommentFormContent({ postId, commentId, initialContent = "", mode = "cr
     const result = await response.json()
 
     if (!response.ok) {
-      const errorMessage = result.message ?? (mode === "edit" ? "评论编辑失败" : "评论失败")
+      const errorMessage = result.message ?? (mode === "edit" ? t("comment.editFailed") : t("comment.createFailed"))
       setMessage(errorMessage)
-      toast.error(errorMessage, mode === "edit" ? "编辑失败" : parentId ? "回复失败" : "评论失败")
+      toast.error(errorMessage, mode === "edit" ? t("comment.editFailure") : parentId ? t("comment.replyFailure") : t("comment.commentFailure"))
       setLoading(false)
       return
     }
@@ -150,7 +152,7 @@ function CommentFormContent({ postId, commentId, initialContent = "", mode = "cr
       setPrivateReplyRecipient(null)
     }
 
-    const successMessage = mode === "edit" ? "评论修改成功" : parentId ? "回复提交成功" : "评论提交成功"
+    const successMessage = mode === "edit" ? t("comment.editSucceeded") : parentId ? t("comment.replySubmitted") : t("comment.commentSubmitted")
     const navigation = result.data?.navigation as { page?: number; sort?: string; view?: string; anchor?: string } | undefined
     const nextUrl = navigation
       ? buildCommentNavigationUrl({
@@ -164,7 +166,7 @@ function CommentFormContent({ postId, commentId, initialContent = "", mode = "cr
       : null
 
     setMessage(successMessage)
-    toast.success(successMessage, mode === "edit" ? "编辑成功" : parentId ? "回复成功" : "评论成功")
+    toast.success(successMessage, mode === "edit" ? t("comment.editSuccess") : parentId ? t("comment.replySuccess") : t("comment.commentSuccess"))
     setExpanded(!compact)
     setLoading(false)
 
@@ -197,7 +199,7 @@ function CommentFormContent({ postId, commentId, initialContent = "", mode = "cr
   if (compact && !expanded) {
     return (
       <button type="button" onClick={() => setExpanded(true)} className="text-sm text-primary transition-opacity hover:opacity-80" disabled={Boolean(disabledMessage)}>
-        回复
+        {t("comment.replyPlaceholder")}
       </button>
     )
   }
@@ -213,7 +215,7 @@ function CommentFormContent({ postId, commentId, initialContent = "", mode = "cr
         minHeight={compact ? 120 : 180}
         uploadFolder="comments"
         markdownEmojiMap={markdownEmojiMap}
-        placeholder={mode === "edit" ? `修改评论内容…可在 ${editWindowMinutes} 分钟内编辑` : replyToUserName ? `回复 @${replyToUserName}…` : "写下你的回复…支持 @昵称/用户名 提及"}
+        placeholder={mode === "edit" ? t("comment.editPlaceholder", { minutes: String(editWindowMinutes) }) : replyToUserName ? t("comment.replyToPlaceholder", { name: replyToUserName }) : t("comment.writePlaceholder")}
         shellClassName={embedded ? "rounded-none border-0 bg-transparent shadow-none" : undefined}
         privateReplyPostId={postId}
         privateReplyRecipient={mode === "create" ? privateReplyRecipient : null}
@@ -233,11 +235,11 @@ function CommentFormContent({ postId, commentId, initialContent = "", mode = "cr
           <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <span>{helperMessage}</span>
             <KbdGroup className="hidden flex-wrap items-center gap-1.5 sm:inline-flex">
-              <span>按</span>
+              <span>{t("comment.shortcutPrefix")}</span>
               <Kbd className="min-w-fit px-1.5 font-mono text-[10px]">{primaryShortcutKey}</Kbd>
               <span>+</span>
               <Kbd className="min-w-fit px-1.5 font-mono text-[10px]">Enter</Kbd>
-              <span>快速提交</span>
+              <span>{t("comment.shortcutSubmit")}</span>
             </KbdGroup>
           </span>
         )}
@@ -246,7 +248,7 @@ function CommentFormContent({ postId, commentId, initialContent = "", mode = "cr
           {mode === "create" && anonymousIdentityEnabled && anonymousIdentitySwitchVisible ? (
             <label className="mr-auto inline-flex items-center gap-2 text-xs text-muted-foreground sm:mr-0">
               <input type="checkbox" checked={useAnonymousIdentity} onChange={(event) => setUseAnonymousIdentity(event.target.checked)} className="h-4 w-4" />
-              继续使用匿名身份回复
+              {t("comment.anonymousReply")}
             </label>
           ) : null}
           {(compact || replyToUserName || mode === "edit") ? (
@@ -256,10 +258,10 @@ function CommentFormContent({ postId, commentId, initialContent = "", mode = "cr
               setPrivateReplyRecipient(null)
               onCancel?.()
             }}>
-              取消
+              {t("comment.cancel")}
             </Button>
           ) : null}
-          <Button disabled={loading || Boolean(disabledMessage)}>{loading ? "提交中..." : mode === "edit" ? "保存修改" : privateReplyRecipient ? "发布私密回复" : parentId ? "提交回复" : "提交评论"}</Button>
+          <Button disabled={loading || Boolean(disabledMessage)}>{loading ? t("comment.submittingForm") : mode === "edit" ? t("comment.saveChanges") : privateReplyRecipient ? t("comment.privateReplySubmit") : parentId ? t("comment.submitReply") : t("comment.submitComment")}</Button>
         </div>
       </div>
     </form>

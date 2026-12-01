@@ -4,6 +4,9 @@ import { useState } from "react"
 
 import { Button } from "@/components/ui/rbutton"
 import { toast } from "@/components/ui/toast"
+import { useTranslations } from "next-intl"
+
+type MemberTranslator = ReturnType<typeof useTranslations<"member">>
 
 interface PasswordChangeFormProps {
   embedded?: boolean
@@ -18,21 +21,21 @@ function resolvePasswordChangeBlockReason(input: {
   emailDeliveryEnabled: boolean
   currentEmail: string
   currentEmailVerified: boolean
-}) {
+}, t: MemberTranslator) {
   if (!input.requireEmailVerification) {
     return ""
   }
 
   if (!input.emailDeliveryEnabled) {
-    return "站点尚未配置邮件发送能力，当前无法通过邮箱验证修改密码，请联系管理员。"
+    return t("password.smtpUnavailable")
   }
 
   if (!input.currentEmail) {
-    return "当前账号还没有绑定邮箱，请先到“邮箱”页完成绑定和验证。"
+    return t("password.emailNotBound")
   }
 
   if (!input.currentEmailVerified) {
-    return "当前账号邮箱尚未验证，请先到“邮箱”页完成验证后再修改密码。"
+    return t("password.emailNotVerified")
   }
 
   return ""
@@ -45,6 +48,7 @@ export function PasswordChangeForm({
   currentEmail = null,
   currentEmailVerified = false,
 }: PasswordChangeFormProps) {
+  const t = useTranslations("member")
   const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
@@ -57,12 +61,12 @@ export function PasswordChangeForm({
     emailDeliveryEnabled,
     currentEmail: normalizedEmail,
     currentEmailVerified,
-  })
+  }, t)
   const submitDisabled = loading || Boolean(blockedReason)
 
   async function handleSendCode() {
     if (blockedReason) {
-      toast.warning(blockedReason, "修改密码")
+      toast.warning(blockedReason, t("password.title"))
       return
     }
 
@@ -75,12 +79,12 @@ export function PasswordChangeForm({
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.message ?? "验证码发送失败")
+        throw new Error(result.message ?? t("password.codeFailed"))
       }
 
-      toast.success(result.message ?? "验证码已发送", "修改密码")
+      toast.success(result.message ?? t("password.codeSent"), t("password.title"))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "验证码发送失败", "修改密码")
+      toast.error(error instanceof Error ? error.message : t("password.codeFailed"), t("password.title"))
     } finally {
       setSendingCode(false)
     }
@@ -90,22 +94,22 @@ export function PasswordChangeForm({
     event.preventDefault()
 
     if (blockedReason) {
-      toast.warning(blockedReason, "修改密码")
+      toast.warning(blockedReason, t("password.title"))
       return
     }
 
     if (!currentPassword || !newPassword || !confirmPassword) {
-      toast.warning("请完整填写密码信息", "修改密码")
+      toast.warning(t("password.incomplete"), t("password.title"))
       return
     }
 
     if (newPassword !== confirmPassword) {
-      toast.warning("两次输入的新密码不一致", "修改密码")
+      toast.warning(t("password.mismatch"), t("password.title"))
       return
     }
 
     if (requireEmailVerification && !emailCode) {
-      toast.warning("请填写邮箱验证码", "修改密码")
+      toast.warning(t("password.codeRequired"), t("password.title"))
       return
     }
 
@@ -125,11 +129,11 @@ export function PasswordChangeForm({
     setLoading(false)
 
     if (!response.ok) {
-      toast.error(result.message ?? "修改失败", "修改密码失败")
+      toast.error(result.message ?? t("password.changeFailed"), t("password.changeFailedTitle"))
       return
     }
 
-    toast.success(result.message ?? "密码已更新", "修改密码成功")
+    toast.success(result.message ?? t("password.updated"), t("password.changeSuccess"))
     setCurrentPassword("")
     setNewPassword("")
     setConfirmPassword("")
@@ -141,12 +145,12 @@ export function PasswordChangeForm({
       {requireEmailVerification ? (
         <div className="space-y-3">
           <div>
-            <p className="text-sm font-medium">邮箱安全验证</p>
-            <p className="mt-1 text-xs leading-6 text-muted-foreground">修改密码前完成一次邮箱验证码确认，验证码会发送到你已验证的绑定邮箱。</p>
+            <p className="text-sm font-medium">{t("password.emailSecurity")}</p>
+            <p className="mt-1 text-xs leading-6 text-muted-foreground">{t("password.emailSecurityHint")}</p>
           </div>
           {normalizedEmail ? (
             <div className="space-y-1">
-              <p className="text-xs text-muted-foreground">当前邮箱</p>
+              <p className="text-xs text-muted-foreground">{t("password.currentEmail")}</p>
               <p className="text-sm font-medium">{normalizedEmail}</p>
             </div>
           ) : null}
@@ -157,37 +161,37 @@ export function PasswordChangeForm({
           ) : (
             <>
               <div className="space-y-2">
-                <p className="text-sm font-medium">邮箱验证码</p>
+                <p className="text-sm font-medium">{t("password.emailCode")}</p>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <input
                     value={emailCode}
                     onChange={(event) => setEmailCode(event.target.value)}
                     className="h-11 w-full rounded-full border border-border bg-background px-4 text-sm outline-hidden"
-                    placeholder="输入收到的 6 位验证码"
+                    placeholder={t("password.codePlaceholder")}
                   />
                   <Button type="button" variant="outline" disabled={sendingCode} onClick={handleSendCode}>
-                    {sendingCode ? "发送中..." : "发送验证码"}
+                    {sendingCode ? t("password.sending") : t("password.sendCode")}
                   </Button>
                 </div>
               </div>
-              <p className="text-xs leading-6 text-muted-foreground">如果没有收到邮件，请检查垃圾箱，或稍后重新发送。</p>
+              <p className="text-xs leading-6 text-muted-foreground">{t("password.resendHint")}</p>
             </>
           )}
         </div>
       ) : null}
       <div className="space-y-2">
-        <p className="text-sm font-medium">当前密码</p>
+        <p className="text-sm font-medium">{t("password.currentPassword")}</p>
         <input type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} className="h-11 w-full rounded-full border border-border bg-background px-4 text-sm outline-hidden" />
       </div>
       <div className="space-y-2">
-        <p className="text-sm font-medium">新密码</p>
+        <p className="text-sm font-medium">{t("password.newPassword")}</p>
         <input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="h-11 w-full rounded-full border border-border bg-background px-4 text-sm outline-hidden" />
       </div>
       <div className="space-y-2">
-        <p className="text-sm font-medium">确认新密码</p>
+        <p className="text-sm font-medium">{t("password.confirmPassword")}</p>
         <input type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="h-11 w-full rounded-full border border-border bg-background px-4 text-sm outline-hidden" />
       </div>
-      <Button disabled={submitDisabled}>{loading ? "保存中..." : "修改密码"}</Button>
+      <Button disabled={submitDisabled}>{loading ? t("password.saving") : t("password.title")}</Button>
     </form>
   )
 }

@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react"
 import { CheckCircle2, Clock3, ShieldCheck, XCircle } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { LevelIcon } from "@/components/level-icon"
 import { Button } from "@/components/ui/rbutton"
@@ -59,6 +60,14 @@ type ApprovedVerificationItem = {
   customDescription?: string | null
 }
 
+type VerificationStatusLabels = {
+  pending: string
+  approved: string
+  rejected: string
+  cancelled: string
+  notApplied: string
+}
+
 interface VerificationCenterProps {
   types: VerificationTypeItem[]
   approvedVerification?: ApprovedVerificationItem | null
@@ -103,7 +112,16 @@ function getInitialSelectedType(types: VerificationTypeItem[], approvedVerificat
   return types[0] ?? null
 }
 
-export function VerificationCenter({ types, approvedVerification, pointName = "积分" }: VerificationCenterProps) {
+export function VerificationCenter({ types, approvedVerification, pointName: pointNameProp }: VerificationCenterProps) {
+  const t = useTranslations("member")
+  const pointName = pointNameProp ?? t("verificationCenter.defaultPointName")
+  const statusLabels = {
+    pending: t("verificationCenter.statusPending"),
+    approved: t("verificationCenter.statusApproved"),
+    rejected: t("verificationCenter.statusRejected"),
+    cancelled: t("verificationCenter.statusCancelled"),
+    notApplied: t("verificationCenter.statusNotApplied"),
+  }
   const initialSelectedType = getInitialSelectedType(types, approvedVerification)
   const [selectedTypeId, setSelectedTypeId] = useState(initialSelectedType?.id ?? "")
   const initialDraft = getInitialDraft(initialSelectedType, approvedVerification)
@@ -147,9 +165,13 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
 
     if (!showCustomizationForm && selectedType.pointsCost > 0) {
       const confirmed = await showConfirm({
-        title: "提交认证申请",
-        description: `提交 ${selectedType.name} 认证申请将扣除 ${formatCompactPointValue(selectedType.pointsCost)} ${pointName}，审核未通过不会自动退回。`,
-        confirmText: "确认提交",
+        title: t("verificationCenter.confirmSubmitTitle"),
+        description: t("verificationCenter.confirmSubmitDescription", {
+          name: selectedType.name,
+          amount: formatCompactPointValue(selectedType.pointsCost),
+          pointName,
+        }),
+        confirmText: t("verificationCenter.confirmSubmit"),
       })
 
       if (!confirmed) {
@@ -171,7 +193,7 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
         }),
       })
       const result = await response.json()
-      setFeedback(result.message ?? (response.ok ? "提交成功" : "提交失败"))
+      setFeedback(result.message ?? (response.ok ? t("verificationCenter.submitSuccess") : t("verificationCenter.submitFailed")))
       if (response.ok) {
         window.location.reload()
       }
@@ -180,9 +202,9 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
 
   async function unbindVerification() {
     const confirmed = await showConfirm({
-      title: "解除认证绑定",
-      description: "确认解除当前认证绑定吗？解除后你将失去当前认证标识，并可以重新申请其它认证。",
-      confirmText: "确认解除",
+      title: t("verificationCenter.confirmUnbindTitle"),
+      description: t("verificationCenter.confirmUnbindDescription"),
+      confirmText: t("verificationCenter.confirmUnbind"),
       variant: "danger",
     })
 
@@ -199,7 +221,7 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
         headers: { "Content-Type": "application/json" },
       })
       const result = await response.json()
-      setFeedback(result.message ?? (response.ok ? "解除绑定成功" : "解除绑定失败"))
+      setFeedback(result.message ?? (response.ok ? t("verificationCenter.unbindSuccess") : t("verificationCenter.unbindFailed")))
       if (response.ok) {
         window.location.reload()
       }
@@ -213,9 +235,9 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
       <div className="rounded-2xl border border-border bg-card p-4 shadow-soft sm:rounded-[32px] sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
-            <p className="text-xs uppercase tracking-[0.28em] text-muted-foreground">Verification Center</p>
-            <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">账号认证中心</h1>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground sm:leading-7">在这里提交个人认证、商家认证或其它认证资料。通过认证后，你还可以继续提交自定义图标和介绍，仍需管理员复审。</p>
+            <p className="text-xs uppercase tracking-[0.28em] text-muted-foreground">{t("verificationCenter.eyebrow")}</p>
+            <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">{t("verificationCenter.title")}</h1>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground sm:leading-7">{t("verificationCenter.description")}</p>
           </div>
           {approvedVerification ? (
             <div className="w-full rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200 lg:w-auto">
@@ -224,13 +246,13 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
                   <LevelIcon icon={approvedVerification.customIconText?.trim() || approvedVerification.iconText} color={approvedVerification.color} className="h-5 w-5 text-[20px]" emojiClassName="text-inherit" svgClassName="[&>svg]:block" />
                 </div>
                 <div className="min-w-0">
-                  <p className="break-words [overflow-wrap:anywhere]">已通过：<span className="font-medium">{approvedVerification.name}</span></p>
+                  <p className="break-words [overflow-wrap:anywhere]">{t("verificationCenter.approvedPrefix")}<span className="font-medium">{approvedVerification.name}</span></p>
                   {approvedVerification.customDescription ? <p className="break-words text-emerald-600/90 [overflow-wrap:anywhere] dark:text-emerald-200/90">{approvedVerification.customDescription}</p> : null}
                 </div>
               </div>
             </div>
           ) : (
-            <div className="rounded-xl border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">当前尚未通过任何认证</div>
+            <div className="rounded-xl border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">{t("verificationCenter.notApproved")}</div>
           )}
         </div>
       </div>
@@ -239,8 +261,8 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
         <section className="space-y-4">
           <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-base font-semibold">可申请认证</h4>
-              <span className="text-sm text-muted-foreground">共 {types.length} 项</span>
+              <h4 className="text-base font-semibold">{t("verificationCenter.availableTypes")}</h4>
+              <span className="text-sm text-muted-foreground">{t("verificationCenter.typeCount", { count: String(types.length) })}</span>
             </div>
             <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:flex xl:flex-col">
               {types.map((item) => {
@@ -270,14 +292,16 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="break-words text-sm font-semibold [overflow-wrap:anywhere]">{item.name}</p>
-                          {isApprovedType ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] text-emerald-700"><CheckCircle2 className="h-3 w-3" />已认证</span> : null}
-                          {!isApprovedType ? renderStatusPill(item.currentApplication?.status) : null}
-                          {hasReviewTrail ? renderStatusPill(item.currentApplication?.status) : null}
+                          {isApprovedType ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] text-emerald-700"><CheckCircle2 className="h-3 w-3" />{t("verificationCenter.verified")}</span> : null}
+                          {!isApprovedType ? renderStatusPill(item.currentApplication?.status, statusLabels) : null}
+                          {hasReviewTrail ? renderStatusPill(item.currentApplication?.status, statusLabels) : null}
                         </div>
-                        <p className="mt-1 text-xs leading-6 text-muted-foreground line-clamp-2">{item.description || "暂无说明"}</p>
+                        <p className="mt-1 text-xs leading-6 text-muted-foreground line-clamp-2">{item.description || t("verificationCenter.noDescription")}</p>
                         {!isApprovedType ? (
                           <p className="mt-2 text-xs font-medium text-foreground">
-                            {item.pointsCost > 0 ? `申请消耗 ${formatCompactPointValue(item.pointsCost)} ${pointName}` : "免费申请"}
+                            {item.pointsCost > 0
+                              ? t("verificationCenter.applicationCost", { amount: formatCompactPointValue(item.pointsCost), pointName })
+                              : t("verificationCenter.freeApplication")}
                           </p>
                         ) : null}
                       </div>
@@ -291,7 +315,7 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
 
         <section className="min-w-0 space-y-6">
           {!selectedType ? (
-            <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center text-sm text-muted-foreground">当前没有可申请的认证类型，请等待管理员配置。</div>
+            <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center text-sm text-muted-foreground">{t("verificationCenter.noTypes")}</div>
           ) : (
             <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card p-4 shadow-soft sm:p-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
@@ -299,11 +323,15 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
                   <LevelIcon icon={selectedType.iconText} color={selectedType.color} className="h-7 w-7 text-[28px]" emojiClassName="text-inherit" svgClassName="[&>svg]:block" />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="break-words text-lg font-semibold [overflow-wrap:anywhere] sm:text-xl">{showCustomizationForm || showApprovedPendingState ? `定制 ${selectedType.name}` : `申请 ${selectedType.name}`}</h2>
-                  <p className="mt-1 text-sm leading-7 text-muted-foreground">{selectedType.description || "请填写你的认证材料，后台会尽快审核。"}</p>
+                  <h2 className="break-words text-lg font-semibold [overflow-wrap:anywhere] sm:text-xl">{showCustomizationForm || showApprovedPendingState
+                    ? t("verificationCenter.customizeType", { name: selectedType.name })
+                    : t("verificationCenter.applyType", { name: selectedType.name })}</h2>
+                  <p className="mt-1 text-sm leading-7 text-muted-foreground">{selectedType.description || t("verificationCenter.materialsDescription")}</p>
                   {!showCustomizationForm && !showApprovedPendingState ? (
                     <p className="mt-1 text-sm font-medium">
-                      {selectedType.pointsCost > 0 ? `提交时扣除 ${formatCompactPointValue(selectedType.pointsCost)} ${pointName}` : "提交申请不消耗积分"}
+                      {selectedType.pointsCost > 0
+                        ? t("verificationCenter.submitCost", { amount: formatCompactPointValue(selectedType.pointsCost), pointName })
+                        : t("verificationCenter.noPointCost")}
                     </p>
                   ) : null}
                 </div>
@@ -312,8 +340,8 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
               {currentApplication ? (
                 <div className="mt-5 rounded-xl border border-border bg-secondary/20 p-4 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="font-medium">当前申请状态：{renderStatusLabel(currentApplication.status)}</div>
-                    <div className="text-xs text-muted-foreground">提交于 {formatDateTime(currentApplication.submittedAt)}</div>
+                    <div className="font-medium">{t("verificationCenter.applicationStatus", { status: renderStatusLabel(currentApplication.status, statusLabels) })}</div>
+                    <div className="text-xs text-muted-foreground">{t("verificationCenter.submittedAt", { date: formatDateTime(currentApplication.submittedAt) })}</div>
                   </div>
                   {currentApplication.formResponse && Object.keys(currentApplication.formResponse).length > 0 ? (
                     <div className="mt-3 grid gap-2 md:grid-cols-2">
@@ -327,7 +355,7 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
                   ) : currentApplication.content ? <p className="mt-3 text-muted-foreground whitespace-pre-wrap">{currentApplication.content}</p> : null}
                   {currentApplication.customIconText ? (
                     <div className="mt-3 rounded-[18px] bg-background px-3 py-2.5">
-                      <p className="text-xs text-muted-foreground">自定义图标</p>
+                      <p className="text-xs text-muted-foreground">{t("verificationCenter.customIcon")}</p>
                       <div className="mt-2 flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-2xl" style={{ backgroundColor: `${selectedType.color}18`, color: selectedType.color }}>
                           <LevelIcon icon={currentApplication.customIconText} color={selectedType.color} className="h-5 w-5 text-[20px]" emojiClassName="text-inherit" svgClassName="[&>svg]:block" />
@@ -338,23 +366,23 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
                   ) : null}
                   {currentApplication.customDescription ? (
                     <div className="mt-3 rounded-[18px] bg-background px-3 py-2.5">
-                      <p className="text-xs text-muted-foreground">个性描述</p>
+                      <p className="text-xs text-muted-foreground">{t("verificationCenter.customDescription")}</p>
                       <p className="mt-1 text-foreground">{currentApplication.customDescription}</p>
                     </div>
                   ) : null}
-                  {currentApplication.note ? <p className="mt-2 text-muted-foreground">审核备注：{currentApplication.note}</p> : null}
-                  {currentApplication.rejectReason ? <p className="mt-2 text-rose-600 dark:text-rose-300">驳回原因：{currentApplication.rejectReason}</p> : null}
+                  {currentApplication.note ? <p className="mt-2 text-muted-foreground">{t("verificationCenter.reviewNote", { note: currentApplication.note })}</p> : null}
+                  {currentApplication.rejectReason ? <p className="mt-2 text-rose-600 dark:text-rose-300">{t("verificationCenter.rejectionReason", { reason: currentApplication.rejectReason })}</p> : null}
                 </div>
               ) : null}
 
               {showApprovedPendingState ? (
                 <div className="mt-5 space-y-3">
                   <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-4 text-sm text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
-                    你的当前认证仍然有效，新的定制申请正在审核中；审核通过前，前台会继续显示旧的认证样式。
+                    {t("verificationCenter.approvedPending")}
                   </div>
                   <div className="flex justify-stretch sm:justify-end">
                     <Button type="button" variant="outline" className="w-full rounded-full sm:w-auto" disabled={isUnbinding} onClick={() => void unbindVerification()}>
-                      {isUnbinding ? "解绑中..." : "解除认证绑定"}
+                      {isUnbinding ? t("verificationCenter.unbinding") : t("verificationCenter.unbind")}
                     </Button>
                   </div>
                 </div>
@@ -362,19 +390,19 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
                 <div className="mt-5 space-y-4">
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-4 text-sm text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
                     {currentApplication?.status === "REJECTED"
-                      ? "你可以修改自定义图标或介绍后重新提交，当前认证继续保持生效。"
-                      : "当前认证继续生效。提交新的自定义图标或介绍后，需等待管理员复审通过才会更新前台展示。"}
+                      ? t("verificationCenter.rejectedCustomization")
+                      : t("verificationCenter.customizationReview")}
                   </div>
 
                   <label className="block min-w-0 space-y-2">
                     <IconPicker
-                      label="自定义图标（可选）"
+                      label={t("verificationCenter.customIconOptional")}
                       value={customIconText}
                       onChange={setCustomIconText}
                       uploadFolder="icon"
-                      placeholder="支持 emoji、图片链接、SVG 文件链接或上传后的本地路径"
-                      description="支持 emoji、站内上传图片路径、远程图片链接和 .svg 文件链接。为了安全，认证图标暂不支持直接粘贴 SVG 源码。"
-                      popoverTitle="设置自定义认证图标"
+                      placeholder={t("verificationCenter.customIconPlaceholder")}
+                      description={t("verificationCenter.approvedIconDescription")}
+                      popoverTitle={t("verificationCenter.setCustomIcon")}
                       textareaRows={3}
                       containerClassName="min-w-0"
                       triggerClassName="max-w-full overflow-hidden"
@@ -382,24 +410,28 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
                   </label>
 
                   <label className="block min-w-0 space-y-2">
-                    <span className="text-sm font-medium">个性描述（可选）</span>
+                    <span className="text-sm font-medium">{t("verificationCenter.optionalDescription")}</span>
                     <input
                       value={customDescription}
                       onChange={(event) => setCustomDescription(event.target.value)}
-                      placeholder="例如：独立开发者 / 认证摄影师"
+                      placeholder={t("verificationCenter.approvedDescriptionPlaceholder")}
                       className="h-11 w-full min-w-0 max-w-full rounded-[18px] border border-border bg-background px-4 text-sm outline-hidden transition-colors focus:border-foreground/30"
                     />
-                    <p className="text-xs leading-6 text-muted-foreground">留空则不展示个性描述。提交时至少要修改一个定制项。</p>
+                    <p className="text-xs leading-6 text-muted-foreground">{t("verificationCenter.descriptionOptionalHint")}</p>
                   </label>
 
                   <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-xs leading-6 text-muted-foreground">定制申请只会修改展示样式，不会影响你当前已通过的认证主体。</p>
+                    <p className="text-xs leading-6 text-muted-foreground">{t("verificationCenter.customizationOnly")}</p>
                     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                       <Button type="button" variant="outline" className="w-full rounded-full sm:w-auto" disabled={isUnbinding} onClick={() => void unbindVerification()}>
-                        {isUnbinding ? "解绑中..." : "解除认证绑定"}
+                        {isUnbinding ? t("verificationCenter.unbinding") : t("verificationCenter.unbind")}
                       </Button>
                       <Button type="button" disabled={isPending} onClick={submit} className="w-full rounded-full px-5 sm:w-auto">
-                        {isPending ? "提交中..." : currentApplication?.status === "REJECTED" ? "重新提交定制审核" : "提交定制审核"}
+                        {isPending
+                          ? t("verificationCenter.submitting")
+                          : currentApplication?.status === "REJECTED"
+                            ? t("verificationCenter.resubmitCustomization")
+                            : t("verificationCenter.submitCustomization")}
                       </Button>
                     </div>
                   </div>
@@ -434,12 +466,12 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
                     </div>
                   ) : (
                     <label className="block min-w-0 space-y-2">
-                      <span className="text-sm font-medium">申请说明</span>
+                      <span className="text-sm font-medium">{t("verificationCenter.applicationDescription")}</span>
                       <textarea
                         value={content}
                         onChange={(event) => setContent(event.target.value)}
                         rows={8}
-                        placeholder={`请填写 ${selectedType.name} 的身份说明、资质链接、联系方式等审核材料`}
+                        placeholder={t("verificationCenter.applicationPlaceholder", { name: selectedType.name })}
                         className="min-h-[180px] w-full min-w-0 max-w-full rounded-xl border border-border bg-background px-4 py-3 text-sm leading-7 outline-hidden transition-colors focus:border-foreground/30"
                       />
                     </label>
@@ -447,13 +479,13 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
 
                   <label className="block min-w-0 space-y-2">
                     <IconPicker
-                      label="自定义图标（可选）"
+                      label={t("verificationCenter.customIconOptional")}
                       value={customIconText}
                       onChange={setCustomIconText}
                       uploadFolder="icon"
-                      placeholder="支持 emoji、图片链接、SVG 文件链接或上传后的本地路径"
-                      description="可直接上传图片，也可填写远程图片链接、本地上传路径或 .svg 文件链接。为了安全，认证图标暂不支持直接粘贴 SVG 源码。"
-                      popoverTitle="设置自定义认证图标"
+                      placeholder={t("verificationCenter.customIconPlaceholder")}
+                      description={t("verificationCenter.iconDescription")}
+                      popoverTitle={t("verificationCenter.setCustomIcon")}
                       textareaRows={3}
                       containerClassName="min-w-0"
                       triggerClassName="max-w-full overflow-hidden"
@@ -461,24 +493,33 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
                   </label>
 
                   <label className="block min-w-0 space-y-2">
-                    <span className="text-sm font-medium">个性描述（可选）</span>
+                    <span className="text-sm font-medium">{t("verificationCenter.optionalDescription")}</span>
                     <input
                       value={customDescription}
                       onChange={(event) => setCustomDescription(event.target.value)}
-                      placeholder="用于前台认证徽章提示展示，例如：独立开发者 / 认证摄影师"
+                      placeholder={t("verificationCenter.approvedDescriptionPlaceholderLong")}
                       className="h-11 w-full min-w-0 max-w-full rounded-[18px] border border-border bg-background px-4 text-sm outline-hidden transition-colors focus:border-foreground/30"
                     />
-                    <p className="text-xs leading-6 text-muted-foreground">这条描述会跟随认证图标展示，留空时仅显示认证名称。</p>
+                    <p className="text-xs leading-6 text-muted-foreground">{t("verificationCenter.descriptionDisplayHint")}</p>
                   </label>
 
                   <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-xs leading-6 text-muted-foreground">
                       {selectedType.pointsCost > 0
-                        ? `建议填写真实身份说明、业务介绍、可核验链接或其它辅助材料；提交后会立即扣除 ${formatCompactPointValue(selectedType.pointsCost)} ${pointName}。`
-                        : "建议填写真实身份说明、业务介绍、可核验链接或其它辅助材料，便于后台快速审核。"}
+                        ? t("verificationCenter.identityMaterialsWithCost", {
+                            amount: formatCompactPointValue(selectedType.pointsCost),
+                            pointName,
+                          })
+                        : t("verificationCenter.identityMaterials")}
                     </p>
                     <Button type="button" disabled={isPending || currentApplication?.status === "PENDING"} onClick={submit} className="w-full rounded-full px-5 sm:w-auto">
-                      {isPending ? "提交中..." : currentApplication?.status === "PENDING" ? "审核中" : currentApplication?.status === "REJECTED" ? "重新提交申请" : "提交申请"}
+                      {isPending
+                        ? t("verificationCenter.submitting")
+                        : currentApplication?.status === "PENDING"
+                          ? t("verificationCenter.pending")
+                          : currentApplication?.status === "REJECTED"
+                            ? t("verificationCenter.resubmitApplication")
+                            : t("verificationCenter.submitApplication")}
                     </Button>
                   </div>
                 </div>
@@ -493,37 +534,37 @@ export function VerificationCenter({ types, approvedVerification, pointName = "�
   )
 }
 
-function renderStatusLabel(status?: VerificationApplicationStatus | null) {
+function renderStatusLabel(status: VerificationApplicationStatus | null | undefined, labels: VerificationStatusLabels) {
   switch (status) {
     case "PENDING":
-      return "审核中"
+      return labels.pending
     case "APPROVED":
-      return "已通过"
+      return labels.approved
     case "REJECTED":
-      return "已驳回"
+      return labels.rejected
     case "CANCELLED":
-      return "已取消"
+      return labels.cancelled
     default:
-      return "未申请"
+      return labels.notApplied
   }
 }
 
-function renderStatusPill(status?: VerificationApplicationStatus | null) {
+function renderStatusPill(status: VerificationApplicationStatus | null | undefined, labels: VerificationStatusLabels) {
   if (!status) {
     return null
   }
 
   if (status === "PENDING") {
-    return <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-700"><Clock3 className="h-3 w-3" />审核中</span>
+    return <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-700"><Clock3 className="h-3 w-3" />{labels.pending}</span>
   }
 
   if (status === "APPROVED") {
-    return <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] text-emerald-700"><CheckCircle2 className="h-3 w-3" />已通过</span>
+    return <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] text-emerald-700"><CheckCircle2 className="h-3 w-3" />{labels.approved}</span>
   }
 
   if (status === "REJECTED") {
-    return <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] text-rose-700"><XCircle className="h-3 w-3" />已驳回</span>
+    return <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] text-rose-700"><XCircle className="h-3 w-3" />{labels.rejected}</span>
   }
 
-  return <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600"><ShieldCheck className="h-3 w-3" />已取消</span>
+  return <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600"><ShieldCheck className="h-3 w-3" />{labels.cancelled}</span>
 }

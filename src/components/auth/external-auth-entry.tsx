@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { Chrome, Github, KeyRound, Link2 } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { buttonVariants } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -51,6 +52,7 @@ function withRedirectTarget(href: string, mode: "login" | "register", redirectTa
 }
 
 export function ExternalAuthEntry({ settings, mode, addonEntries = [], className, redirectTarget }: ExternalAuthEntryProps) {
+  const t = useTranslations("auth")
   const items = [
     settings.authGithubEnabled ? {
       key: "github",
@@ -97,7 +99,7 @@ export function ExternalAuthEntry({ settings, mode, addonEntries = [], className
     <div className={cn("flex min-w-0 flex-col gap-3", className)}>
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
         <Separator />
-        <span className="shrink-0">{mode === "login" ? "其它登录方式" : "快捷注册方式"}</span>
+        <span className="shrink-0">{mode === "login" ? t("external.otherLogin") : t("external.quickRegister")}</span>
         <Separator />
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3 sm:gap-3">

@@ -5,13 +5,15 @@ import { AnnouncementPageContent } from "@/components/announcement-page-content"
 import { SiteHeader } from "@/components/site-header"
 import { getAnnouncementPageData } from "@/lib/announcements"
 import { getSiteSettings } from "@/lib/site-settings"
+import { getTranslations } from "next-intl/server"
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings()
+  const t = await getTranslations("publicPages")
 
   return {
-    title: `${settings.siteName} - 站点文档`,
-    description: "查看公告类型的站点文档、维护通知与运营消息。",
+    title: t("announcements.metadataTitle", { siteName: settings.siteName }),
+    description: t("announcements.metadataDescription"),
   }
 }
 

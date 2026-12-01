@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getTranslations } from "next-intl/server"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { ForumPageShell } from "@/components/forum/forum-page-shell"
@@ -16,14 +17,16 @@ import { getZones } from "@/lib/zones"
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings()
+  const t = await getTranslations("publicPages")
 
   return {
-    title: `全部节点 - ${settings.siteName}`,
-    description: `浏览 ${settings.siteName} 中的全部兴趣节点。`,
+    title: t("nodes.metadataTitle", { siteName: settings.siteName }),
+    description: t("nodes.metadataDescription", { siteName: settings.siteName }),
   }
 }
 
 export default async function FunsPage() {
+  const t = await getTranslations("publicPages")
   const settingsPromise = getSiteSettings()
   const [boards, zones, currentUser, hotTopics, announcements, settings] = await Promise.all([
     getBoards(),
@@ -53,7 +56,7 @@ export default async function FunsPage() {
                 <AddonSurfaceRenderer surface="funs.content" props={{ boards, settings }}>
                   <Card>
                     <CardHeader>
-                      <CardTitle>全部节点</CardTitle>
+                      <CardTitle>{t("nodes.title")}</CardTitle>
                     </CardHeader>
                     <CardContent className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                       {boards.map((board) => (
@@ -65,7 +68,7 @@ export default async function FunsPage() {
                               <p className="mt-1 text-sm text-muted-foreground">{board.description}</p>
                             </div>
                           </div>
-                          <p className="mt-4 text-xs text-muted-foreground">帖子 {board.count}</p>
+                          <p className="mt-4 text-xs text-muted-foreground">{t("nodes.postCount", { count: String(board.count) })}</p>
                         </a>
                       ))}
                     </CardContent>

@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch"
 import { TextField } from "@/components/ui/text-field"
 import { toast } from "@/components/ui/toast"
 import type { UserNotificationChannel, UserNotificationEvent, UserNotificationPreferences } from "@/lib/user-notification-preferences"
+import { useTranslations } from "next-intl"
 
 interface ProfileNotificationSettingsProps {
   initialNotificationPreferences: UserNotificationPreferences
@@ -24,18 +25,12 @@ interface NotificationSettingsResponse {
 
 const notificationEventItems: Array<{
   key: UserNotificationEvent
-  label: string
-  description: string
 }> = [
   {
     key: "systemNotification",
-    label: "系统通知",
-    description: "系统消息、审核结果、运营提醒等站内通知。",
   },
   {
     key: "privateMessage",
-    label: "私信通知",
-    description: "收到新的用户私信时触发站外通知。",
   },
 ]
 
@@ -87,6 +82,7 @@ export function ProfileNotificationSettings({
   initialEmailVerified,
   emailDeliveryEnabled,
 }: ProfileNotificationSettingsProps) {
+  const t = useTranslations("member")
   const [notificationPreferences, setNotificationPreferences] = useState(initialNotificationPreferences)
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
@@ -111,7 +107,7 @@ export function ProfileNotificationSettings({
     const result = await response.json()
 
     if (!response.ok) {
-      throw new Error(result.message ?? "请求失败")
+      throw new Error(result.message ?? t("notifications.requestFailed"))
     }
 
     if (result.data) {
@@ -119,7 +115,7 @@ export function ProfileNotificationSettings({
       setNotificationPreferences(data.notificationPreferences)
     }
 
-    toast.success(result.message ?? "操作成功", successTitle)
+    toast.success(result.message ?? t("notifications.success"), successTitle)
   }
 
   function updateChannelEnabled(channel: UserNotificationChannel, nextEnabled: boolean) {
@@ -173,9 +169,9 @@ export function ProfileNotificationSettings({
     setSaving(true)
 
     try {
-      await requestNotificationSettings("/api/profile/notification-settings", "通知设置")
+      await requestNotificationSettings("/api/profile/notification-settings", t("notifications.settingsTitle"))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存失败", "通知设置")
+      toast.error(error instanceof Error ? error.message : t("notifications.saveFailed"), t("notifications.settingsTitle"))
     } finally {
       setSaving(false)
     }
@@ -185,11 +181,11 @@ export function ProfileNotificationSettings({
     setTesting(true)
 
     try {
-      await requestNotificationSettings("/api/profile/notification-settings/test", "Webhook 测试", {
+      await requestNotificationSettings("/api/profile/notification-settings/test", t("notifications.webhookTestTitle"), {
         notificationPreferences,
       })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "测试失败", "Webhook 测试")
+      toast.error(error instanceof Error ? error.message : t("notifications.testFailed"), t("notifications.webhookTestTitle"))
     } finally {
       setTesting(false)
     }
@@ -200,11 +196,11 @@ export function ProfileNotificationSettings({
       <Card className="ring-0">
         <CardHeader className="gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle>通知渠道</CardTitle>
-            <Badge variant="secondary">可扩展</Badge>
+            <CardTitle>{t("notifications.channels")}</CardTitle>
+            <Badge variant="secondary">{t("notifications.extensible")}</Badge>
           </div>
           <CardDescription>
-            你可以分别控制 webhook 和邮箱两个渠道，并按事件类型决定哪些内容需要站外提醒。
+            {t("notifications.description")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
@@ -213,21 +209,21 @@ export function ProfileNotificationSettings({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-medium">Webhook</p>
-                  {notificationPreferences.webhook.url.trim() ? <Badge variant="outline">已配置地址</Badge> : <Badge variant="secondary">未配置地址</Badge>}
+                  {notificationPreferences.webhook.url.trim() ? <Badge variant="outline">{t("notifications.addressConfigured")}</Badge> : <Badge variant="secondary">{t("notifications.addressMissing")}</Badge>}
                 </div>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  以 JSON POST 的方式推送通知事件，适合接企业微信机器人、自动化流程或自建网关。
+                  {t("notifications.webhookMode")}
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-sm text-muted-foreground">{notificationPreferences.webhook.enabled ? "已开启" : "已关闭"}</span>
+                <span className="text-sm text-muted-foreground">{notificationPreferences.webhook.enabled ? t("notifications.enabled") : t("notifications.disabled")}</span>
                 <Switch checked={notificationPreferences.webhook.enabled} onCheckedChange={(checked) => updateChannelEnabled("webhook", checked)} />
               </div>
             </div>
 
             <div className="mt-4">
               <TextField
-                label="通知 Webhook URL"
+                label={t("notifications.webhookUrl")}
                 value={notificationPreferences.webhook.url}
                 onChange={(value) => setNotificationPreferences((current) => ({
                   ...current,
@@ -240,7 +236,7 @@ export function ProfileNotificationSettings({
                 type="url"
               />
               <p className="mt-2 text-xs text-muted-foreground">
-                仅支持 `http://` 或 `https://` 地址。当前会发送系统通知和私信两类事件，后续新增事件会继续复用这套通道。
+                {t("notifications.webhookHint")}
               </p>
             </div>
           </div>
@@ -249,25 +245,25 @@ export function ProfileNotificationSettings({
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-medium">邮箱</p>
-                  {hasVerifiedEmail ? <Badge variant="outline">发送到 {normalizedEmail}</Badge> : <Badge variant="secondary">需验证邮箱</Badge>}
-                  {!emailDeliveryEnabled ? <Badge variant="secondary">SMTP 未启用</Badge> : null}
+                  <p className="text-sm font-medium">{t("notifications.email")}</p>
+                  {hasVerifiedEmail ? <Badge variant="outline">{t("notifications.emailTo", { email: normalizedEmail })}</Badge> : <Badge variant="secondary">{t("notifications.verifyEmailNeeded")}</Badge>}
+                  {!emailDeliveryEnabled ? <Badge variant="secondary">{t("notifications.smtpNotEnabled")}</Badge> : null}
                 </div>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  使用当前账号已验证邮箱接收通知。
+                  {t("notifications.emailReceiveHint")}
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-sm text-muted-foreground">{notificationPreferences.email.enabled ? "已开启" : "已关闭"}</span>
+                <span className="text-sm text-muted-foreground">{notificationPreferences.email.enabled ? t("notifications.enabled") : t("notifications.disabled")}</span>
                 <Switch checked={notificationPreferences.email.enabled} onCheckedChange={(checked) => updateChannelEnabled("email", checked)} />
               </div>
             </div>
 
             <div className="mt-4 rounded-xl border border-dashed border-border bg-background/60 p-4 text-xs leading-6 text-muted-foreground">
-              {!emailDeliveryEnabled ? <p>站点当前还没有启用 SMTP，邮箱通知配置可以提前保存，但实际邮件会在后台自动跳过。</p> : null}
-              {emailDeliveryEnabled && !normalizedEmail ? <p>当前账号还没有绑定邮箱，启用邮件通知前请先到资料设置里补充邮箱。</p> : null}
-              {emailDeliveryEnabled && normalizedEmail && !initialEmailVerified ? <p>当前邮箱尚未验证，邮件通知配置已保存时也不会实际投递，直到邮箱验证通过。</p> : null}
-              {emailDeliveryEnabled && hasVerifiedEmail ? <p>邮件会发送到当前已验证邮箱：{normalizedEmail}</p> : null}
+              {!emailDeliveryEnabled ? <p>{t("notifications.smtpHint")}</p> : null}
+              {emailDeliveryEnabled && !normalizedEmail ? <p>{t("notifications.emailNoBinding")}</p> : null}
+              {emailDeliveryEnabled && normalizedEmail && !initialEmailVerified ? <p>{t("notifications.emailUnverified")}</p> : null}
+              {emailDeliveryEnabled && hasVerifiedEmail ? <p>{t("notifications.emailHint", { email: normalizedEmail })}</p> : null}
             </div>
           </div>
 
@@ -275,8 +271,8 @@ export function ProfileNotificationSettings({
 
           <div className="flex flex-col gap-3">
             <div>
-              <p className="text-sm font-medium">事件订阅</p>
-              <p className="mt-1 text-sm text-muted-foreground">按事件类型分别决定 webhook / 邮箱是否需要接收对应通知。</p>
+              <p className="text-sm font-medium">{t("notifications.eventSubscriptions")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("notifications.eventHint")}</p>
             </div>
 
             <div className="flex flex-col gap-3">
@@ -284,8 +280,8 @@ export function ProfileNotificationSettings({
                 <div key={item.key} className="rounded-xl border border-border p-4">
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium">{item.label}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
+                      <p className="text-sm font-medium">{item.key === "systemNotification" ? t("notifications.system") : t("notifications.privateMessages")}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{item.key === "systemNotification" ? t("notifications.systemDescription") : t("notifications.dmDescription")}</p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-6">
@@ -297,7 +293,7 @@ export function ProfileNotificationSettings({
                         />
                       </label>
                       <label className="flex items-center gap-3 text-sm">
-                        <span className="text-muted-foreground">邮箱</span>
+                        <span className="text-muted-foreground">{t("notifications.email")}</span>
                         <Switch
                           checked={notificationPreferences.email.events[item.key]}
                           onCheckedChange={(checked) => updateChannelEvent("email", item.key, checked)}
@@ -311,17 +307,17 @@ export function ProfileNotificationSettings({
           </div>
 
           <div className="rounded-xl border border-dashed border-border bg-background/60 p-4 text-xs leading-6 text-muted-foreground">
-            <p>Webhook 测试按钮不会保存设置，只会向当前表单里的 URL 发送一条模拟系统通知。</p>
+            <p>{t("notifications.webhookTestHint")}</p>
           </div>
         </CardContent>
       </Card>
 
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={saving || testing}>
-          {saving ? "保存中..." : "保存通知设置"}
+          {saving ? t("profile.saving") : t("notifications.saveSettings")}
         </Button>
         <Button type="button" variant="outline" disabled={saving || testing || !notificationPreferences.webhook.url.trim()} onClick={handleTest}>
-          {testing ? "测试中..." : "测试 Webhook"}
+          {testing ? t("notifications.testing") : t("notifications.testWebhook")}
         </Button>
       </div>
     </form>

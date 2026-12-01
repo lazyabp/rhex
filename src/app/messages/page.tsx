@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getTranslations } from "next-intl/server"
 import { notFound } from "next/navigation"
 
 import { AddonSlotRenderer, AddonSurfaceRenderBoundary } from "@/addons-host"
@@ -12,9 +13,10 @@ import { MessagesClient } from "@/components/message/messages-client"
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings()
+  const t = await getTranslations("account")
 
   return {
-    title: `私信 - ${settings.siteName}`,
+    title: `${t("messages.title")} - ${settings.siteName}`,
   }
 }
 

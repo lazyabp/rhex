@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useCallback, useEffect, useState, useTransition } from "react"
+import { useTranslations } from "next-intl"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -116,6 +117,7 @@ function FavoriteCollectionDialogContent({
   onClose,
   onFavoriteChanged,
 }: FavoriteCollectionDialogProps) {
+  const t = useTranslations("member")
   const [data, setData] = useState<FavoriteCollectionModalData>(EMPTY_MODAL_DATA)
   const [loading, setLoading] = useState(false)
   const [draftTitle, setDraftTitle] = useState("")
@@ -125,7 +127,7 @@ function FavoriteCollectionDialogContent({
   const [draftRequireContributionApproval, setDraftRequireContributionApproval] = useState(false)
   const [feedback, setFeedback] = useState<{ tone: "success" | "error" | "info"; message: string } | null>(
     openMode === "newly-favored"
-      ? { tone: "success", message: "收藏成功，可选择加入合集；也可以直接关闭，仅保留默认收藏。" }
+      ? { tone: "success", message: t("collectionDialog.favoriteSuccess") }
       : null,
   )
   const [searchDraft, setSearchDraft] = useState("")
@@ -154,18 +156,18 @@ function FavoriteCollectionDialogContent({
       })
       const result = await response.json()
       if (!response.ok) {
-        throw new Error(result.message ?? "合集数据加载失败")
+        throw new Error(result.message ?? t("collectionDialog.collectionLoadFailed"))
       }
       setData(result.data as FavoriteCollectionModalData)
     } catch (error) {
       setFeedback({
         tone: "error",
-        message: error instanceof Error ? error.message : "合集数据加载失败",
+        message: error instanceof Error ? error.message : t("collectionDialog.collectionLoadFailed"),
       })
     } finally {
       setLoading(false)
     }
-  }, [postId])
+  }, [postId, t])
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -190,7 +192,7 @@ function FavoriteCollectionDialogContent({
     const result = await response.json()
 
     if (!response.ok) {
-      throw new Error(result.message ?? "收藏操作失败")
+      throw new Error(result.message ?? t("collectionDialog.favoriteActionFailed"))
     }
 
     const nextFavored = Boolean(result.data?.favored)
@@ -201,7 +203,7 @@ function FavoriteCollectionDialogContent({
     }))
     return {
       nextFavored,
-      message: String(result.message ?? (nextFavored ? "收藏成功" : "已取消收藏")),
+      message: String(result.message ?? (nextFavored ? t("collectionDialog.favoriteSuccessShort") : t("collectionDialog.favoriteCancelled"))),
     }
   }
 
@@ -220,10 +222,10 @@ function FavoriteCollectionDialogContent({
         })
         const result = await response.json()
         if (!response.ok) {
-          throw new Error(result.message ?? "加入合集失败")
+          throw new Error(result.message ?? t("collectionDialog.addFailed"))
         }
 
-        const message = String(result.message ?? "帖子已加入合集")
+        const message = String(result.message ?? t("collectionDialog.postAdded"))
         setFeedback({
           tone: "success",
           message,
@@ -243,7 +245,7 @@ function FavoriteCollectionDialogContent({
       } catch (error) {
         setFeedback({
           tone: "error",
-          message: error instanceof Error ? error.message : "加入合集失败",
+          message: error instanceof Error ? error.message : t("collectionDialog.addFailed"),
         })
       }
     })
@@ -270,12 +272,12 @@ function FavoriteCollectionDialogContent({
         })
         const result = await response.json()
         if (!response.ok) {
-          throw new Error(result.message ?? "创建合集失败")
+          throw new Error(result.message ?? t("collectionDialog.createFailed"))
         }
 
         setFeedback({
           tone: "success",
-          message: String(result.message ?? "合集已创建"),
+          message: String(result.message ?? t("collections.createSuccess")),
         })
         resetCreateDraft()
         setSearchDraft("")
@@ -284,7 +286,7 @@ function FavoriteCollectionDialogContent({
       } catch (error) {
         setFeedback({
           tone: "error",
-          message: error instanceof Error ? error.message : "创建合集失败",
+          message: error instanceof Error ? error.message : t("collectionDialog.createFailed"),
         })
       }
     })
@@ -303,7 +305,7 @@ function FavoriteCollectionDialogContent({
       } catch (error) {
         setFeedback({
           tone: "error",
-          message: error instanceof Error ? error.message : "取消收藏失败",
+          message: error instanceof Error ? error.message : t("collectionDialog.cancelFailed"),
         })
       }
     })
@@ -325,8 +327,8 @@ function FavoriteCollectionDialogContent({
       closeDisabled={isPending}
       closeOnEscape={!isPending}
       size="xl"
-      title="加入收藏合集"
-      description="默认收藏保留不变，你可以额外把帖子加入合集里归档。"
+      title={t("collectionDialog.title")}
+      description={t("collectionDialog.description")}
       footer={(
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 lg:hidden">
@@ -337,7 +339,7 @@ function FavoriteCollectionDialogContent({
               className="rounded-full"
               onClick={() => setActiveTab("existing")}
             >
-              现有合集
+              {t("collectionDialog.existing")}
             </Button>
             <Button
               type="button"
@@ -346,17 +348,17 @@ function FavoriteCollectionDialogContent({
               className="rounded-full"
               onClick={() => setActiveTab("create")}
             >
-              新建合集
+              {t("collectionDialog.create")}
             </Button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {favored ? (
               <Button type="button" variant="ghost" disabled={isPending} onClick={cancelFavorite}>
-                取消收藏
+                {t("collectionDialog.cancelFavorite")}
               </Button>
             ) : null}
             <Button type="button" variant="ghost" disabled={isPending} onClick={onClose}>
-              关闭
+              {t("collectionDialog.close")}
             </Button>
           </div>
         </div>
@@ -381,8 +383,8 @@ function FavoriteCollectionDialogContent({
         <div className={cn(activeTab === "existing" ? "block" : "hidden lg:block")}>
           <Card>
             <CardHeader className="border-b">
-              <CardTitle>选择现有合集</CardTitle>
-              <CardDescription>搜索自己的合集，或把帖子投稿到允许参与的公开合集。</CardDescription>
+              <CardTitle>{t("collectionDialog.chooseExisting")}</CardTitle>
+              <CardDescription>{t("collectionDialog.chooseDescription")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 py-4">
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -395,11 +397,11 @@ function FavoriteCollectionDialogContent({
                       submitSearch()
                     }
                   }}
-                  placeholder="搜索合集名称或说明"
+                  placeholder={t("collectionDialog.searchPlaceholder")}
                   className="h-10 rounded-xl bg-background px-4 text-sm"
                 />
                 <Button type="button" variant="outline" className="h-10 sm:shrink-0" disabled={loading || isPending} onClick={submitSearch}>
-                  搜索
+                  {t("collectionDialog.search")}
                 </Button>
                 {searchKeyword ? (
                   <Button
@@ -414,17 +416,17 @@ function FavoriteCollectionDialogContent({
                       void loadModalData(1, "")
                     }}
                   >
-                    清除
+                    {t("collectionDialog.clear")}
                   </Button>
                 ) : null}
               </div>
 
               <div className="flex items-center justify-between gap-3">
                 <Badge variant="secondary" className="rounded-full">
-                  共 <span title={`${formatNumber(data.pagination.total)} 个合集`}>{formatCompactNumber(data.pagination.total)}</span> 个合集
+                  {t("collectionDialog.collectionCount", { count: formatCompactNumber(data.pagination.total) })}
                 </Badge>
                 <Link href="/collections" className="text-xs text-muted-foreground transition hover:text-foreground">
-                  查看合集页
+                  {t("collectionDialog.viewDirectory")}
                 </Link>
               </div>
 
@@ -432,14 +434,14 @@ function FavoriteCollectionDialogContent({
                 {loading ? (
                   <Card>
                     <CardContent className="py-5 text-sm text-muted-foreground">
-                      加载合集中...
+                      {t("collectionDialog.loading")}
                     </CardContent>
                   </Card>
                 ) : null}
                 {!loading && data.collections.length === 0 ? (
                   <Card>
                     <CardContent className="py-5 text-sm text-muted-foreground">
-                      {searchKeyword ? "没有找到匹配的合集，可以调整关键词或在右侧直接新建一个。" : "你当前还没有可用合集，右侧可以直接新建一个。"}
+                      {searchKeyword ? t("collectionDialog.noSearchResults") : t("collectionDialog.noCollections")}
                     </CardContent>
                   </Card>
                 ) : null}
@@ -450,34 +452,34 @@ function FavoriteCollectionDialogContent({
                         <div className="flex flex-wrap items-center gap-2">
                           <h5 className="text-sm font-medium">{collection.title}</h5>
                           <Badge variant="outline" className="rounded-full text-[10px]">
-                            {collection.visibility === "PUBLIC" ? "公开" : "私有"}
+                            {collection.visibility === "PUBLIC" ? t("collectionDialog.public") : t("collectionDialog.private")}
                           </Badge>
                           {collection.isOwner ? (
-                            <Badge variant="outline" className="rounded-full text-[10px]">我创建的</Badge>
+                            <Badge variant="outline" className="rounded-full text-[10px]">{t("collectionDialog.mine")}</Badge>
                           ) : (
-                            <Badge variant="outline" className="rounded-full text-[10px]">创建者 {collection.ownerName}</Badge>
+                            <Badge variant="outline" className="rounded-full text-[10px]">{t("collectionDialog.owner", { name: collection.ownerName })}</Badge>
                           )}
                           {collection.allowOtherUsersToContribute ? (
                             <Badge variant="outline" className="rounded-full text-[10px]">
-                              {collection.requireContributionApproval ? "允许投稿 / 需审核" : "允许投稿 / 免审核"}
+                              {collection.requireContributionApproval ? t("collectionDialog.contributionReview") : t("collectionDialog.contributionOpen")}
                             </Badge>
                           ) : null}
                         </div>
                         {collection.description ? <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">{collection.description}</p> : null}
-                        <p className="mt-2 text-xs text-muted-foreground" title={`已收录 ${formatNumber(collection.postCount)} 帖`}>已收录 {formatCompactNumber(collection.postCount)} 帖</p>
+                        <p className="mt-2 text-xs text-muted-foreground" title={t("collectionDialog.postCount", { count: formatNumber(collection.postCount) })}>{t("collectionDialog.postCount", { count: formatCompactNumber(collection.postCount) })}</p>
                       </div>
                       <div className="sm:shrink-0">
                         {collection.alreadyIncluded ? (
                           <Button type="button" variant="outline" className="w-full sm:w-auto" disabled>
-                            已加入
+                            {t("collectionDialog.alreadyAdded")}
                           </Button>
                         ) : collection.pendingSubmission ? (
                           <Button type="button" variant="outline" className="w-full sm:w-auto" disabled>
-                            待审核
+                            {t("collectionDialog.pending")}
                           </Button>
                         ) : (
                           <Button type="button" className="w-full sm:w-auto" disabled={isPending || !collection.canContribute} onClick={() => addToCollection(collection.id)}>
-                            加入
+                            {t("collectionDialog.add")}
                           </Button>
                         )}
                       </div>
@@ -488,7 +490,7 @@ function FavoriteCollectionDialogContent({
                 {!loading && data.pagination.totalPages > 1 ? (
                   <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                     <Button type="button" variant="outline" size="sm" disabled={!data.pagination.hasPrevPage || isPending} onClick={() => void loadModalData(data.pagination.page - 1, searchKeyword)}>
-                      上一页
+                      {t("collectionDialog.previous")}
                     </Button>
                     {pageTokens.map((token, index) => token === "ellipsis" ? (
                       <span key={`ellipsis-${index}`} className="px-1 text-xs text-muted-foreground">...</span>
@@ -506,7 +508,7 @@ function FavoriteCollectionDialogContent({
                       </Button>
                     ))}
                     <Button type="button" variant="outline" size="sm" disabled={!data.pagination.hasNextPage || isPending} onClick={() => void loadModalData(data.pagination.page + 1, searchKeyword)}>
-                      下一页
+                      {t("collectionDialog.next")}
                     </Button>
                   </div>
                 ) : null}
@@ -518,32 +520,32 @@ function FavoriteCollectionDialogContent({
         <div className={cn(activeTab === "create" ? "block" : "hidden lg:block")}>
           <Card>
             <CardHeader className="border-b">
-              <CardTitle>新建合集并加入</CardTitle>
-              <CardDescription>移动端优先展示创建表单，方便直接新建后加入。</CardDescription>
+              <CardTitle>{t("collectionDialog.createAndAddTitle")}</CardTitle>
+              <CardDescription>{t("collectionDialog.createAndAddDescription")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 py-4">
               <label className="block space-y-2 text-sm">
-                <span className="font-medium text-foreground">合集名称</span>
+                <span className="font-medium text-foreground">{t("collectionDialog.name")}</span>
                 <Input
                   value={draftTitle}
                   onChange={(event) => setDraftTitle(event.target.value)}
-                  placeholder="例如：前端设计灵感"
+                  placeholder={t("collectionDialog.namePlaceholder")}
                   className="h-11 rounded-xl bg-background px-4 text-sm"
                 />
               </label>
 
               <label className="block space-y-2 text-sm">
-                <span className="font-medium text-foreground">合集说明</span>
+                <span className="font-medium text-foreground">{t("collectionDialog.descriptionLabel")}</span>
                 <Textarea
                   value={draftDescription}
                   onChange={(event) => setDraftDescription(event.target.value)}
-                  placeholder="可选，说明收录标准或合集用途。"
+                  placeholder={t("collectionDialog.descriptionPlaceholder")}
                   className="min-h-[96px] rounded-2xl bg-background px-4 py-3 text-sm"
                 />
               </label>
 
               <label className="block space-y-2 text-sm">
-                <span className="font-medium text-foreground">可见性</span>
+                <span className="font-medium text-foreground">{t("collectionDialog.visibility")}</span>
                 <Select
                   value={draftVisibility}
                   onValueChange={(value) => {
@@ -559,14 +561,14 @@ function FavoriteCollectionDialogContent({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="PRIVATE">私有，仅自己可见和使用</SelectItem>
-                    <SelectItem value="PUBLIC">公开，其他用户可见</SelectItem>
+                    <SelectItem value="PRIVATE">{t("collectionDialog.privateChoice")}</SelectItem>
+                    <SelectItem value="PUBLIC">{t("collectionDialog.publicChoice")}</SelectItem>
                   </SelectContent>
                 </Select>
               </label>
 
               <label className="flex items-center justify-between gap-3 rounded-xl bg-muted/35 px-4 py-3 text-sm">
-                <span>允许其他用户投稿</span>
+                <span>{t("collectionDialog.allowContributions")}</span>
                 <Checkbox
                   checked={draftVisibility === "PUBLIC" && draftAllowOtherUsersToContribute}
                   disabled={draftVisibility !== "PUBLIC"}
@@ -575,7 +577,7 @@ function FavoriteCollectionDialogContent({
               </label>
 
               <label className="flex items-center justify-between gap-3 rounded-xl bg-muted/35 px-4 py-3 text-sm">
-                <span>其他用户投稿需要审核</span>
+                <span>{t("collectionDialog.requireApproval")}</span>
                 <Checkbox
                   checked={draftVisibility === "PUBLIC" && draftAllowOtherUsersToContribute && draftRequireContributionApproval}
                   disabled={draftVisibility !== "PUBLIC" || !draftAllowOtherUsersToContribute}
@@ -585,10 +587,10 @@ function FavoriteCollectionDialogContent({
 
               <div className="flex flex-wrap items-center gap-3">
                 <Button type="button" disabled={isPending || !draftTitle.trim()} onClick={createAndAdd}>
-                  {isPending ? "提交中..." : "创建并加入"}
+                  {isPending ? t("collectionDialog.submitting") : t("collectionDialog.createAndAdd")}
                 </Button>
                 <Button type="button" variant="ghost" disabled={isPending} onClick={resetCreateDraft}>
-                  清空
+                  {t("collections.clear")}
                 </Button>
               </div>
             </CardContent>

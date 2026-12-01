@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
@@ -16,13 +17,14 @@ import { getZones } from "@/lib/zones"
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings()
+  const t = await getTranslations("account")
 
   return {
-    title: `任务中心 - ${settings.siteName}`,
-    description: `在 ${settings.siteName} 完成签到、发帖、回复、点赞等任务，获取${settings.pointName}奖励并追踪成长进度。`,
+    title: `${t("tasks.title")} - ${settings.siteName}`,
+    description: t("tasks.description"),
     openGraph: {
-      title: `任务中心 - ${settings.siteName}`,
-      description: `完成社区任务，获取${settings.pointName}奖励并追踪你的每日与挑战进度。`,
+      title: `${t("tasks.title")} - ${settings.siteName}`,
+      description: t("tasks.description"),
       type: "website",
     },
   }

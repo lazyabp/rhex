@@ -3,30 +3,34 @@ import type { ComponentType } from "react"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { SiteHeader } from "@/components/site-header"
-
+import { getInteractivePageMessages } from "@/i18n/interactive-pages"
+import { getLocale } from "next-intl/server"
 
 import { SelfServeAdsIntroPage } from "@/components/self-serve-ads-intro-page"
 import { getSelfServeAdsAppConfig, getSelfServeAdsPanelData } from "@/lib/self-serve-ads"
 import { getSiteSettings } from "@/lib/site-settings"
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings()
+  const [settings, locale] = await Promise.all([getSiteSettings(), getLocale()])
+  const messages = getInteractivePageMessages(locale)
 
   return {
-    title: `自助广告 - ${settings.siteName}`,
+    title: messages.selfServeAds.metaTitle.replace("{siteName}", settings.siteName),
   }
 }
 
 
 export default async function SelfServeAdsPage() {
-  const [config, panelData] = await Promise.all([
+  const [config, panelData, locale] = await Promise.all([
     getSelfServeAdsAppConfig(),
     getSelfServeAdsPanelData(),
+    getLocale(),
   ])
+  const messages = getInteractivePageMessages(locale)
   const AppIntroComponent = SelfServeAdsIntroPage as ComponentType<{ AppId: string; config: Record<string, boolean | number | string>; panelData: Awaited<ReturnType<typeof getSelfServeAdsPanelData>> }>
   const funsAppSlotProps = {
     appId: "self-serve-ads",
-    appName: "自助广告",
+    appName: messages.selfServeAds.appName,
     isAuthenticated: false,
   }
 

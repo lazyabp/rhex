@@ -42,6 +42,7 @@ export const GET = createRouteHandler(async ({ request }) => {
           publicUid: presentedUser?.publicUid ?? null,
           username: user.username,
           nickname: user.nickname,
+          preferredLocale: user.preferredLocale,
           displayName: presentedUser?.displayName ?? getUserDisplayName(user),
           avatarPath: presentedUser?.avatarPath ?? null,
           role: user.role,

@@ -18,6 +18,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { formatInteractivePageMessage, getInteractivePageMessages } from "@/i18n/interactive-pages"
+import { getLocale } from "next-intl/server"
 import { getCurrentUser } from "@/lib/auth"
 import { buildLoginHrefWithRedirect } from "@/lib/auth-redirect"
 import {
@@ -33,19 +35,22 @@ import { getSiteSettings } from "@/lib/site-settings"
 type OAuthAuthorizeSearchParams = Record<string, string | string[] | undefined>
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings()
+  const [settings, locale] = await Promise.all([getSiteSettings(), getLocale()])
+  const messages = getInteractivePageMessages(locale)
 
   return {
-    title: `OAuth 授权 - ${settings.siteName}`,
+    title: formatInteractivePageMessage(messages.oauth.metaTitle, { siteName: settings.siteName }),
   }
 }
 
 export default async function OAuthAuthorizePage(props: { searchParams: Promise<OAuthAuthorizeSearchParams> }) {
-  const [searchParams, user, settings] = await Promise.all([
+  const [searchParams, user, settings, locale] = await Promise.all([
     props.searchParams,
     getCurrentUser(),
     getSiteSettings(),
+    getLocale(),
   ])
+  const messages = getInteractivePageMessages(locale)
   const currentPath = `/oauth/authorize?${new URLSearchParams(toStringSearchParams(searchParams)).toString()}`
 
   if (!user) {
@@ -57,11 +62,11 @@ export default async function OAuthAuthorizePage(props: { searchParams: Promise<
       <main className="mx-auto flex min-h-[calc(100dvh-8rem)] w-full max-w-md items-center px-4 py-6">
         <Card className="w-full">
           <CardHeader className="border-b">
-            <CardTitle>账号状态不可授权</CardTitle>
-            <CardDescription>当前账号不是正常状态，无法继续 OAuth 授权。</CardDescription>
+            <CardTitle>{messages.oauth.inactiveTitle}</CardTitle>
+            <CardDescription>{messages.oauth.inactiveDescription}</CardDescription>
           </CardHeader>
           <CardFooter className="justify-end">
-            <Button type="button" variant="outline" nativeButton={false} render={<Link href="/" />}>返回首页</Button>
+            <Button type="button" variant="outline" nativeButton={false} render={<Link href="/" />}>{messages.oauth.home}</Button>
           </CardFooter>
         </Card>
       </main>
@@ -97,9 +102,10 @@ export default async function OAuthAuthorizePage(props: { searchParams: Promise<
             displayName: user.nickname ?? user.username,
             avatarPath: user.avatarPath,
           }}
+          messages={messages.oauth}
         />
       ) : (
-        <AuthorizeErrorCard resolved={resolved} />
+        <AuthorizeErrorCard resolved={resolved} messages={messages.oauth} />
       )}
     </main>
   )
@@ -110,6 +116,7 @@ function AuthorizeCard({
   currentPath,
   site,
   user,
+  messages,
 }: {
   resolved: OAuthAuthorizeSuccess
   currentPath: string
@@ -124,6 +131,7 @@ function AuthorizeCard({
     displayName: string
     avatarPath?: string | null
   }
+  messages: ReturnType<typeof getInteractivePageMessages>["oauth"]
 }) {
   const homepageHost = resolved.client.homepageUrl ? getUrlHost(resolved.client.homepageUrl) : null
   const appInitial = getInitial(resolved.client.name)
@@ -136,7 +144,7 @@ function AuthorizeCard({
         <div className="flex flex-col gap-3">
           <section className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/25 px-3 py-2">
             <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">当前账号</p>
+              <p className="text-xs text-muted-foreground">{messages.currentAccount}</p>
               <p className="truncate text-sm font-medium">{user.displayName}</p>
               <p className="truncate text-xs text-muted-foreground">@{user.username}</p>
             </div>
@@ -144,19 +152,19 @@ function AuthorizeCard({
           </section>
 
           <section className="flex flex-col gap-2">
-            <p className="text-sm font-medium">将允许访问</p>
+            <p className="text-sm font-medium">{messages.permissionsTitle}</p>
             <div className="flex flex-col gap-1.5">
               {resolved.scopes.map((scope) => (
                 <div key={scope} className="flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-sm">
                   <Check className="shrink-0 text-muted-foreground" />
-                  <p className="min-w-0 truncate font-medium">{getScopeTitle(scope)}</p>
+                  <p className="min-w-0 truncate font-medium">{getScopeTitle(scope, messages.scopes)}</p>
                 </div>
               ))}
             </div>
           </section>
 
           <p className="text-xs leading-5 text-muted-foreground">
-            授权不会暴露登录密码，之后可在设置里取消授权。
+            {messages.passwordNotice}
           </p>
         </div>
 
@@ -172,22 +180,22 @@ function AuthorizeCard({
           </div>
 
           <div className="flex flex-col items-center gap-2 text-center">
-            <CardTitle>授权 {resolved.client.name}</CardTitle>
+            <CardTitle>{formatInteractivePageMessage(messages.authorizeApp, { appName: resolved.client.name })}</CardTitle>
 
             <Badge variant={resolved.consentRequired ? "secondary" : "outline"}>
-              {resolved.consentRequired ? "需要确认" : "已授权过"}
+              {resolved.consentRequired ? messages.consentRequired : messages.alreadyAuthorized}
             </Badge>
           </div>
 
           <div>
-            <p className="font-medium text-foreground">应用详情</p>
+            <p className="font-medium text-foreground">{messages.appDetails}</p>
             <p className="mt-1 line-clamp-4">
-              {resolved.client.description || `${resolved.client.name} 请求使用你的 ${site.name} 账号登录。`}
+              {resolved.client.description || formatInteractivePageMessage(messages.loginFallback, { appName: resolved.client.name, siteName: site.name })}
             </p>
           </div>
           {resolved.client.homepageUrl ? (
             <p>
-              主页：
+              {messages.homepage}
               <Link href={resolved.client.homepageUrl} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 text-foreground hover:underline">
                 <span className="truncate">{homepageHost ?? resolved.client.homepageUrl}</span>
                 <ExternalLink data-icon="inline-end" />
@@ -195,10 +203,10 @@ function AuthorizeCard({
             </p>
           ) : null}
           <div>
-            <p className="font-medium text-foreground">回调</p>
-            <p className="mt-1">同意后会返回发起登录的应用。</p>
+            <p className="font-medium text-foreground">{messages.callback}</p>
+            <p className="mt-1">{messages.callbackDescription}</p>
           </div>
-          <p>不认识这个应用时请拒绝。</p>
+          <p>{messages.unknownAppWarning}</p>
         </aside>
       </CardContent>
 
@@ -209,11 +217,11 @@ function AuthorizeCard({
           ))}
           <Button type="submit" name="decision" value="deny" variant="outline">
             <X data-icon="inline-start" />
-            拒绝
+            {messages.deny}
           </Button>
           <Button type="submit" name="decision" value="approve">
             <Check data-icon="inline-start" />
-            同意
+            {messages.approve}
           </Button>
         </form>
       </CardFooter>
@@ -255,7 +263,7 @@ function SiteLogo({
   )
 }
 
-function AuthorizeErrorCard({ resolved }: { resolved: OAuthAuthorizeError }) {
+function AuthorizeErrorCard({ resolved, messages }: { resolved: OAuthAuthorizeError; messages: ReturnType<typeof getInteractivePageMessages>["oauth"] }) {
   const callbackHref = resolved.redirectUri
     ? buildOAuthRedirectWithError({
         redirectUri: resolved.redirectUri,
@@ -268,8 +276,8 @@ function AuthorizeErrorCard({ resolved }: { resolved: OAuthAuthorizeError }) {
   return (
     <Card className="w-full">
       <CardHeader className="border-b">
-        <CardTitle>授权请求无效</CardTitle>
-        <CardDescription>客户端发起的 OAuth 授权请求无法继续处理。</CardDescription>
+        <CardTitle>{messages.invalidRequestTitle}</CardTitle>
+        <CardDescription>{messages.invalidRequestDescription}</CardDescription>
       </CardHeader>
       <CardContent className="py-4">
         <div className="flex gap-3 rounded-xl border border-dashed border-border bg-muted/25 px-4 py-3">
@@ -281,9 +289,9 @@ function AuthorizeErrorCard({ resolved }: { resolved: OAuthAuthorizeError }) {
         </div>
       </CardContent>
       <CardFooter className="justify-end gap-2">
-        <Button type="button" variant="outline" nativeButton={false} render={<Link href="/" />}>返回首页</Button>
+        <Button type="button" variant="outline" nativeButton={false} render={<Link href="/" />}>{messages.home}</Button>
         {callbackHref ? (
-          <Button type="button" nativeButton={false} render={<Link href={callbackHref} />}>返回应用</Button>
+          <Button type="button" nativeButton={false} render={<Link href={callbackHref} />}>{messages.returnToApp}</Button>
         ) : null}
       </CardFooter>
     </Card>
@@ -304,20 +312,8 @@ function buildHiddenFields(resolved: OAuthAuthorizeSuccess, currentPath: string)
   ]
 }
 
-function getScopeTitle(scope: string) {
-  if (scope === "openid") {
-    return "确认你的身份"
-  }
-
-  if (scope === "profile") {
-    return "读取公开资料"
-  }
-
-  if (scope === "email") {
-    return "读取邮箱信息"
-  }
-
-  return scope
+function getScopeTitle(scope: string, scopeMessages: Record<string, string>) {
+  return scopeMessages[scope] ?? scope
 }
 
 function getInitial(value: string) {

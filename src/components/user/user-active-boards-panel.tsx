@@ -15,17 +15,23 @@ interface UserActiveBoardItem {
 interface UserActiveBoardsPanelProps {
   boards: UserActiveBoardItem[]
   emptyText?: string
+  labels?: {
+    title: string
+    activityTitle: (count: number) => string
+    activityValue: (count: number) => string
+  }
 }
 
 export function UserActiveBoardsPanel({
   boards,
   emptyText = "最近还没有回复活跃记录。",
+  labels,
 }: UserActiveBoardsPanelProps) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2 text-foreground">
         <TrendingUp className="h-4 w-4" />
-        <h2 className="text-[15px] font-semibold text-foreground">活跃节点</h2>
+        <h2 className="text-[15px] font-semibold text-foreground">{labels?.title ?? "活跃节点"}</h2>
       </div>
 
       {boards.length === 0 ? (
@@ -46,8 +52,8 @@ export function UserActiveBoardsPanel({
               <div className="min-w-0 flex-1 truncate text-[14px] font-medium text-foreground">
                 {board.name}
               </div>
-              <div className="shrink-0 text-[12px] font-medium tabular-nums text-muted-foreground" title={`${formatNumber(board.activityCount)} 活跃`}>
-                {formatCompactNumber(board.activityCount)} 活跃
+              <div className="shrink-0 text-[12px] font-medium tabular-nums text-muted-foreground" title={labels?.activityTitle(board.activityCount) ?? `${formatNumber(board.activityCount)} 活跃`}>
+                {labels?.activityValue(board.activityCount) ?? `${formatCompactNumber(board.activityCount)} 活跃`}
               </div>
             </Link>
           ))}

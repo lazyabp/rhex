@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 import { CheckCircle2, ChevronRight, Flame, Gem, PenSquare, Sparkles, ThumbsUp } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -47,6 +48,7 @@ function resolveCategoryBadgeVariant(category: TaskCategory) {
 }
 
 export function TaskCard({ item, pointName }: { item: TaskCenterPageTaskItem; pointName: string }) {
+  const t = useTranslations("account")
   return (
     <Card className={cn(
       "overflow-hidden border border-border/80 bg-card/95 shadow-[0_10px_24px_hsl(var(--foreground)/0.05)] backdrop-blur-sm",
@@ -84,7 +86,7 @@ export function TaskCard({ item, pointName }: { item: TaskCenterPageTaskItem; po
             <div className="flex items-center justify-between gap-3 text-sm">
               <p className="line-clamp-1 text-[13px] text-muted-foreground">{item.conditionSummary}</p>
               <span className={cn("shrink-0 font-medium", item.completed ? "text-emerald-600 dark:text-emerald-300" : "text-foreground")}>
-                {item.completed ? "已完成" : `${item.progressCount}/${item.targetCount}`}
+                {item.completed ? t("tasks.completed") : `${item.progressCount}/${item.targetCount}`}
               </span>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-secondary/80">
@@ -105,12 +107,12 @@ export function TaskCard({ item, pointName }: { item: TaskCenterPageTaskItem; po
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
           <div className="text-[13px] text-muted-foreground">
-            {item.completed ? "奖励已自动发放" : "完成后自动结算"}
+            {item.completed ? t("tasks.rewardAuto") : t("tasks.settleAfter")}
           </div>
           {item.completed ? (
             <span className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "pointer-events-none")}>
               <CheckCircle2 data-icon="inline-start" />
-              已完成
+              {t("tasks.completed")}
             </span>
           ) : (
             <Link href={item.actionHref} className={buttonVariants({ variant: "default", size: "sm" })}>

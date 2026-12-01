@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import type { ReactNode } from "react"
+import { getTranslations } from "next-intl/server"
 
 import {
   AddonRenderBlock,
@@ -65,15 +66,6 @@ import { toSelfServeAdConfig } from "@/lib/self-serve-ads.shared"
 import { getSiteSettings } from "@/lib/site-settings"
 import { getZones } from "@/lib/zones"
 
-const HOME_FEED_LABELS: Record<HomeFeedSort, string> = {
-  latest: "首页",
-  new: "新贴",
-  hot: "热门",
-  featured: "精华",
-  following: "我的关注",
-  universe: "宇宙",
-}
-
 interface HomeFeedPageProps {
   sort?: HomeFeedSort
   addonTabSlug?: string
@@ -88,7 +80,18 @@ export async function generateHomeFeedMetadata(
   sort: HomeFeedSort,
 ): Promise<Metadata> {
   const settings = await getSiteSettings()
-  const pageTitle = HOME_FEED_LABELS[sort]
+  const t = await getTranslations("community")
+  const pageTitle = sort === "latest"
+    ? t("home.latest")
+    : sort === "new"
+      ? t("home.new")
+      : sort === "hot"
+        ? t("home.hot")
+        : sort === "featured"
+          ? t("home.featured")
+          : sort === "following"
+            ? t("home.following")
+            : t("home.universe")
 
   return {
     title: `${settings.siteName} - ${pageTitle}`,
@@ -114,7 +117,8 @@ export async function generateAddonHomeFeedMetadata(
     }),
   ])
   const tab = addonTabs.find((item) => item.slug === slug) ?? null
-  const pageTitle = metadata?.title?.trim() || tab?.label || "首页"
+  const t = await getTranslations("community")
+  const pageTitle = metadata?.title?.trim() || tab?.label || t("home.latest")
   const pageDescription =
     metadata?.description?.trim() || tab?.description || settings.siteDescription
 
@@ -138,6 +142,7 @@ export async function HomeFeedPage({
   autoCheckInOnEnter = false,
   enableUniverseSourceFilter = false,
 }: HomeFeedPageProps) {
+  const t = await getTranslations("community")
   const resolvedSearchParams = searchParams ? await searchParams : undefined
   const rawPage = resolvedSearchParams?.page ?? page
   const rawUniverseSource = resolvedSearchParams?.source
@@ -353,7 +358,7 @@ export async function HomeFeedPage({
             />
           ) : (
             <div className="rounded-md p-8 text-sm text-muted-foreground">
-              当前插件入口暂时没有可展示的内容。
+              {t("feed.empty")}
             </div>
           )}
         </div>
@@ -366,7 +371,7 @@ export async function HomeFeedPage({
               <RssUniverseFeedView items={universeFeedPage.items} support={universeFeedPage.support} />
               {universeFeedPage.items.length === 0 ? (
                 <div className="mt-4 rounded-md border bg-background p-8 text-sm text-muted-foreground">
-                  宇宙栏目还没有可展示的采集内容。
+                  {t("feed.empty")}
                 </div>
               ) : null}
               {universeFeedPage.pagination.totalPages > 1 ? (
@@ -378,6 +383,11 @@ export async function HomeFeedPage({
                   buildHref={(targetPage) =>
                     buildHomeFeedHref("universe", targetPage)
                   }
+                  labels={{
+                    previous: t("common.previousPage"),
+                    next: t("common.nextPage"),
+                    navigation: t("common.pagination"),
+                  }}
                 />
               ) : null}
             </>
@@ -398,9 +408,9 @@ export async function HomeFeedPage({
           const showPagination = isFollowingFeed ? page > 1 || feed.length > 0 : true
           const emptyStateText = isFollowingFeed
             ? currentUser
-              ? "你关注的节点和用户还没有可展示的帖子，或者你还没开始关注。"
-              : "登录后即可查看你关注的节点和用户最近发帖。"
-            : "当前排序下还没有可展示的帖子内容。"
+              ? t("feed.followingEmpty")
+              : t("feed.followingLogin")
+            : t("feed.empty")
 
           return (
             <>
@@ -436,6 +446,11 @@ export async function HomeFeedPage({
                   buildHref={(targetPage) =>
                     buildHomeFeedHref(currentSort, targetPage)
                   }
+                  labels={{
+                    previous: t("common.previousPage"),
+                    next: t("common.nextPage"),
+                    navigation: t("common.pagination"),
+                  }}
                 />
               ) : null}
             </>

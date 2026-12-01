@@ -1,5 +1,6 @@
 import path from "path"
 import { fileURLToPath } from "url"
+import createNextIntlPlugin from "next-intl/plugin"
 
 const projectRoot = path.dirname(fileURLToPath(import.meta.url))
 const isProductionBuild = process.env.NODE_ENV === "production"
@@ -58,4 +59,6 @@ const nextConfig = {
   }
 }
 
-export default nextConfig
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts")
+
+export default withNextIntl(nextConfig)

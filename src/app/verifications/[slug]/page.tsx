@@ -2,6 +2,8 @@ import Link from "next/link"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import type { ReactNode } from "react"
+import { getLocale } from "next-intl/server"
+import { createTranslator } from "use-intl/core"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { ForumPageShell } from "@/components/forum/forum-page-shell"
@@ -20,6 +22,9 @@ import { readSearchParam } from "@/lib/search-params"
 import { getSiteSettings } from "@/lib/site-settings"
 import { getVerificationTypeDetailBySlug } from "@/lib/verifications"
 import { getZones } from "@/lib/zones"
+import { getLocaleAlternates } from "@/lib/i18n/metadata"
+import profilePublicZhCN from "@/i18n/messages/profilePublic.zh-CN"
+import profilePublicEn from "@/i18n/messages/profilePublic.en"
 
 export const dynamic = "force-dynamic"
 
@@ -34,6 +39,9 @@ type VerificationDetailPageProps = {
 
 export async function generateMetadata(props: VerificationDetailPageProps): Promise<Metadata> {
   const { slug } = await props.params
+  const locale = await getLocale()
+  const catalog = locale === "en" ? profilePublicEn : profilePublicZhCN
+  const t = createTranslator({ locale, messages: catalog, namespace: "profilePublic.verification" })
   const [settings, verification] = await Promise.all([
     getSiteSettings(),
     getVerificationTypeDetailBySlug(slug),
@@ -41,21 +49,24 @@ export async function generateMetadata(props: VerificationDetailPageProps): Prom
 
   if (!verification) {
     return {
-      title: `认证不存在 - ${settings.siteName}`,
+      title: `${t("notFound")} - ${settings.siteName}`,
+      alternates: await getLocaleAlternates(`/verifications/${slug}`),
     }
   }
 
+  const localeAlternates = await getLocaleAlternates(`/verifications/${verification.slug}`)
   return {
     title: `${verification.name} - ${settings.siteName}`,
-    description: verification.description?.trim() || `查看 ${verification.name} 的认证说明、申请要求与当前已认证人数。`,
-    alternates: {
-      canonical: `/verifications/${verification.slug}`,
-    },
+    description: verification.description?.trim() || t("metaDescription", { name: verification.name }),
+    alternates: localeAlternates,
   }
 }
 
 export default async function VerificationDetailPage(props: VerificationDetailPageProps) {
   const { slug } = await props.params
+  const locale = await getLocale()
+  const catalog = locale === "en" ? profilePublicEn : profilePublicZhCN
+  const t = createTranslator({ locale, messages: catalog, namespace: "profilePublic.verification" })
   const searchParams = props.searchParams ? await props.searchParams : undefined
   const requestedUsername = readSearchParam(searchParams?.user)?.trim() || null
   const settingsPromise = getSiteSettings()
@@ -84,7 +95,7 @@ export default async function VerificationDetailPage(props: VerificationDetailPa
     : buildLoginHrefWithRedirect(settingsHref)
   const applicationCost = verification.pointsCost > 0
     ? `${formatCompactPointValue(verification.pointsCost)} ${settings.pointName}`
-    : "免费申请"
+    : t("free")
   const verificationSlotProps = {
     slug: verification.slug,
     verificationId: verification.id,
@@ -111,7 +122,7 @@ export default async function VerificationDetailPage(props: VerificationDetailPa
                 <section className="rounded-xl border border-border bg-card px-5 py-6 shadow-xs sm:px-7 sm:py-8">
                   <div className="mx-auto max-w-3xl text-center">
                     <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
-                      Verification Detail
+                      {t("detail")}
                     </p>
                     <div
                       className="mx-auto mt-5 flex h-28 w-fit min-w-28 max-w-full items-center justify-center rounded-[32px] px-5 text-6xl sm:h-32 sm:min-w-32 sm:px-6"
@@ -130,35 +141,35 @@ export default async function VerificationDetailPage(props: VerificationDetailPa
                     </div>
                     <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
                       <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">
-                        认证标识 {verification.slug}
+                        {t("identifier", { slug: verification.slug })}
                       </span>
                       <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">
-                        {verification.status ? "开放申请" : "已停用"}
+                        {verification.status ? t("open") : t("disabled")}
                       </span>
                     </div>
                     <h1 className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">
                       {verification.name}
                     </h1>
                     <p className="mt-4 text-sm leading-7 text-muted-foreground sm:text-base">
-                      {verification.description?.trim() || "该认证用于展示用户在社区内的身份、资质或业务属性。"}
+                      {verification.description?.trim() || t("defaultDescription")}
                     </p>
                     <div className="mt-6 grid gap-3 text-left sm:grid-cols-3">
                       <VerificationStatCard
-                        label="已认证人数"
-                        value={<span title={`${formatNumber(verification.approvedUserCount)} 人`}>{formatCompactNumber(verification.approvedUserCount)} 人</span>}
+                        label={t("approvedCount")}
+                        value={<span title={t("approvedCountValue", { count: formatNumber(verification.approvedUserCount) })}>{t("approvedCountValue", { count: formatCompactNumber(verification.approvedUserCount) })}</span>}
                       />
-                      <VerificationStatCard label="申请成本" value={applicationCost} />
-                      <VerificationStatCard label="公开展示" value="个性描述" />
+                      <VerificationStatCard label={t("applicationCost")} value={applicationCost} />
+                      <VerificationStatCard label={t("publicDisplay")} value={t("personalDescription")} />
                     </div>
                     <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                       <Link href={applyHref}>
                         <Button className="rounded-full px-5">
-                          {currentUser ? "前往认证中心" : "登录后申请"}
+                          {currentUser ? t("goCenter") : t("loginApply")}
                         </Button>
                       </Link>
                       <Link href="/faq/verification-system">
                         <Button variant="outline" className="rounded-full px-5">
-                          查看认证规则
+                          {t("rules")}
                         </Button>
                       </Link>
                     </div>
@@ -181,13 +192,19 @@ export default async function VerificationDetailPage(props: VerificationDetailPa
                             iconText: verification.iconText,
                           }}
                           application={verification.featuredApplication}
+                          labels={{
+                            userVerification: t("userVerification"),
+                            personalDescription: t("personalDescription"),
+                            personalDescriptionEmpty: t("personalDescriptionEmpty"),
+                            title: t("userVerificationTitle", { displayName: verification.featuredApplication.user.displayName, name: verification.name }),
+                          }}
                         />
                       ) : (
                         <section className="rounded-xl border border-border bg-card px-5 py-5 shadow-xs sm:px-6">
                           <div className="flex flex-col gap-1">
-                            <h2 className="text-base font-semibold text-foreground">未找到该用户的认证资料</h2>
+                            <h2 className="text-base font-semibold text-foreground">{t("notFoundUser")}</h2>
                             <p className="text-sm leading-6 text-muted-foreground">
-                              @{requestedUsername} 当前没有通过 {verification.name} 认证，或该认证资料已经变更。
+                              {t("notFoundUserDescription", { username: requestedUsername ?? "", name: verification.name })}
                             </p>
                           </div>
                         </section>
@@ -228,6 +245,7 @@ export default async function VerificationDetailPage(props: VerificationDetailPa
 function VerificationApplicationCard({
   verification,
   application,
+  labels,
 }: {
   verification: {
     name: string
@@ -235,6 +253,12 @@ function VerificationApplicationCard({
     iconText: string
   }
   application: NonNullable<Awaited<ReturnType<typeof getVerificationTypeDetailBySlug>>>["featuredApplication"]
+  labels: {
+    userVerification: string
+    personalDescription: string
+    personalDescriptionEmpty: string
+    title: string
+  }
 }) {
   if (!application) {
     return null
@@ -255,10 +279,10 @@ function VerificationApplicationCard({
             />
             <div className="min-w-0">
               <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                User Verification
+                {labels.userVerification}
               </p>
               <h2 className="mt-1 text-xl font-semibold tracking-tight text-foreground">
-                {application.user.displayName} 的{verification.name}
+                {labels.title}
               </h2>
               <Link
                 href={`/users/${application.user.username}`}
@@ -289,7 +313,7 @@ function VerificationApplicationCard({
         {customDescription ? (
           <div className="rounded-xl border border-border bg-background/70 px-4 py-4">
             <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
-              个性描述
+              {labels.personalDescription}
             </p>
             <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-foreground">
               {customDescription}
@@ -298,10 +322,10 @@ function VerificationApplicationCard({
         ) : (
           <div className="rounded-xl border border-border bg-background/70 px-4 py-4">
             <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
-              个性描述
+              {labels.personalDescription}
             </p>
             <p className="mt-2 text-sm leading-7 text-muted-foreground">
-              暂未设置个性描述
+              {labels.personalDescriptionEmpty}
             </p>
           </div>
         )}

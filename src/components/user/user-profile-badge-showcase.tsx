@@ -17,19 +17,24 @@ interface UserProfileBadgeShowcaseItem {
 interface UserProfileBadgeShowcaseProps {
   badges: UserProfileBadgeShowcaseItem[]
   className?: string
+  labels?: {
+    title: string
+    empty: string
+    descriptionFallback: string
+  }
 }
 
-export function UserProfileBadgeShowcase({ badges, className }: UserProfileBadgeShowcaseProps) {
+export function UserProfileBadgeShowcase({ badges, className, labels }: UserProfileBadgeShowcaseProps) {
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       <div className="flex items-center gap-2 text-foreground">
         <Trophy className="h-4 w-4" />
-        <h2 className="text-[15px] font-semibold">勋章</h2>
+        <h2 className="text-[15px] font-semibold">{labels?.title ?? "勋章"}</h2>
       </div>
 
       {badges.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground dark:border-white/10 dark:bg-white/2">
-          暂无可展示勋章
+          {labels?.empty ?? "暂无可展示勋章"}
         </div>
       ) : (
         <div className="grid grid-cols-4 gap-x-3 gap-y-4">
@@ -55,7 +60,7 @@ export function UserProfileBadgeShowcase({ badges, className }: UserProfileBadge
                     <span>{badge.name}</span>
                   </div>
                   <p className="text-[12px] font-medium leading-5">
-                    {badge.description?.trim() || "该勋章暂未填写介绍。"}
+                    {badge.description?.trim() || labels?.descriptionFallback || "该勋章暂未填写介绍。"}
                   </p>
                 </div>
               }

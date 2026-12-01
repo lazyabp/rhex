@@ -3,10 +3,11 @@ import { FaqPageFrame } from "@/components/faq-page-frame"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { resolveSiteOrigin } from "@/lib/site-origin"
 import { buildFaqMetadata } from "@/lib/faq"
-
+import { getTranslations } from "next-intl/server"
 
 export async function generateMetadata() {
-  return buildFaqMetadata("RSS 订阅指南", "了解站点 RSS 的用途、订阅方式，以及系统当前支持的所有 RSS 地址。")
+  const t = await getTranslations("publicPages")
+  return buildFaqMetadata(t("faq.metadata.rssTitle"), t("faq.metadata.rssDescription"))
 }
 
 function buildAbsoluteUrl(origin: string, path: string) {
@@ -14,30 +15,31 @@ function buildAbsoluteUrl(origin: string, path: string) {
 }
 
 export default async function FaqRssGuidePage() {
+  const t = await getTranslations("publicPages")
   const [origin] = await Promise.all([
     resolveSiteOrigin()
   ])
 
   const globalFeeds = [
     {
-      label: "全站最新帖子",
+      label: t("faq.rss.latestPosts"),
       path: "/rss.xml",
-      description: "订阅整个站点最新发布的公开帖子。",
+      description: t("faq.rss.latestPostsDescription"),
     },
   ]
 
   return (
     <FaqPageFrame
       currentPath="/faq/rss-guide"
-      eyebrow="RSS Guide"
-      title="RSS 订阅指南"
-      description="RSS 可以让你在阅读器里持续跟踪站点内容更新，不需要反复打开页面手动刷新。"
+      eyebrow={t("faq.rss.eyebrow")}
+      title={t("faq.rss.title")}
+      description={t("faq.rss.description")}
     >
 
       <section className="space-y-4">
         <Card>
           <CardHeader>
-            <CardTitle>固定 RSS 地址</CardTitle>
+            <CardTitle>{t("faq.rss.fixedFeeds")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {globalFeeds.map((feed) => (
@@ -52,29 +54,29 @@ export default async function FaqRssGuidePage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>动态 RSS 地址规则</CardTitle>
+            <CardTitle>{t("faq.rss.dynamicFeeds")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-2">
             {[
               {
-                label: "分区 RSS",
+                label: t("faq.rss.zoneFeed"),
                 rule: `${origin}/zones/{zone-slug}/rss.xml`,
-                description: "适合按分区订阅。每个已存在的分区都有一条对应的 RSS。",
+                description: t("faq.rss.zoneFeedDescription"),
               },
               {
-                label: "节点 RSS",
+                label: t("faq.rss.boardFeed"),
                 rule: `${origin}/boards/{board-slug}/rss.xml`,
-                description: "适合只跟踪某个节点的帖子更新。",
+                description: t("faq.rss.boardFeedDescription"),
               },
               {
-                label: "标签 RSS",
+                label: t("faq.rss.tagFeed"),
                 rule: `${origin}/tags/{tag-slug}/rss.xml`,
-                description: "适合订阅某个话题标签下的最新帖子。",
+                description: t("faq.rss.tagFeedDescription"),
               },
               {
-                label: "用户 RSS",
+                label: t("faq.rss.userFeed"),
                 rule: `${origin}/users/{username}/rss.xml`,
-                description: "适合订阅某个用户公开发布的最新帖子。",
+                description: t("faq.rss.userFeedDescription"),
               },
             ].map((item) => (
               <div key={item.label} className="rounded-xl border border-border bg-card p-4">

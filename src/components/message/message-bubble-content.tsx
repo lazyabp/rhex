@@ -1,4 +1,5 @@
 import { memo } from "react"
+import { useTranslations } from "next-intl"
 import { Code2, ExternalLink, FileArchive, FileText, Files, Music4, Video, type LucideIcon } from "lucide-react"
 
 import { MarkdownContent } from "@/components/markdown-content"
@@ -6,7 +7,9 @@ import { splitMessageContentBlocks } from "@/lib/message-media"
 import type { MarkdownEmojiItem } from "@/lib/markdown-emoji"
 import { cn } from "@/lib/utils"
 
-function resolveMessageFilePresentation(extension: string | null): {
+type AccountTranslator = ReturnType<typeof useTranslations<"account">>
+
+function resolveMessageFilePresentation(extension: string | null, t: AccountTranslator): {
   icon: LucideIcon
   label: string
 } {
@@ -18,7 +21,7 @@ function resolveMessageFilePresentation(extension: string | null): {
     case "gz":
       return {
         icon: FileArchive,
-        label: "压缩文件",
+        label: t("messages.archiveFile"),
       }
     case "pdf":
     case "doc":
@@ -28,7 +31,7 @@ function resolveMessageFilePresentation(extension: string | null): {
     case "rtf":
       return {
         icon: FileText,
-        label: "文档文件",
+        label: t("messages.documentFile"),
       }
     case "mp3":
     case "wav":
@@ -36,7 +39,7 @@ function resolveMessageFilePresentation(extension: string | null): {
     case "m4a":
       return {
         icon: Music4,
-        label: "音频文件",
+        label: t("messages.audioFile"),
       }
     case "mp4":
     case "mov":
@@ -44,7 +47,7 @@ function resolveMessageFilePresentation(extension: string | null): {
     case "webm":
       return {
         icon: Video,
-        label: "视频文件",
+        label: t("messages.videoFile"),
       }
     case "json":
     case "js":
@@ -58,12 +61,12 @@ function resolveMessageFilePresentation(extension: string | null): {
     case "yaml":
       return {
         icon: Code2,
-        label: "代码文件",
+        label: t("messages.codeFile"),
       }
     default:
       return {
         icon: Files,
-        label: "通用文件",
+        label: t("messages.genericFile"),
       }
   }
 }
@@ -83,6 +86,7 @@ export const MessageBubbleContent = memo(function MessageBubbleContent({
   isMine,
   markdownEmojiMap,
 }: MessageBubbleContentProps) {
+  const t = useTranslations("account")
   const blocks = splitMessageContentBlocks(content)
 
   const shouldShrinkToImage = Boolean(imageOnly && blocks.length === 1 && blocks[0]?.type === "markdown")
@@ -108,7 +112,7 @@ export const MessageBubbleContent = memo(function MessageBubbleContent({
           )
         }
 
-        const presentation = resolveMessageFilePresentation(block.extension)
+        const presentation = resolveMessageFilePresentation(block.extension, t)
         const Icon = presentation.icon
 
         return (

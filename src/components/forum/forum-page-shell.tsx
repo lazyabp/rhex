@@ -10,6 +10,7 @@ import { Sidebar, SidebarContent, SidebarProvider, useSidebar } from "@/componen
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { LeftSidebarDisplayMode } from "@/lib/site-settings"
 import { cn } from "@/lib/utils"
+import { useTranslations } from "next-intl"
 import {
   getSidebarNavigationDisplayModeAttribute,
   readSidebarNavigationCollapsedSnapshot,
@@ -90,6 +91,7 @@ function buildMobileRightSidebarContent(rightSidebar: ReactNode) {
 
 function MobileRightSidebarToggle() {
   const { openMobile, setOpenMobile } = useSidebar()
+  const t = useTranslations("community")
 
   if (openMobile) {
     return null
@@ -99,7 +101,7 @@ function MobileRightSidebarToggle() {
     <Button
       type="button"
       variant="outline"
-      aria-label="打开全局右侧栏"
+      aria-label={t("common.openSidebar")}
       aria-expanded={openMobile}
       className="fixed top-1/2 right-0 z-[60] h-11 -translate-y-1/2 rounded-r-none rounded-l-[18px] border-r-0 border-border bg-background/95 px-3 text-foreground shadow-lg shadow-black/15 backdrop-blur-md lg:hidden"
       onClick={() => setOpenMobile(true)}

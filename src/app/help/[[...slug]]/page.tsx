@@ -16,6 +16,7 @@ import { normalizeRenderedMarkdownHtmlHeadings } from "@/lib/markdown/toc"
 import { getHelpDocumentPageData } from "@/lib/site-documents"
 import { getSiteSettings } from "@/lib/site-settings"
 import { getZones } from "@/lib/zones"
+import { getTranslations } from "next-intl/server"
 
 interface HelpPageProps {
   params: Promise<{ slug?: string[] }>
@@ -25,16 +26,17 @@ export const dynamic = "force-dynamic"
 
 export async function generateMetadata({ params }: HelpPageProps): Promise<Metadata> {
   const { slug } = await params
+  const t = await getTranslations("publicPages")
   const [settings, helpData] = await Promise.all([
     getSiteSettings(),
     getHelpDocumentPageData(slug),
   ])
 
   return {
-    title: helpData.activeItem ? `${helpData.activeItem.title} - 帮助文档 - ${settings.siteName}` : `帮助文档 - ${settings.siteName}`,
-    description: helpData.activeItem?.content.slice(0, 120) || `查看 ${settings.siteName} 的帮助文档与使用说明。`,
+    title: helpData.activeItem ? `${helpData.activeItem.title} - ${t("help.metadataTitle")} - ${settings.siteName}` : `${t("help.metadataTitle")} - ${settings.siteName}`,
+    description: helpData.activeItem?.content.slice(0, 120) || t("help.metadataDescription", { siteName: settings.siteName }),
     openGraph: {
-      title: helpData.activeItem ? `${helpData.activeItem.title} - 帮助文档 - ${settings.siteName}` : `帮助文档 - ${settings.siteName}`,
+      title: helpData.activeItem ? `${helpData.activeItem.title} - ${t("help.metadataTitle")} - ${settings.siteName}` : `${t("help.metadataTitle")} - ${settings.siteName}`,
       description: settings.siteDescription,
       type: "website",
     },
@@ -43,6 +45,7 @@ export async function generateMetadata({ params }: HelpPageProps): Promise<Metad
 
 export default async function HelpPage({ params }: HelpPageProps) {
   const { slug } = await params
+  const t = await getTranslations("publicPages")
   const currentUserPromise = getCurrentUser()
   const settingsPromise = getSiteSettings()
   const [helpData, settings, boards, zones, currentUser, hotTopics, announcements] = await Promise.all([
@@ -101,7 +104,7 @@ export default async function HelpPage({ params }: HelpPageProps) {
                 <div className="mobile-sidebar-stack flex min-w-0 w-full max-w-full flex-col gap-4 lg:isolate lg:h-full">
                   {helpTableOfContents.length > 0 ? (
                     <div className="min-h-0 w-full lg:sticky lg:top-20 lg:z-10 lg:self-start">
-                      <PostTableOfContents items={helpTableOfContents} title="帮助目录" ariaLabel="帮助文档目录" />
+                      <PostTableOfContents items={helpTableOfContents} title={t("help.tocTitle")} ariaLabel={t("help.tocAriaLabel")} />
                     </div>
                   ) : null}
                   <div className="relative z-0 min-w-0">

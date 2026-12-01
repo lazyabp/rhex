@@ -3,16 +3,19 @@ import { LevelIcon } from "@/components/level-icon"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { describeBadgeRules, getAllBadges } from "@/lib/badges"
 import { buildFaqMetadata } from "@/lib/faq"
+import { getTranslations } from "next-intl/server"
 
 export async function generateMetadata() {
-  return buildFaqMetadata("勋章系统", "查看勋章系统的领取规则、展示机制与当前启用勋章。")
+  const t = await getTranslations("publicPages")
+  return buildFaqMetadata(t("faq.metadata.badgesTitle"), t("faq.metadata.badgesDescription"))
 }
 
 export default async function BadgeSystemFaqPage() {
+  const t = await getTranslations("publicPages")
   const enabledBadges = (await getAllBadges()).filter((badge) => badge.status).sort((left, right) => left.sortOrder - right.sortOrder)
   const categories = Array.from(
     enabledBadges.reduce((map, badge) => {
-      const key = badge.category?.trim() || "未分类"
+      const key = badge.category?.trim() || t("faq.badges.noCategory")
       map.set(key, (map.get(key) ?? 0) + 1)
       return map
     }, new Map<string, number>()),
@@ -23,43 +26,43 @@ export default async function BadgeSystemFaqPage() {
   return (
     <FaqPageFrame
       currentPath="/faq/badge-system"
-      eyebrow="Badge System"
-      title="勋章系统"
-      description="勋章负责把用户的长期成就、特殊身份和活动参与经历展示出来。当前系统支持按规则判定资格、手动领取，以及前台佩戴展示。"
+      eyebrow={t("faq.badges.eyebrow")}
+      title={t("faq.badges.title")}
+      description={t("faq.badges.description")}
     >
       <section className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardContent className="p-5 text-sm leading-7 text-muted-foreground">
-            <p className="font-semibold text-foreground">领取方式</p>
-            <p className="mt-2">达成规则后，用户需要到勋章中心手动领取，不是自动直接佩戴。</p>
+            <p className="font-semibold text-foreground">{t("faq.badges.claimMethod")}</p>
+            <p className="mt-2">{t("faq.badges.claimDescription")}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-5 text-sm leading-7 text-muted-foreground">
-            <p className="font-semibold text-foreground">展示方式</p>
-            <p className="mt-2">领取后的勋章可单独控制是否展示，评论区和资料页会读取已佩戴勋章。</p>
+            <p className="font-semibold text-foreground">{t("faq.badges.displayMethod")}</p>
+            <p className="mt-2">{t("faq.badges.displayDescription")}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-5 text-sm leading-7 text-muted-foreground">
-            <p className="font-semibold text-foreground">规则来源</p>
-            <p className="mt-2">后台可以按成长、签到、邀请、等级、VIP 等多种维度组合出领取门槛。</p>
+            <p className="font-semibold text-foreground">{t("faq.badges.ruleSource")}</p>
+            <p className="mt-2">{t("faq.badges.ruleDescription")}</p>
           </CardContent>
         </Card>
       </section>
 
       <Card>
         <CardHeader>
-          <CardTitle>当前勋章分类</CardTitle>
+          <CardTitle>{t("faq.badges.categories")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {categories.length > 0 ? categories.map(([category, count]) => (
             <div key={category} className="rounded-xl bg-secondary/50 p-4">
               <p className="text-xs text-muted-foreground">{category}</p>
               <p className="mt-2 text-2xl font-semibold">{count}</p>
-              <p className="mt-1 text-sm text-muted-foreground">当前分类下已启用勋章</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("faq.badges.categoryEnabledCount")}</p>
             </div>
-          )) : <p className="text-sm text-muted-foreground">当前还没有启用的勋章。</p>}
+          )          ) : <p className="text-sm text-muted-foreground">{t("faq.badges.noEnabledCategory")}</p>}
         </CardContent>
       </Card>
 
@@ -67,11 +70,11 @@ export default async function BadgeSystemFaqPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>当前启用勋章</CardTitle>
+          <CardTitle>{t("faq.badges.enabledBadges")}</CardTitle>
         </CardHeader>
         <CardContent>
           {enabledBadges.length === 0 ? (
-            <p className="text-sm text-muted-foreground">当前没有已启用的勋章。</p>
+            <p className="text-sm text-muted-foreground">{t("faq.badges.noEnabledBadges")}</p>
           ) : (
             <div className="grid gap-4 lg:grid-cols-2">
               {enabledBadges.map((badge) => (
@@ -83,11 +86,11 @@ export default async function BadgeSystemFaqPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-base font-semibold">{badge.name}</p>
-                        <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] text-secondary-foreground">{badge.category || "未分类"}</span>
+                        <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] text-secondary-foreground">{badge.category || t("faq.badges.noCategory")}</span>
                       </div>
                       {badge.description ? <p className="mt-2 text-sm leading-7 text-muted-foreground">{badge.description}</p> : null}
                       <div className="mt-3 rounded-[18px] bg-secondary/40 p-3">
-                        <p className="text-xs font-medium text-foreground">领取条件</p>
+                        <p className="text-xs font-medium text-foreground">{t("faq.badges.claimConditions")}</p>
                         <p className="mt-2 text-sm leading-7 text-muted-foreground">{describeBadgeRules(badge.rules)}</p>
                       </div>
                     </div>

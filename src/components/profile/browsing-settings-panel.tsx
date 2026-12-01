@@ -13,8 +13,10 @@ import {
 } from "@/lib/browsing-preferences"
 import { DEFAULT_THEME_LOCAL_SETTINGS_SNAPSHOT, readThemeLocalSettingsSnapshot, subscribeThemeSettings } from "@/lib/theme"
 import { cn } from "@/lib/utils"
+import { useTranslations } from "next-intl"
 
 export function BrowsingSettingsPanel() {
+  const t = useTranslations("member")
   const preferences = useSyncExternalStore(
     subscribeBrowsingPreferences,
     readBrowsingPreferencesSnapshot,
@@ -27,10 +29,10 @@ export function BrowsingSettingsPanel() {
     () => DEFAULT_THEME_LOCAL_SETTINGS_SNAPSHOT,
   )
   const customTypography = themeSettings.customThemeConfig.typography
-  const customFontLabel = customTypography.fontFamily.split(",")[0]?.replace(/["']/g, "").trim() || "默认字体"
+  const customFontLabel = customTypography.fontFamily.split(",")[0]?.replace(/["']/g, "").trim() || t("profile.defaultFont")
   const customThemeSummary = themeSettings.preset === "custom"
-    ? `已启用 · ${themeSettings.preference === "system" ? "跟随系统" : themeSettings.preference === "dark" ? "深色" : "浅色"} / ${customFontLabel} / ${customTypography.fontSize}`
-    : "未启用"
+    ? `${t("profile.enabled")} · ${themeSettings.preference === "system" ? t("browsing.followSystem") : themeSettings.preference === "dark" ? t("browsing.dark") : t("browsing.light")} / ${customFontLabel} / ${customTypography.fontSize}`
+    : t("profile.notEnabled")
 
   return (
     <>
@@ -40,66 +42,66 @@ export function BrowsingSettingsPanel() {
             <Compass className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <h3 className="text-base font-semibold">浏览设置</h3>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">以下偏好保存在当前浏览器，不会跨设备同步。</p>
+            <h3 className="text-base font-semibold">{t("browsing.title")}</h3>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("browsing.localHint")}</p>
           </div>
         </div>
 
         <div className="space-y-3">
           <PreferenceRow
             icon={EyeOff}
-            title="已读链接标识"
-            description="开启后，已访问的帖子标题会变暗，仅对帖子列表标题生效。"
+            title={t("browsing.titleReadMark")}
+            description={t("browsing.readMarkDescription")}
             checked={preferences.dimReadPostTitles}
             onChange={(checked) => updateBrowsingPreferences({ dimReadPostTitles: checked })}
           />
           <PreferenceRow
             icon={ExternalLink}
-            title="新标签页打开帖子"
-            description="若开启，点击帖子链接时，将在新标签页中打开帖子页面。"
+            title={t("browsing.titleNewTab")}
+            description={t("browsing.newTabDescription")}
             checked={preferences.openPostLinksInNewTab}
             onChange={(checked) => updateBrowsingPreferences({ openPostLinksInNewTab: checked })}
           />
           <ChoiceRow
             icon={MessageSquareText}
-            title="评论区视图"
-            description="控制帖子详情页评论区默认以树形嵌套还是平铺展开显示。"
+            title={t("browsing.titleCommentView")}
+            description={t("browsing.commentViewDescription")}
             value={preferences.commentThreadDisplayMode}
             options={[
-              { value: "tree", label: "树形" },
-              { value: "flat", label: "平铺" },
+              { value: "tree", label: t("browsing.tree") },
+              { value: "flat", label: t("browsing.flat") },
             ]}
             onChange={(value) => updateBrowsingPreferences({ commentThreadDisplayMode: value })}
           />
           <ChoiceRow
             icon={ArrowDownUp}
-            title="评论排序"
-            description="控制帖子详情页评论区默认按发布时间正序或倒序显示。"
+            title={t("browsing.commentSort")}
+            description={t("browsing.commentDescription")}
             value={preferences.commentThreadSort}
             options={[
-              { value: "oldest", label: "最早" },
-              { value: "newest", label: "最新" },
+              { value: "oldest", label: t("browsing.oldest") },
+              { value: "newest", label: t("browsing.newest") },
             ]}
             onChange={(value) => updateBrowsingPreferences({ commentThreadSort: value })}
           />
           <ChoiceRow
             icon={Sparkles}
-            title="红包 / 聚宝盆动画"
-            description="控制帖子详情页首屏奖励池入场动画的播放策略。"
+            title={t("browsing.rewardTitle")}
+            description={t("browsing.rewardDescription")}
             value={preferences.rewardPoolIntroAnimationMode}
             options={[
-              { value: "always", label: "每次播放" },
-              { value: "once-per-tab", label: "仅当前标签页一次" },
-              { value: "never", label: "不播放" },
+              { value: "always", label: t("browsing.rewardAlways") },
+              { value: "once-per-tab", label: t("browsing.rewardOnce") },
+              { value: "never", label: t("browsing.rewardNever") },
             ]}
             onChange={(value) => updateBrowsingPreferences({ rewardPoolIntroAnimationMode: value })}
           />
           <ActionRow
             icon={Palette}
-            title="自定义主题"
-            description="可分别设置浅色 / 深色模式配色，并单独指定字体、字号，还能直接查看生成后的原始 CSS。"
+            title={t("browsing.customTheme")}
+            description={t("browsing.themeDescription")}
             summary={customThemeSummary}
-            actionLabel="打开设置"
+            actionLabel={t("browsing.openSettings")}
             onAction={() => setThemeModalOpen(true)}
           />
         </div>
@@ -170,6 +172,7 @@ function PreferenceRow({
   checked: boolean
   onChange: (checked: boolean) => void
 }) {
+  const t = useTranslations("member")
   return (
     <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-border bg-secondary/20 px-4 py-3 transition-colors hover:bg-accent/40">
       <div className="flex min-w-0 items-start gap-3">
@@ -197,7 +200,7 @@ function PreferenceRow({
             : "border border-border bg-background text-muted-foreground",
         )}
       >
-        {checked ? "已开启" : "已关闭"}
+        {checked ? t("profile.enabled") : t("profile.disabled")}
       </button>
     </label>
   )

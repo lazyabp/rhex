@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react"
 import { useEffect, useState } from "react"
+import { useTranslations } from "next-intl"
 import {  Eye, EyeOff, LockKeyhole, ShieldCheck, Smartphone, UserRound } from "lucide-react"
 
 import { AuthField, AuthFormSection, AuthInlineMessage } from "@/components/auth/auth-form-primitives"
@@ -44,6 +45,7 @@ export function LoginForm({
   addonExternalAuthEntries = [],
   redirectTarget = "/",
 }: LoginFormProps) {
+  const t = useTranslations("auth")
   const [requestedLoginMode, setRequestedLoginMode] = useState<"password" | "phone-code">("password")
   const [login, setLogin] = useState("")
   const [password, setPassword] = useState("")
@@ -82,12 +84,12 @@ export function LoginForm({
 
   async function sendPhoneCode(captchaPayload: SmsCaptchaPayload = {}) {
     if (!login.trim()) {
-      setMessage("请先输入手机号")
+      setMessage(t("login.enterPhone"))
       return
     }
 
     if (!smsAvailable) {
-      setMessage("当前站点未配置短信发送能力")
+      setMessage(t("login.smsUnavailable"))
       return
     }
 
@@ -110,15 +112,15 @@ export function LoginForm({
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.message ?? "短信验证码发送失败")
+        throw new Error(result.message ?? t("login.smsSendFailed"))
       }
 
-      setMessage(result.message ?? "验证码已发送到手机")
+      setMessage(result.message ?? t("login.smsSentPhone"))
       setSmsCaptchaOpen(false)
       setPhoneCodeCountdown(Number(result.data?.cooldownSeconds ?? SMS_CODE_COOLDOWN_SECONDS))
     } catch (error) {
       setSmsCaptchaOpen(false)
-      setMessage(error instanceof Error ? error.message : "短信验证码发送失败")
+      setMessage(error instanceof Error ? error.message : t("login.smsSendFailed"))
     } finally {
       setSendingPhoneCode(false)
     }
@@ -126,12 +128,12 @@ export function LoginForm({
 
   function handleSendPhoneCode() {
     if (!login.trim()) {
-      setMessage("请先输入手机号")
+      setMessage(t("login.enterPhone"))
       return
     }
 
     if (!smsAvailable) {
-      setMessage("当前站点未配置短信发送能力")
+      setMessage(t("login.smsUnavailable"))
       return
     }
 
@@ -156,19 +158,19 @@ export function LoginForm({
     )
 
     if ((useTurnstile || useBuiltinCaptcha || usePowCaptcha) && !captchaToken) {
-      setMessage("请先完成验证码验证")
+      setMessage(t("login.captchaRequired"))
       setLoading(false)
       return
     }
 
     if (useBuiltinCaptcha && !builtinCaptchaCode.trim()) {
-      setMessage("请输入图形验证码")
+      setMessage(t("login.builtinCaptchaRequired"))
       setLoading(false)
       return
     }
 
     if (usePowCaptcha && !powNonce) {
-      setMessage("请先完成工作量证明验证")
+      setMessage(t("login.powRequired"))
       setLoading(false)
       return
     }
@@ -193,9 +195,9 @@ export function LoginForm({
     const result = await response.json()
 
     if (!response.ok) {
-      const errorMessage = result.message ?? "登录失败"
+      const errorMessage = result.message ?? t("login.failureFallback")
       setMessage(errorMessage)
-      toast.error(errorMessage, "登录失败")
+      toast.error(errorMessage, t("login.failureTitle"))
       setLoading(false)
       return
     }
@@ -213,12 +215,12 @@ export function LoginForm({
       <AuthFormSection>
         {showLoginModeSwitch ? (
           <div className="flex gap-2">
-            <Button type="button" variant={loginMode === "password" ? "default" : "outline"} onClick={() => setRequestedLoginMode("password")}>密码登录</Button>
-            <Button type="button" variant={loginMode === "phone-code" ? "default" : "outline"} onClick={() => setRequestedLoginMode("phone-code")}>短信登录</Button>
+            <Button type="button" variant={loginMode === "password" ? "default" : "outline"} onClick={() => setRequestedLoginMode("password")}>{t("login.passwordMode")}</Button>
+            <Button type="button" variant={loginMode === "phone-code" ? "default" : "outline"} onClick={() => setRequestedLoginMode("phone-code")}>{t("login.phoneMode")}</Button>
           </div>
         ) : null}
 
-        <AuthField htmlFor="login-identity" label={loginMode === "password" ? "邮箱 / 用户名 / 手机号" : "手机号"} required>
+        <AuthField htmlFor="login-identity" label={loginMode === "password" ? t("login.identityLabel") : t("login.phoneLabel")} required>
           <InputGroup className="h-11 rounded-2xl bg-background/80">
             <InputGroupAddon>
               {loginMode === "password" ? <UserRound /> : <Smartphone />}
@@ -229,13 +231,13 @@ export function LoginForm({
               autoComplete="username"
               value={login}
               onChange={(event) => setLogin(event.target.value)}
-              placeholder={loginMode === "password" ? "输入邮箱、用户名或手机号" : "输入已绑定手机号"}
+              placeholder={loginMode === "password" ? t("login.identityPlaceholder") : t("login.phonePlaceholder")}
             />
           </InputGroup>
         </AuthField>
 
         {loginMode === "password" ? (
-          <AuthField htmlFor="login-password" label="密码" required>
+          <AuthField htmlFor="login-password" label={t("login.passwordLabel")} required>
             <InputGroup className="h-11 rounded-2xl bg-background/80">
               <InputGroupAddon>
                 <LockKeyhole />
@@ -247,13 +249,13 @@ export function LoginForm({
                 autoComplete="current-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                placeholder="输入密码"
+                placeholder={t("login.passwordPlaceholder")}
               />
               <InputGroupAddon align="inline-end">
                 <InputGroupButton
                   type="button"
                   tabIndex={-1}
-                  aria-label={showPassword ? "隐藏密码" : "显示密码"}
+                  aria-label={showPassword ? t("login.hidePassword") : t("login.showPassword")}
                   onClick={() => setShowPassword((current) => !current)}
                 >
                   {showPassword ? <EyeOff /> : <Eye />}
@@ -262,7 +264,7 @@ export function LoginForm({
             </InputGroup>
           </AuthField>
         ) : (
-          <AuthField htmlFor="login-phone-code" label="短信验证码" required>
+          <AuthField htmlFor="login-phone-code" label={t("login.phoneCodeLabel")} required>
             <InputGroup className="h-11 rounded-2xl bg-background/80">
               <InputGroupAddon>
                 <ShieldCheck />
@@ -272,7 +274,7 @@ export function LoginForm({
                 name="phoneCode"
                 value={phoneCode}
                 onChange={(event) => setPhoneCode(event.target.value)}
-                placeholder="输入 6 位验证码"
+                placeholder={t("login.phoneCodePlaceholder")}
               />
               <InputGroupAddon align="inline-end">
                 <InputGroupButton
@@ -282,7 +284,7 @@ export function LoginForm({
                   disabled={sendingPhoneCode || phoneCodeCountdown > 0 || !login}
                 >
                   {sendingPhoneCode ? <Spinner data-icon="inline-start" /> : null}
-                  {sendingPhoneCode ? "发送中" : phoneCodeCountdown > 0 ? `${phoneCodeCountdown}s` : "发送验证码"}
+                  {sendingPhoneCode ? t("login.sending") : phoneCodeCountdown > 0 ? `${phoneCodeCountdown}s` : t("login.sendCode")}
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>
@@ -333,11 +335,11 @@ export function LoginForm({
           {loading ? (
             <>
               <Spinner data-icon="inline-start" />
-              登录中...
+              {t("login.submitLoading")}
             </>
           ) : (
             <>
-              登录
+              {t("login.submit")}
             </>
           )}
         </Button>

@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { AddonSurfaceClientRenderer } from "@/addons-host/client/addon-surface-client-renderer"
@@ -74,6 +75,7 @@ export function MessagesClient({
   threadBefore,
   threadAfter,
 }: MessagesClientProps) {
+  const t = useTranslations("account")
   const searchParams = useSearchParams()
   const { subscribe } = useInboxRealtime()
   const activeConversationIdRef = useRef<string | undefined>(undefined)
@@ -834,12 +836,12 @@ export function MessagesClient({
   const pageContent = !currentUser ? (
     <Card>
       <CardHeader>
-        <CardTitle>站内私信</CardTitle>
+        <CardTitle>{t("messages.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm text-muted-foreground">
-        <p>请先登录后查看私信列表和聊天记录。</p>
+        <p>{t("messages.loginRequired")}</p>
         <Link href={buildLoginHrefWithRedirect("/messages")}>
-          <Button className="rounded-full">前往登录</Button>
+          <Button className="rounded-full">{t("messages.loginAction")}</Button>
         </Link>
       </CardContent>
     </Card>

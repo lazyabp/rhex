@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
+import { useTranslations } from "next-intl"
 import type { CSSProperties } from "react"
 
 import { LevelIcon } from "@/components/level-icon"
@@ -90,13 +91,14 @@ function isActiveHref(
 export function HeaderTopAppNavigation({ links }: { links: SiteHeaderAppLinkItem[] }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
+  const t = useTranslations("global")
 
   if (links.length === 0) {
     return null
   }
 
   return (
-    <nav aria-label="顶部应用导航" className="hidden min-w-0 max-w-[min(44vw,460px)] items-center gap-2 overflow-hidden lg:flex">
+    <nav aria-label={t("header.topNavigation")} className="hidden min-w-0 max-w-[min(44vw,460px)] items-center gap-2 overflow-hidden lg:flex">
       {links.map((item) => {
         const external = isExternalHref(item.href)
         const active = isActiveHref(pathname, searchParams, item.href)

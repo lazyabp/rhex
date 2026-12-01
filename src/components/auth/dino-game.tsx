@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from "react"
+import { useTranslations } from "next-intl"
 import { Kbd } from "@/components/ui/kbd"
 
 declare global {
@@ -78,6 +79,7 @@ function loadDinoGameScript() {
 }
 
 export function DinoGame() {
+  const t = useTranslations("auth")
   const hostRef = useRef<HTMLDivElement | null>(null)
   const hostId = useId().replace(/:/g, "")
   const [ready, setReady] = useState(false)
@@ -126,7 +128,7 @@ export function DinoGame() {
     <div className="auth-dino-card">
       <div className="auth-dino-toolbar">
         <span className="auth-dino-badge">Dino</span>
-        <span className="auth-dino-toolbar-text">点击游戏区域后按空格开始</span>
+        <span className="auth-dino-toolbar-text">{t("dino.instruction")}</span>
       </div>
 
       <div className="auth-dino-stage-shell">
@@ -137,12 +139,12 @@ export function DinoGame() {
           onPointerDown={(event) => event.currentTarget.focus()}
         />
 
-        {!ready && !failed ? <div className="auth-dino-status">游戏加载中...</div> : null}
-        {failed ? <div className="auth-dino-status auth-dino-status-error">游戏加载失败</div> : null}
+        {!ready && !failed ? <div className="auth-dino-status">{t("dino.loading")}</div> : null}
+        {failed ? <div className="auth-dino-status auth-dino-status-error">{t("dino.failed")}</div> : null}
       </div>
 
       <p className="auth-dino-footnote text-center">
-        <Kbd>空格</Kbd>或<Kbd>⇧</Kbd>跳跃。
+        <Kbd>{t("dino.space")}</Kbd>{t("dino.or")}<Kbd>⇧</Kbd>{t("dino.jump")}
       </p>
     </div>
   )

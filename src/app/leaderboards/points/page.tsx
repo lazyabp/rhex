@@ -1,10 +1,12 @@
 import { LeaderboardPageShell } from "@/components/leaderboards/leaderboard-page-shell"
+import { getTranslations } from "next-intl/server"
 import { getPointsLeaderboard, MAX_COMMUNITY_LEADERBOARD_LIMIT } from "@/lib/community-leaderboards"
 import { formatCompactPointValue } from "@/lib/formatters"
 import { getLeaderboardPageChromeData } from "@/lib/leaderboard-page-chrome"
 
 export default async function PointsLeaderboardPage() {
   const chrome = await getLeaderboardPageChromeData()
+  const t = await getTranslations("account")
 
   const leaderboard = await getPointsLeaderboard(chrome.currentUser
     ? {
@@ -22,25 +24,25 @@ export default async function PointsLeaderboardPage() {
   return (
     <LeaderboardPageShell
       eyebrow="Points Leaderboard"
-      title={`${chrome.settings.pointName}排行榜`}
-      description={`按当前 ${chrome.settings.pointName} 余额降序排列，适合快速查看站内资产分布和高活跃账号。`}
+      title={t("leaderboards.pointsTitle", { pointName: chrome.settings.pointName })}
+      description={t("leaderboards.pointsDescription", { pointName: chrome.settings.pointName })}
       totalUsers={leaderboard.totalUsers}
       entries={leaderboard.entries}
       currentUserEntry={leaderboard.currentUserEntry}
-      currentUserHint={chrome.currentUser ? `你当前还未进入 ${chrome.settings.pointName} 排行榜。` : "登录后可查看你的个人名次。"}
-      emptyText={`暂时还没有可展示的 ${chrome.settings.pointName} 排行数据。`}
+      currentUserHint={chrome.currentUser ? t("leaderboards.pointsNotRanked", { pointName: chrome.settings.pointName }) : t("leaderboards.loginHint")}
+      emptyText={t("leaderboards.pointsEmpty", { pointName: chrome.settings.pointName })}
       primaryHref="/settings?tab=points"
-      primaryLabel="返回积分明细"
+      primaryLabel={t("leaderboards.pointsDetail")}
       secondaryHref="/"
-      secondaryLabel="返回首页"
+      secondaryLabel={t("leaderboards.home")}
       scoreColumnLabel={chrome.settings.pointName}
       tabs={[
-        { href: "/leaderboards/points", label: `${chrome.settings.pointName}榜`, active: true },
-        { href: "/leaderboards/check-in", label: "签到榜" },
+        { href: "/leaderboards/points", label: t("leaderboards.pointsTab", { pointName: chrome.settings.pointName }), active: true },
+        { href: "/leaderboards/check-in", label: t("leaderboards.checkInTab") },
       ]}
       chrome={chrome}
       renderMetric={() => (
-        <>当前余额</>
+        <>{t("leaderboards.currentBalance")}</>
       )}
       renderMetricValue={(entry) => `${formatCompactPointValue(entry.points)}`}
     />

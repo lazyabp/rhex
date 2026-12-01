@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getTranslations } from "next-intl/server"
 import { headers } from "next/headers"
 import Link from "next/link"
 import type { ReactNode } from "react"
@@ -19,7 +20,6 @@ import { getConfiguredSiteOrigin } from "@/lib/site-origin"
 import { resolveExternalSearchSiteHost } from "@/lib/site-search-settings"
 import {
   DEFAULT_SEARCH_SCOPE,
-  SEARCH_SCOPE_LABELS,
   SEARCH_SCOPES,
   normalizeSearchScope,
   searchByScope,
@@ -38,18 +38,22 @@ import { cn } from "@/lib/utils"
 const POST_SEARCH_PAGE_SIZE = 10
 const ENTITY_SEARCH_PAGE_SIZE = 12
 
+type CommunityTranslator = Awaited<ReturnType<typeof getTranslations<"community">>>
+
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings()
+  const t = await getTranslations("community")
 
   return {
-    title: `搜索 - ${settings.siteName}`,
+    title: `${t("search.title")} - ${settings.siteName}`,
     description: settings.search.enabled
-      ? `按帖子、节点、标签、用户和收藏搜索 ${settings.siteName} 的内容。`
-      : `${settings.siteName} 当前关闭了站内搜索，可改用外部搜索引擎继续查找内容。`,
+      ? t("search.metadataDescription", { siteName: settings.siteName })
+      : t("search.disabledDescription", { siteName: settings.siteName }),
   }
 }
 
 export default async function SearchPage(props: PageProps<"/search">) {
+  const t = await getTranslations("community")
   const settings = await getSiteSettings()
   const requestHeaders = await headers()
   const searchParams = await props.searchParams
@@ -77,11 +81,19 @@ export default async function SearchPage(props: PageProps<"/search">) {
       })
     : null
   const hasKeyword = keyword.length > 0
-  const activeLabel = SEARCH_SCOPE_LABELS[activeScope]
+  const activeLabel = activeScope === "posts"
+    ? t("common.posts")
+    : activeScope === "boards"
+      ? t("boards.keywords")
+      : activeScope === "tags"
+        ? t("tags.title")
+        : activeScope === "users"
+          ? t("common.users")
+          : t("collections.title")
   const activeData = scopedResults?.data ?? null
   const resultItems = scopedResults?.scope === "posts" ? scopedResults.data.items : []
   const resultCount = getResultCount(scopedResults)
-  const resultSummary = getResultSummary(scopedResults)
+  const resultSummary = getResultSummary(scopedResults, t)
 
   function buildScopeHref(scope: SearchScope) {
     const query = new URLSearchParams()
@@ -151,7 +163,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
                   <div className="flex flex-col gap-4 p-5 sm:p-6">
                     <SearchForm defaultValue={keyword} search={settings.search} />
                   </div>
-                  <SearchScopeTabs activeScope={activeScope} buildHref={buildScopeHref} disabled={!settings.search.enabled} />
+                  <SearchScopeTabs activeScope={activeScope} buildHref={buildScopeHref} disabled={!settings.search.enabled} t={t} />
                 </section>
               </AddonSurfaceRenderer>
               <AddonSlotRenderer slot="search.hero.after" />
@@ -164,21 +176,21 @@ export default async function SearchPage(props: PageProps<"/search">) {
                       <div>
                         <h1 className="text-base font-medium">
                           {!hasKeyword
-                            ? "开始搜索"
+                            ? t("search.start")
                             : !settings.search.enabled
-                              ? "外部搜索"
+                              ? t("search.external")
                               : resultCount === 0
-                                ? `没有找到相关${activeLabel}`
-                                : `${activeLabel}搜索结果`}
+                                ? t("search.noCategoryResults", { category: activeLabel })
+                                : t("search.categoryResults", { category: activeLabel })}
                         </h1>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {!hasKeyword
-                            ? (settings.search.enabled ? "输入关键词后，选择上方分类查看对应结果。" : "输入关键词后，可继续使用外部搜索查找本站内容。")
+                            ? (settings.search.enabled ? t("search.hintEnabled") : t("search.hintDisabled"))
                             : !settings.search.enabled
-                              ? `站内搜索已关闭，请选择外部搜索继续搜索 “${keyword}”。`
+                              ? t("search.disabledKeyword", { keyword })
                               : resultCount === 0
-                                ? `没有找到与 “${keyword}” 相关的${activeLabel}。`
-                                : `按 “${keyword}” 返回的${activeLabel}列表。`}
+                                ? t("search.noKeywordCategoryResults", { keyword, category: activeLabel })
+                                : t("search.categoryResultsKeyword", { keyword, category: activeLabel })}
                         </p>
                       </div>
                       {hasKeyword && settings.search.enabled && resultSummary ? (
@@ -189,14 +201,14 @@ export default async function SearchPage(props: PageProps<"/search">) {
                   <div className="flex flex-col gap-5 p-4">
                     {!hasKeyword ? (
                       <SearchEmptyPanel>
-                        支持按帖子、节点、标签、用户、收藏分别搜索。切换分类不会混合不同类型的结果。
+                        {t("search.categoriesHint")}
                       </SearchEmptyPanel>
                     ) : !settings.search.enabled ? (
                       <ExternalSearchOptions keyword={keyword} engines={settings.search.externalEngines} siteHost={siteHost ?? undefined} variant="panel" />
                     ) : !scopedResults || resultCount === 0 ? (
                       <>
                         <SearchEmptyPanel>
-                          试试缩短关键词、替换近义词，或者直接使用外部搜索扩大范围。
+                          {t("search.emptyHint")}
                         </SearchEmptyPanel>
                         <ExternalSearchOptions keyword={keyword} engines={settings.search.externalEngines} siteHost={siteHost ?? undefined} variant="panel" />
                       </>
@@ -205,6 +217,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
                         results={scopedResults}
                         buildPostSearchHref={buildPostSearchHref}
                         buildPagedSearchHref={buildPagedSearchHref}
+                      t={t}
                       />
                     )}
                   </div>
@@ -229,31 +242,36 @@ function getResultCount(results: SearchScopedResults | null) {
   return results?.data.items.length ?? 0
 }
 
-function getResultSummary(results: SearchScopedResults | null) {
+function getResultSummary(
+  results: SearchScopedResults | null,
+  t: CommunityTranslator,
+) {
   if (!results) {
     return null
   }
 
   if (results.scope === "posts") {
     return results.data.total === null
-      ? `当前页返回 ${formatNumber(results.data.items.length)} 条`
-      : `共找到 ${formatCompactNumber(results.data.total)} 条`
+      ? t("search.currentPageCount", { count: formatNumber(results.data.items.length) })
+      : t("search.totalCount", { count: formatCompactNumber(results.data.total) })
   }
 
-  return `共找到 ${formatCompactNumber(results.data.total)} 条，第 ${results.data.page} / ${results.data.totalPages} 页`
+  return t("search.totalCount", { count: formatCompactNumber(results.data.total) }) + `, ` + t("common.pageStatus", { page: String(results.data.page), totalPages: String(results.data.totalPages) })
 }
 
 function SearchScopeTabs({
   activeScope,
   buildHref,
   disabled,
+  t,
 }: {
   activeScope: SearchScope
   buildHref: (scope: SearchScope) => string
   disabled: boolean
+  t: CommunityTranslator
 }) {
   return (
-    <nav className="overflow-x-auto border-t border-border" aria-label="搜索类型">
+    <nav className="overflow-x-auto border-t border-border" aria-label={t("search.typeAria")}>
       <div className="flex min-w-max items-center gap-1 px-3">
         {SEARCH_SCOPES.map((scope) => {
           const active = scope === activeScope
@@ -266,7 +284,15 @@ function SearchScopeTabs({
 
           return (
             <Link key={scope} href={buildHref(scope)} className={className} aria-current={active ? "page" : undefined}>
-              {SEARCH_SCOPE_LABELS[scope]}
+              {scope === "posts"
+                ? t("common.posts")
+                : scope === "boards"
+                  ? t("boards.keywords")
+                  : scope === "tags"
+                    ? t("tags.title")
+                    : scope === "users"
+                      ? t("common.users")
+                      : t("collections.title")}
             </Link>
           )
         })}
@@ -279,38 +305,40 @@ function SearchResultsContent({
   results,
   buildPostSearchHref,
   buildPagedSearchHref,
+  t,
 }: {
   results: SearchScopedResults
   buildPostSearchHref: (params: { before?: string | null; after?: string | null }) => string
   buildPagedSearchHref: (page: number) => string
+  t: CommunityTranslator
 }) {
   switch (results.scope) {
     case "boards":
       return (
         <>
-          <BoardSearchResults items={results.data.items} />
-          <PagedPagination data={results.data} buildHref={buildPagedSearchHref} />
+          <BoardSearchResults items={results.data.items} t={t} />
+          <PagedPagination data={results.data} buildHref={buildPagedSearchHref} t={t} />
         </>
       )
     case "tags":
       return (
         <>
-          <TagSearchResults items={results.data.items} />
-          <PagedPagination data={results.data} buildHref={buildPagedSearchHref} />
+          <TagSearchResults items={results.data.items} t={t} />
+          <PagedPagination data={results.data} buildHref={buildPagedSearchHref} t={t} />
         </>
       )
     case "users":
       return (
         <>
-          <UserSearchResults items={results.data.items} />
-          <PagedPagination data={results.data} buildHref={buildPagedSearchHref} />
+          <UserSearchResults items={results.data.items} t={t} />
+          <PagedPagination data={results.data} buildHref={buildPagedSearchHref} t={t} />
         </>
       )
     case "collections":
       return (
         <>
-          <FavoriteCollectionSearchResults items={results.data.items} />
-          <PagedPagination data={results.data} buildHref={buildPagedSearchHref} />
+          <FavoriteCollectionSearchResults items={results.data.items} t={t} />
+          <PagedPagination data={results.data} buildHref={buildPagedSearchHref} t={t} />
         </>
       )
     case "posts":
@@ -321,12 +349,12 @@ function SearchResultsContent({
           <div className="flex items-center justify-between gap-2 border-t border-border p-4">
             <PaginationLink
               href={results.data.hasPrevPage && results.data.prevCursor ? buildPostSearchHref({ before: results.data.prevCursor }) : null}
-              label="上一页"
+              label={t("common.previousPage")}
               direction="prev"
             />
             <PaginationLink
               href={results.data.hasNextPage && results.data.nextCursor ? buildPostSearchHref({ after: results.data.nextCursor }) : null}
-              label="下一页"
+              label={t("common.nextPage")}
               direction="next"
             />
           </div>
@@ -335,7 +363,7 @@ function SearchResultsContent({
   }
 }
 
-function BoardSearchResults({ items }: { items: SearchBoardItem[] }) {
+function BoardSearchResults({ items, t }: { items: SearchBoardItem[]; t: CommunityTranslator }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {items.map((board) => (
@@ -350,8 +378,8 @@ function BoardSearchResults({ items }: { items: SearchBoardItem[] }) {
             </div>
             <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">{board.description}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span title={`${formatNumber(board.postCount)} 篇帖子`}>{formatCompactNumber(board.postCount)} 篇帖子</span>
-              <span title={`${formatNumber(board.followerCount)} 人关注`}>{formatCompactNumber(board.followerCount)} 人关注</span>
+              <span title={t("search.postCount", { count: formatNumber(board.postCount) })}>{t("search.postCount", { count: formatCompactNumber(board.postCount) })}</span>
+              <span title={t("search.followerCount", { count: formatNumber(board.followerCount) })}>{t("search.followerCount", { count: formatCompactNumber(board.followerCount) })}</span>
               <span>/{board.slug}</span>
             </div>
           </div>
@@ -361,7 +389,7 @@ function BoardSearchResults({ items }: { items: SearchBoardItem[] }) {
   )
 }
 
-function TagSearchResults({ items }: { items: SearchTagItem[] }) {
+function TagSearchResults({ items, t }: { items: SearchTagItem[]; t: CommunityTranslator }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {items.map((tag) => (
@@ -374,7 +402,7 @@ function TagSearchResults({ items }: { items: SearchTagItem[] }) {
             <Hash className="size-4 shrink-0 text-muted-foreground" />
           </div>
           <div className="mt-4 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-            <span title={`${formatNumber(tag.postCount)} 篇帖子`}>{formatCompactNumber(tag.postCount)} 篇帖子</span>
+            <span title={t("search.postCount", { count: formatNumber(tag.postCount) })}>{t("search.postCount", { count: formatCompactNumber(tag.postCount) })}</span>
             <span>{formatRelativeTime(tag.createdAt)}</span>
           </div>
         </Link>
@@ -383,7 +411,7 @@ function TagSearchResults({ items }: { items: SearchTagItem[] }) {
   )
 }
 
-function UserSearchResults({ items }: { items: SearchUserItem[] }) {
+function UserSearchResults({ items, t }: { items: SearchUserItem[]; t: CommunityTranslator }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {items.map((user) => {
@@ -397,13 +425,13 @@ function UserSearchResults({ items }: { items: SearchUserItem[] }) {
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <p className="truncate text-sm font-semibold text-foreground group-hover:text-accent-foreground">{user.displayName}</p>
                 {roleBadgeLabel ? <Badge variant="secondary">{roleBadgeLabel}</Badge> : null}
-                {user.status === "MUTED" ? <Badge variant="outline">禁言中</Badge> : null}
+                {user.status === "MUTED" ? <Badge variant="outline">{t("search.muted")}</Badge> : null}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">@{user.username}</p>
               <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">{user.bio}</p>
               <div className="mt-3 grid grid-cols-3 gap-2 text-xs text-muted-foreground">
-                <span title={`${formatNumber(user.postCount)} 帖子`}>{formatCompactNumber(user.postCount)} 帖子</span>
-                <span title={`${formatNumber(user.followerCount)} 粉丝`}>{formatCompactNumber(user.followerCount)} 粉丝</span>
+                <span title={t("search.postCount", { count: formatNumber(user.postCount) })}>{t("search.postCount", { count: formatCompactNumber(user.postCount) })}</span>
+                <span title={t("search.followerCountShort", { count: formatNumber(user.followerCount) })}>{t("search.followerCountShort", { count: formatCompactNumber(user.followerCount) })}</span>
                 <span>{levelLabel}</span>
               </div>
             </div>
@@ -414,7 +442,7 @@ function UserSearchResults({ items }: { items: SearchUserItem[] }) {
   )
 }
 
-function FavoriteCollectionSearchResults({ items }: { items: SearchFavoriteCollectionItem[] }) {
+function FavoriteCollectionSearchResults({ items, t }: { items: SearchFavoriteCollectionItem[]; t: CommunityTranslator }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {items.map((collection) => (
@@ -423,18 +451,18 @@ function FavoriteCollectionSearchResults({ items }: { items: SearchFavoriteColle
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-foreground group-hover:text-accent-foreground">{collection.title}</p>
-                <p className="mt-1 text-xs text-muted-foreground">由 {collection.owner.displayName} 创建</p>
+                <p className="mt-1 text-xs text-muted-foreground">{t("search.createdBy", { name: collection.owner.displayName })}</p>
               </div>
               <Badge variant={collection.visibility === "PUBLIC" ? "secondary" : "outline"}>
-                {collection.visibility === "PUBLIC" ? "公开" : "私有"}
+                {collection.visibility === "PUBLIC" ? t("common.public") : t("common.private")}
               </Badge>
             </div>
             <p className="mt-3 line-clamp-2 text-sm leading-6 text-muted-foreground">{collection.description}</p>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span title={`${formatNumber(collection.postCount)} 篇内容`}>{formatCompactNumber(collection.postCount)} 篇内容</span>
-            {collection.allowOtherUsersToContribute ? <span>允许投稿</span> : null}
-            <span>更新于 {formatRelativeTime(collection.updatedAt)}</span>
+            <span title={t("search.postCount", { count: formatNumber(collection.postCount) })}>{t("search.postCount", { count: formatCompactNumber(collection.postCount) })}</span>
+            {collection.allowOtherUsersToContribute ? <span>{t("search.allowContributions")}</span> : null}
+            <span>{t("search.updatedAt", { date: formatRelativeTime(collection.updatedAt) })}</span>
           </div>
         </Link>
       ))}
@@ -445,9 +473,11 @@ function FavoriteCollectionSearchResults({ items }: { items: SearchFavoriteColle
 function PagedPagination<TItem>({
   data,
   buildHref,
+  t,
 }: {
   data: SearchPagedResults<TItem>
   buildHref: (page: number) => string
+  t: CommunityTranslator
 }) {
   if (data.totalPages <= 1) {
     return null
@@ -457,15 +487,15 @@ function PagedPagination<TItem>({
     <div className="flex items-center justify-between gap-2 border-t border-border p-4">
       <PaginationLink
         href={data.hasPrevPage ? buildHref(data.page - 1) : null}
-        label="上一页"
+        label={t("common.previousPage")}
         direction="prev"
       />
       <span className="text-sm text-muted-foreground">
-        {data.page} / {data.totalPages}
+        {t("common.pageStatus", { page: String(data.page), totalPages: String(data.totalPages) })}
       </span>
       <PaginationLink
         href={data.hasNextPage ? buildHref(data.page + 1) : null}
-        label="下一页"
+        label={t("common.nextPage")}
         direction="next"
       />
     </div>

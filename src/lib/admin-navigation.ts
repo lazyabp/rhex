@@ -52,6 +52,7 @@ export type AdminSettingsSectionKey =
   | "markdown-emoji"
   | "editor-toolbar"
   | "footer-links"
+  | "translations"
   | "apps"
   | "registration"
   | "board-applications"
@@ -115,6 +116,7 @@ export const adminSettingsSections: AdminSettingsSectionKey[] = [
   "markdown-emoji",
   "editor-toolbar",
   "footer-links",
+  "translations",
   "apps",
   "registration",
   "board-applications",
@@ -173,6 +175,7 @@ export const adminSettingsGroups = [
       { key: "markdown-emoji", label: "Markdown 表情" },
       { key: "editor-toolbar", label: "编辑器工具栏" },
       { key: "footer-links", label: "页脚导航" },
+      { key: "translations", label: "语言与翻译" },
       { key: "apps", label: "顶部导航" },
     ],
   },
@@ -254,6 +257,7 @@ const adminSettingsSectionPermissions: Record<AdminSettingsSectionKey, AdminPerm
   "markdown-emoji": "admin.siteSettings.manage",
   "editor-toolbar": "admin.siteSettings.manage",
   "footer-links": "admin.siteSettings.manage",
+  translations: "admin.siteSettings.manage",
   apps: "admin.siteSettings.manage",
   registration: "admin.operations.manage",
   "board-applications": "admin.operations.manage",

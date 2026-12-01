@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import type { ReactNode } from "react"
 import Link from "next/link"
 import { redirect } from "next/navigation"
+import { getLocale, getTranslations } from "next-intl/server"
 import { AlertCircle, ArrowLeft, CheckCircle2, CreditCard, ExternalLink, ShieldCheck } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -29,19 +30,24 @@ interface PaymentPayPageProps {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings()
+  const [settings, t] = await Promise.all([
+    getSiteSettings(),
+    getTranslations("payments"),
+  ])
 
   return {
-    title: `确认支付 - ${settings.siteName}`,
+    title: t("pay.metadataTitle", { siteName: settings.siteName }),
   }
 }
 
 export default async function PaymentPayPage(props: PaymentPayPageProps) {
-  const [{ id }, searchParams, currentUser, settings] = await Promise.all([
+  const [{ id }, searchParams, currentUser, settings, t, locale] = await Promise.all([
     props.params,
     props.searchParams,
     getCurrentUser(),
     getSiteSettings(),
+    getTranslations("payments"),
+    getLocale(),
   ])
   const transactionId = id
   const currentPath = `/payment/pay/${encodeURIComponent(transactionId)}`
@@ -58,12 +64,12 @@ export default async function PaymentPayPage(props: PaymentPayPageProps) {
       <PaymentShell>
         <Card className="w-full">
           <CardHeader className="border-b">
-            <CardTitle>支付订单不存在</CardTitle>
-            <CardDescription>请返回发起支付的网站重新下单。</CardDescription>
+            <CardTitle>{t("pay.orderNotFound")}</CardTitle>
+            <CardDescription>{t("pay.returnToMerchantToOrder")}</CardDescription>
           </CardHeader>
           <CardFooter className="justify-end">
             <Button type="button" variant="outline" nativeButton={false} render={<Link href="/" />}>
-              返回首页
+              {t("pay.home")}
             </Button>
           </CardFooter>
         </Card>
@@ -76,12 +82,12 @@ export default async function PaymentPayPage(props: PaymentPayPageProps) {
       <PaymentShell>
         <Card className="w-full">
           <CardHeader className="border-b">
-            <CardTitle>账号状态不可支付</CardTitle>
-            <CardDescription>当前账号不是正常状态，无法完成第三方支付。</CardDescription>
+            <CardTitle>{t("pay.accountInactive")}</CardTitle>
+            <CardDescription>{t("pay.accountInactiveDescription")}</CardDescription>
           </CardHeader>
           <CardFooter className="justify-end">
             <Button type="button" variant="outline" nativeButton={false} render={<Link href="/" />}>
-              返回首页
+              {t("pay.home")}
             </Button>
           </CardFooter>
         </Card>
@@ -97,11 +103,11 @@ export default async function PaymentPayPage(props: PaymentPayPageProps) {
         <CardHeader className="border-b">
           <div className="flex min-w-0 flex-col gap-2">
             <Badge variant={data.status === "completed" ? "secondary" : data.expired ? "outline" : "default"} className="w-fit">
-              {getPaymentStatusText(data.status, data.expired)}
+              {getPaymentStatusText(data.status, data.expired, t)}
             </Badge>
-            <CardTitle>确认支付给 {data.application.name}</CardTitle>
+            <CardTitle>{t("pay.confirmForMerchant", { merchant: data.application.name })}</CardTitle>
             <CardDescription>
-              这笔支付将使用你的 {settings.pointName} 余额完成，支付成功后浏览器会跳回商户回调地址。
+              {t("pay.paymentDescription", { pointName: settings.pointName })}
             </CardDescription>
           </div>
         </CardHeader>
@@ -116,21 +122,21 @@ export default async function PaymentPayPage(props: PaymentPayPageProps) {
             ) : null}
 
             <section className="rounded-xl border border-border bg-muted/25 px-4 py-3">
-              <p className="text-xs text-muted-foreground">订单说明</p>
+              <p className="text-xs text-muted-foreground">{t("pay.orderDescription")}</p>
               <p className="mt-2 text-base font-semibold">{data.description}</p>
-              <p className="mt-2 break-all text-xs text-muted-foreground">商户订单号：{data.externalReference}</p>
-              <p className="mt-1 break-all text-xs text-muted-foreground">交易 ID：{data.transactionId}</p>
+              <p className="mt-2 break-all text-xs text-muted-foreground">{t("pay.merchantOrderNumber", { orderNumber: data.externalReference })}</p>
+              <p className="mt-1 break-all text-xs text-muted-foreground">{t("pay.transactionId", { transactionId: data.transactionId })}</p>
             </section>
 
             <section className="grid gap-3 sm:grid-cols-2">
-              <MetricCard label="支付金额" value={`${data.amount} ${settings.pointName}`} />
-              <MetricCard label="平台手续费" value={`${data.platformFee} ${settings.pointName}`} />
+              <MetricCard label={t("pay.amount")} value={`${data.amount} ${settings.pointName}`} />
+              <MetricCard label={t("pay.platformFee")} value={`${data.platformFee} ${settings.pointName}`} />
             </section>
 
             <section className="rounded-xl border border-border px-4 py-3 text-sm leading-6 text-muted-foreground">
-              <p className="font-medium text-foreground">支付安全提示</p>
+              <p className="font-medium text-foreground">{t("pay.safetyTitle")}</p>
               <p className="mt-1">
-                确认商户名称和订单说明无误后再支付。支付完成后商户会收到带签名的浏览器 GET 回调。
+                {t("pay.safetyDescription")}
               </p>
             </section>
           </div>
@@ -138,30 +144,30 @@ export default async function PaymentPayPage(props: PaymentPayPageProps) {
           <aside className="flex flex-col gap-3 rounded-xl border border-border bg-muted/25 px-4 py-3 text-sm">
             <div className="flex items-center gap-2">
               <ShieldCheck className="text-muted-foreground" />
-              <p className="font-medium">当前账号</p>
+              <p className="font-medium">{t("pay.currentAccount")}</p>
             </div>
             <div className="min-w-0">
               <p className="truncate font-semibold">{currentUser.nickname ?? currentUser.username}</p>
               <p className="truncate text-xs text-muted-foreground">@{currentUser.username}</p>
-              <p className="mt-2 text-xs text-muted-foreground">余额：{currentUser.points} {settings.pointName}</p>
+              <p className="mt-2 text-xs text-muted-foreground">{t("pay.balance", { points: String(currentUser.points), pointName: settings.pointName })}</p>
             </div>
 
             <div className="border-t border-border pt-3">
-              <p className="text-xs text-muted-foreground">商户</p>
+              <p className="text-xs text-muted-foreground">{t("pay.merchant")}</p>
               <p className="mt-1 truncate font-medium">{data.application.name}</p>
-              <p className="mt-1 text-xs text-muted-foreground">申请人：{data.application.ownerDisplayName}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("pay.applicant", { name: data.application.ownerDisplayName })}</p>
               {data.application.homepageUrl ? (
                 <Link href={data.application.homepageUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs hover:underline">
-                  查看商户网站
+                  {t("pay.viewMerchantWebsite")}
                   <ExternalLink data-icon="inline-end" />
                 </Link>
               ) : null}
             </div>
 
             <div className="border-t border-border pt-3 text-xs text-muted-foreground">
-              <p>创建：{formatDateTime(data.createdAt)}</p>
-              <p className="mt-1">过期：{formatDateTime(data.expiresAt)}</p>
-              {data.paidAt ? <p className="mt-1">支付：{formatDateTime(data.paidAt)}</p> : null}
+              <p>{t("pay.createdAt", { date: formatDateTime(data.createdAt, locale) })}</p>
+              <p className="mt-1">{t("pay.expiresAt", { date: formatDateTime(data.expiresAt, locale) })}</p>
+              {data.paidAt ? <p className="mt-1">{t("pay.paidAt", { date: formatDateTime(data.paidAt, locale) })}</p> : null}
             </div>
           </aside>
         </CardContent>
@@ -169,23 +175,23 @@ export default async function PaymentPayPage(props: PaymentPayPageProps) {
         <CardFooter className="justify-between gap-3">
           <Button type="button" variant="outline" nativeButton={false} render={<Link href="/" />}>
             <ArrowLeft data-icon="inline-start" />
-            返回首页
+            {t("pay.home")}
           </Button>
 
           {data.status === "completed" ? (
             data.callbackUrl ? (
               <Button type="button" nativeButton={false} render={<Link href={data.callbackUrl} />}>
                 <CheckCircle2 data-icon="inline-start" />
-                返回商户
+                {t("pay.returnToMerchant")}
               </Button>
             ) : (
-              <Badge variant="secondary">已支付</Badge>
+              <Badge variant="secondary">{t("pay.paid")}</Badge>
             )
           ) : (
             <form action={`/payment/pay/${encodeURIComponent(data.transactionId)}/confirm`} method="post">
               <Button type="submit" disabled={data.expired || insufficient || data.status !== "pending"}>
                 <CreditCard data-icon="inline-start" />
-                {insufficient ? `${settings.pointName}不足` : data.expired ? "订单已过期" : "确认支付"}
+                {insufficient ? t("pay.insufficientPoints", { pointName: settings.pointName }) : data.expired ? t("pay.orderExpired") : t("pay.confirmPayment")}
               </Button>
             </form>
           )}
@@ -212,30 +218,39 @@ function MetricCard({ label, value }: { label: string; value: string }) {
   )
 }
 
-function getPaymentStatusText(status: string, expired: boolean) {
+function getPaymentStatusText(status: string, expired: boolean, t: (key: PaymentStatusTranslationKey) => string) {
   if (expired) {
-    return "已过期"
+    return t("pay.statuses.expired")
   }
 
   if (status === "completed") {
-    return "已支付"
+    return t("pay.statuses.completed")
   }
 
   if (status === "processing") {
-    return "处理中"
+    return t("pay.statuses.processing")
   }
 
   if (status === "failed") {
-    return "支付失败"
+    return t("pay.statuses.failed")
   }
 
   if (status === "cancelled") {
-    return "已取消"
+    return t("pay.statuses.cancelled")
   }
 
   if (status === "refunded") {
-    return "已退款"
+    return t("pay.statuses.refunded")
   }
 
-  return "待支付"
+  return t("pay.statuses.pending")
 }
+
+type PaymentStatusTranslationKey =
+  | "pay.statuses.expired"
+  | "pay.statuses.completed"
+  | "pay.statuses.processing"
+  | "pay.statuses.failed"
+  | "pay.statuses.cancelled"
+  | "pay.statuses.refunded"
+  | "pay.statuses.pending"

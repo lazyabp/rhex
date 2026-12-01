@@ -2,66 +2,69 @@ import { FaqPageFrame } from "@/components/faq-page-frame"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { buildFaqMetadata } from "@/lib/faq"
 import { getSiteSettings } from "@/lib/site-settings"
+import { getTranslations } from "next-intl/server"
 
 export async function generateMetadata() {
-  return buildFaqMetadata("积分系统", "查看积分系统的来源、用途、价格和与权限的关系。")
+  const t = await getTranslations("publicPages")
+  return buildFaqMetadata(t("faq.metadata.pointsTitle"), t("faq.metadata.pointsDescription"))
 }
 
 export default async function PointsSystemFaqPage() {
+  const t = await getTranslations("publicPages")
   const settings = await getSiteSettings()
   const spendItems = [
-    { label: "普通签到奖励", value: `${settings.checkInRewardText} ${settings.pointName}` },
-    { label: "VIP1 / VIP2 / VIP3 签到", value: `${settings.checkInVip1RewardText} / ${settings.checkInVip2RewardText} / ${settings.checkInVip3RewardText} ${settings.pointName}` },
-    { label: "普通 / VIP1 / VIP2 / VIP3 补签", value: `${settings.checkInMakeUpCardPrice} / ${settings.checkInVip1MakeUpCardPrice} / ${settings.checkInVip2MakeUpCardPrice} / ${settings.checkInVip3MakeUpCardPrice}` },
-    { label: "普通 / VIP1 / VIP2 / VIP3 改昵称", value: `${settings.nicknameChangePointCost} / ${settings.nicknameChangeVip1PointCost} / ${settings.nicknameChangeVip2PointCost} / ${settings.nicknameChangeVip3PointCost}` },
-    { label: "普通 / VIP1 / VIP2 / VIP3 改头像", value: `${settings.avatarChangePointCost} / ${settings.avatarChangeVip1PointCost} / ${settings.avatarChangeVip2PointCost} / ${settings.avatarChangeVip3PointCost}` },
-    { label: "普通 / VIP1 / VIP2 / VIP3 邀请码", value: `${settings.inviteCodePrice} / ${settings.inviteCodeVip1Price} / ${settings.inviteCodeVip2Price} / ${settings.inviteCodeVip3Price}` },
-    { label: "普通 / VIP1 / VIP2 / VIP3 下线帖子", value: `${settings.postOfflinePrice} / ${settings.postOfflineVip1Price} / ${settings.postOfflineVip2Price} / ${settings.postOfflineVip3Price}` },
+    { label: t("faq.points.rewardCheckIn"), value: `${settings.checkInRewardText} ${settings.pointName}` },
+    { label: t("faq.points.rewardVipCheckIn"), value: `${settings.checkInVip1RewardText} / ${settings.checkInVip2RewardText} / ${settings.checkInVip3RewardText} ${settings.pointName}` },
+    { label: t("faq.points.priceMakeUp"), value: `${settings.checkInMakeUpCardPrice} / ${settings.checkInVip1MakeUpCardPrice} / ${settings.checkInVip2MakeUpCardPrice} / ${settings.checkInVip3MakeUpCardPrice}` },
+    { label: t("faq.points.priceNickname"), value: `${settings.nicknameChangePointCost} / ${settings.nicknameChangeVip1PointCost} / ${settings.nicknameChangeVip2PointCost} / ${settings.nicknameChangeVip3PointCost}` },
+    { label: t("faq.points.priceAvatar"), value: `${settings.avatarChangePointCost} / ${settings.avatarChangeVip1PointCost} / ${settings.avatarChangeVip2PointCost} / ${settings.avatarChangeVip3PointCost}` },
+    { label: t("faq.points.priceInvite"), value: `${settings.inviteCodePrice} / ${settings.inviteCodeVip1Price} / ${settings.inviteCodeVip2Price} / ${settings.inviteCodeVip3Price}` },
+    { label: t("faq.points.priceOfflinePost"), value: `${settings.postOfflinePrice} / ${settings.postOfflineVip1Price} / ${settings.postOfflineVip2Price} / ${settings.postOfflineVip3Price}` },
   ]
 
   return (
     <FaqPageFrame
       currentPath="/faq/points-system"
-      eyebrow="Points System"
-      title={`${settings.pointName}系统`}
-      description={`${settings.pointName} 是站内通用结算与门槛单位。它既可以决定你能不能看、能不能发，也会参与购买 VIP、邀请码、补签、改昵称、改头像、作者下线帖子等功能。`}
+      eyebrow={t("faq.points.eyebrow")}
+      title={t("faq.points.title", { pointName: settings.pointName })}
+      description={t("faq.points.description", { pointName: settings.pointName })}
     >
       <section className="grid gap-4 lg:grid-cols-3">
         <Card>
           <CardContent className="p-5">
-            <p className="font-semibold">它能决定什么</p>
-            <p className="mt-2 text-sm leading-7 text-muted-foreground">节点、分区和帖子都可以配置最低浏览或发帖积分门槛，不满足时无法继续访问或互动。</p>
+            <p className="font-semibold">{t("faq.points.whatControls")}</p>
+            <p className="mt-2 text-sm leading-7 text-muted-foreground">{t("faq.points.controlsDescription")}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="font-semibold">它能购买什么</p>
-            <p className="mt-2 text-sm leading-7 text-muted-foreground">VIP、邀请码、补签、改昵称、改头像、作者下线帖子、付费隐藏内容，都可以直接用 {settings.pointName} 结算。</p>
+            <p className="font-semibold">{t("faq.points.whatBuys")}</p>
+            <p className="mt-2 text-sm leading-7 text-muted-foreground">{t("faq.points.buysDescription", { pointName: settings.pointName })}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="font-semibold">它能参与什么</p>
-            <p className="mt-2 text-sm leading-7 text-muted-foreground">悬赏帖会冻结 {settings.pointName}，打赏、红包、付费内容购买等功能也会产生日志变动。</p>
+            <p className="font-semibold">{t("faq.points.whatAffects")}</p>
+            <p className="mt-2 text-sm leading-7 text-muted-foreground">{t("faq.points.affectsDescription", { pointName: settings.pointName })}</p>
           </CardContent>
         </Card>
       </section>
 
       <Card>
         <CardHeader>
-          <CardTitle>常见获得方式</CardTitle>
+          <CardTitle>{t("faq.points.earnWays")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-xl bg-secondary/40 p-4 text-sm leading-7 text-muted-foreground">每日签到会直接发放奖励，VIP 用户按自己的 VIP 档位拿更高奖励。</div>
-          <div className="rounded-xl bg-secondary/40 p-4 text-sm leading-7 text-muted-foreground">邀请注册成功后，邀请人和被邀请人都可以拿到后台配置的注册奖励。</div>
-          <div className="rounded-xl bg-secondary/40 p-4 text-sm leading-7 text-muted-foreground">节点和分区可以独立配置“发帖积分”和“回复积分”，既可以奖励，也可以扣除。</div>
-          <div className="rounded-xl bg-secondary/40 p-4 text-sm leading-7 text-muted-foreground">帖子被打赏、隐藏内容被购买、红包被触发时，也会产生对应的积分收入。</div>
+          <div className="rounded-xl bg-secondary/40 p-4 text-sm leading-7 text-muted-foreground">{t("faq.points.earnCheckIn")}</div>
+          <div className="rounded-xl bg-secondary/40 p-4 text-sm leading-7 text-muted-foreground">{t("faq.points.earnInvite")}</div>
+          <div className="rounded-xl bg-secondary/40 p-4 text-sm leading-7 text-muted-foreground">{t("faq.points.earnPost")}</div>
+          <div className="rounded-xl bg-secondary/40 p-4 text-sm leading-7 text-muted-foreground">{t("faq.points.earnOther")}</div>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>当前关键价格与奖励</CardTitle>
+          <CardTitle>{t("faq.points.currentValues")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2">
           {spendItems.map((item) => (
@@ -75,12 +78,12 @@ export default async function PointsSystemFaqPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>和其它系统的关系</CardTitle>
+          <CardTitle>{t("faq.points.relatedSystems")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 text-sm leading-7 text-muted-foreground md:grid-cols-3">
-          <div className="rounded-xl bg-secondary/40 p-4">和等级不同，{settings.pointName} 更偏即时结算与消费能力；等级更偏长期成长门槛。</div>
-          <div className="rounded-xl bg-secondary/40 p-4">{settings.pointName} 会直接影响 VIP 购买、邀请码购买、补签、改昵称和改头像这些付费型功能。</div>
-          <div className="rounded-xl bg-secondary/40 p-4">如果想追踪每一笔变化，可以到个人设置里的“{settings.pointName}记录”查看完整明细。</div>
+          <div className="rounded-xl bg-secondary/40 p-4">{t("faq.points.pointsVsLevels", { pointName: settings.pointName })}</div>
+          <div className="rounded-xl bg-secondary/40 p-4">{t("faq.points.pointsVip", { pointName: settings.pointName })}</div>
+          <div className="rounded-xl bg-secondary/40 p-4">{t("faq.points.pointsHistory", { pointName: settings.pointName })}</div>
         </CardContent>
       </Card>
     </FaqPageFrame>

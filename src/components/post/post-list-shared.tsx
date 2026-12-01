@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Tooltip } from "@/components/ui/tooltip"
 import type { PostRewardPoolMode } from "@/lib/post-reward-pool-config"
 import { cn } from "@/lib/utils"
+import { useTranslations } from "next-intl"
 
 type PostTypeBadgeVariant = "auction" | "lottery" | "poll" | "bounty"
 
@@ -161,11 +162,12 @@ export function PostStatusBadge({
   compact?: boolean
   className?: string
 }) {
+  const t = useTranslations("community")
   if (!status || status === "NORMAL") {
     return null
   }
 
-  const resolvedLabel = label?.trim() || (status === "PENDING" ? "待审核" : status === "OFFLINE" ? "已下线" : status === "LOCKED" ? "已关闭回复" : status)
+  const resolvedLabel = label?.trim() || (status === "PENDING" ? t("post.pending") : status === "OFFLINE" ? t("post.offline") : status === "LOCKED" ? t("post.repliesClosed") : status)
   const note = reviewNote?.trim()
   const toneClassName = status === "PENDING"
     ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-200"
@@ -201,6 +203,7 @@ export function PostPinBadge({
   compact?: boolean
   className?: string
 }) {
+  const t = useTranslations("community")
   if (!scope) {
     return null
   }
@@ -214,7 +217,7 @@ export function PostPinBadge({
   }
 
   const Icon = config.icon
-  const tooltipLabel = label?.trim() || config.label
+  const tooltipLabel = label?.trim() || (scope === "GLOBAL" ? t("post.pinGlobal") : scope === "ZONE" ? t("post.pinZone") : t("post.pinBoard"))
 
   return (
     <Tooltip content={tooltipLabel}>
@@ -236,8 +239,9 @@ export function PostRewardPoolIcon({
   className?: string
   mode?: PostRewardPoolMode
 }) {
+  const t = useTranslations("community")
   const src = mode === "JACKPOT" ? "/apps/redpacked/jbp.svg" : "/apps/redpacked/hb.svg"
-  const alt = mode === "JACKPOT" ? "聚宝盆" : "红包"
+  const alt = mode === "JACKPOT" ? t("post.jackpot") : t("post.redPacket")
 
   return (
     <Image
@@ -260,6 +264,7 @@ export function PostAccessBadges({
   minViewVipLevel?: number | null
   compact?: boolean
 }) {
+  const t = useTranslations("community")
   const hasLevelLimit = Boolean(minViewLevel && minViewLevel > 0)
   const hasVipLimit = Boolean(minViewVipLevel && minViewVipLevel > 0)
 
@@ -270,9 +275,9 @@ export function PostAccessBadges({
   return (
     <div className="inline-flex items-center gap-1">
       {hasLevelLimit ? (
-        <Tooltip content={`访问需要至少 Lv.${minViewLevel}`}>
+        <Tooltip content={t("post.minLevel", { level: String(minViewLevel) })}>
           <span
-            aria-label={`访问需要至少 Lv.${minViewLevel}`}
+            aria-label={t("post.minLevel", { level: String(minViewLevel) })}
             className={cn(
               "inline-flex shrink-0 rounded-full from-red-500 via-rose-500 to-orange-500 font-semibold tracking-[0.08em] text-white",
               compact ? "px-1 py-0.5 text-[9px] sm:px-1.5 sm:text-[10px]" : "px-1.5 py-0.5 text-[10px] sm:px-2 sm:text-[11px]",
@@ -283,9 +288,9 @@ export function PostAccessBadges({
         </Tooltip>
       ) : null}
       {hasVipLimit ? (
-        <Tooltip content={`访问需要至少 VIP ${minViewVipLevel}`}>
+        <Tooltip content={t("post.minVipLevel", { level: String(minViewVipLevel) })}>
           <span
-            aria-label={`访问需要至少 VIP ${minViewVipLevel}`}
+            aria-label={t("post.minVipLevel", { level: String(minViewVipLevel) })}
             className={cn(
               "inline-flex shrink-0 rounded-full from-amber-500 via-orange-500 to-yellow-500 font-semibold tracking-[0.08em] text-white",
               compact ? "px-1 py-0.5 text-[9px] sm:px-1.5 sm:text-[10px]" : "px-1.5 py-0.5 text-[10px] sm:px-2 sm:text-[11px]",

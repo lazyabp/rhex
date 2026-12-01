@@ -12,6 +12,7 @@ import { buildSettingsHref } from "@/app/settings/settings-page-loader"
 import { followTabs } from "@/app/settings/settings-page-loader"
 import { formatCompactNumber, formatNumber } from "@/lib/formatters"
 import type { SettingsPageData } from "@/app/settings/settings-page-loader"
+import { getTranslations } from "next-intl/server"
 
 type SocialUserListItem = {
   id: number
@@ -43,7 +44,8 @@ function buildCursorHref(route: SettingsPageData["route"], basePath: string, que
   })
 }
 
-export function FollowsSettingsSection({ data }: { data: SettingsPageData }) {
+export async function FollowsSettingsSection({ data }: { data: SettingsPageData }) {
+  const t = await getTranslations("member")
   const { route, settings, followedBoards, followedUsers, followers, followedTags, followedPosts, blockedUsers } = data
 
   return (
@@ -51,8 +53,8 @@ export function FollowsSettingsSection({ data }: { data: SettingsPageData }) {
       <Card>
         <CardHeader className="space-y-4">
           <div className="space-y-1">
-            <CardTitle>我的关注</CardTitle>
-            <p className="text-sm text-muted-foreground">统一管理你关注的节点、用户、标签和帖子动态。</p>
+            <CardTitle>{t("follows.title")}</CardTitle>
+            <p className="text-sm text-muted-foreground">{t("follows.description")}</p>
           </div>
           <SettingsTabs tabs={followTabs} queryKey="followTab" basePath="/settings?tab=follows" />
         </CardHeader>
@@ -69,22 +71,24 @@ export function FollowsSettingsSection({ data }: { data: SettingsPageData }) {
   )
 }
 
-function ReadingHistoryTabPanel() {
+async function ReadingHistoryTabPanel() {
+  const t = await getTranslations("member")
   return (
     <ReadingHistoryPanel
       variant="page"
-      title="足迹"
+      title={t("tabs.history")}
       showClearButton
-      emptyDescription="浏览过的帖子会自动保存在当前浏览器本地，最多保留 2000 条。"
+      emptyDescription={t("follows.historyDescription")}
     />
   )
 }
 
-function FollowBoardsPanel({ route, followedBoards }: { route: SettingsPageData["route"]; followedBoards: SettingsPageData["followedBoards"] }) {
+async function FollowBoardsPanel({ route, followedBoards }: { route: SettingsPageData["route"]; followedBoards: SettingsPageData["followedBoards"] }) {
+  const t = await getTranslations("member")
   if (!followedBoards) {
     return (
       <Card>
-        <CardContent className="p-6 text-sm text-muted-foreground">暂时无法加载关注节点，请稍后刷新重试。</CardContent>
+        <CardContent className="p-6 text-sm text-muted-foreground">{t("follows.loadBoardsFailed")}</CardContent>
       </Card>
     )
   }
@@ -93,13 +97,13 @@ function FollowBoardsPanel({ route, followedBoards }: { route: SettingsPageData[
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle>关注节点</CardTitle>
-          <span className="text-sm text-muted-foreground" title={`共 ${formatNumber(followedBoards.total)} 个节点`}>共 {formatCompactNumber(followedBoards.total)} 个节点</span>
+          <CardTitle>{t("follows.boardsTitle")}</CardTitle>
+          <span className="text-sm text-muted-foreground" title={t("follows.boardCount", { count: formatNumber(followedBoards.total) })}>{t("follows.boardCount", { count: formatCompactNumber(followedBoards.total) })}</span>
         </div>
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {followedBoards.items.length === 0 ? <p className="text-sm text-muted-foreground">你还没有关注任何节点。</p> : null}
+        {followedBoards.items.length === 0 ? <p className="text-sm text-muted-foreground">{t("follows.noBoards")}</p> : null}
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {followedBoards.items.map((board) => (
@@ -110,14 +114,14 @@ function FollowBoardsPanel({ route, followedBoards }: { route: SettingsPageData[
                     <span className="text-sm">💬</span>
                     <p className="truncate text-sm font-semibold text-foreground">{board.name}</p>
                   </div>
-                  {board.zoneName ? <p className="mt-1 text-xs text-muted-foreground">所属分区：{board.zoneName}</p> : null}
+                  {board.zoneName ? <p className="mt-1 text-xs text-muted-foreground">{t("follows.zone", { zone: board.zoneName })}</p> : null}
                 </div>
                 <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
               </div>
-              <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">{board.description?.trim() || "这个节点还没有填写简介。"}</p>
+              <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">{board.description?.trim() || t("follows.noDescription")}</p>
               <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-                <span title={`${formatNumber(board.postCount)} 内容`}>内容 {formatCompactNumber(board.postCount)}</span>
-                <span title={`${formatNumber(board.followerCount)} 关注`}>关注 {formatCompactNumber(board.followerCount)}</span>
+                <span title={`${formatNumber(board.postCount)} posts`}>{t("follows.contentCount", { count: formatCompactNumber(board.postCount) })}</span>
+                <span title={`${formatNumber(board.followerCount)} followers`}>{t("follows.followerCount", { count: formatCompactNumber(board.followerCount) })}</span>
               </div>
             </Link>
           ))}
@@ -136,37 +140,40 @@ function FollowBoardsPanel({ route, followedBoards }: { route: SettingsPageData[
   )
 }
 
-function FollowUsersPanel({ route, followedUsers }: { route: SettingsPageData["route"]; followedUsers: SettingsPageData["followedUsers"] }) {
+async function FollowUsersPanel({ route, followedUsers }: { route: SettingsPageData["route"]; followedUsers: SettingsPageData["followedUsers"] }) {
+  const t = await getTranslations("member")
   return (
     <SocialUserListPanel
       route={route}
       users={followedUsers}
-      title="关注用户"
-      emptyText="你还没有关注任何用户。"
-      errorText="暂时无法加载关注用户，请稍后刷新重试。"
+      title={t("follows.followingUsers")}
+      emptyText={t("follows.noUsers")}
+      errorText={t("follows.loadUsersFailed")}
       paginationBase="/settings?tab=follows&followTab=users"
     />
   )
 }
 
-function FollowersPanel({ route, followers }: { route: SettingsPageData["route"]; followers: SettingsPageData["followers"] }) {
+async function FollowersPanel({ route, followers }: { route: SettingsPageData["route"]; followers: SettingsPageData["followers"] }) {
+  const t = await getTranslations("member")
   return (
     <SocialUserListPanel
       route={route}
       users={followers}
-      title="我的粉丝"
-      emptyText="当前还没有粉丝。"
-      errorText="暂时无法加载粉丝列表，请稍后刷新重试。"
+      title={t("follows.followers")}
+      emptyText={t("follows.noFollowers")}
+      errorText={t("follows.loadFollowersFailed")}
       paginationBase="/settings?tab=follows&followTab=followers"
     />
   )
 }
 
-function FollowTagsPanel({ route, followedTags }: { route: SettingsPageData["route"]; followedTags: SettingsPageData["followedTags"] }) {
+async function FollowTagsPanel({ route, followedTags }: { route: SettingsPageData["route"]; followedTags: SettingsPageData["followedTags"] }) {
+  const t = await getTranslations("member")
   if (!followedTags) {
     return (
       <Card>
-        <CardContent className="p-6 text-sm text-muted-foreground">暂时无法加载关注标签，请稍后刷新重试。</CardContent>
+        <CardContent className="p-6 text-sm text-muted-foreground">{t("follows.loadTagsFailed")}</CardContent>
       </Card>
     )
   }
@@ -175,13 +182,13 @@ function FollowTagsPanel({ route, followedTags }: { route: SettingsPageData["rou
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle>关注标签</CardTitle>
-          <span className="text-sm text-muted-foreground" title={`共 ${formatNumber(followedTags.total)} 个标签`}>共 {formatCompactNumber(followedTags.total)} 个标签</span>
+          <CardTitle>{t("follows.tagsTitle")}</CardTitle>
+          <span className="text-sm text-muted-foreground" title={t("follows.tagCount", { count: formatNumber(followedTags.total) })}>{t("follows.tagCount", { count: formatCompactNumber(followedTags.total) })}</span>
         </div>
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {followedTags.items.length === 0 ? <p className="text-sm text-muted-foreground">你还没有关注任何标签。</p> : null}
+        {followedTags.items.length === 0 ? <p className="text-sm text-muted-foreground">{t("follows.noTags")}</p> : null}
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {followedTags.items.map((tag) => (
@@ -194,8 +201,8 @@ function FollowTagsPanel({ route, followedTags }: { route: SettingsPageData["rou
                 <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
               </div>
               <div className="mt-4 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-                <span title={`${formatNumber(tag.postCount)} 内容`}>内容 {formatCompactNumber(tag.postCount)}</span>
-                <span title={`${formatNumber(tag.followerCount)} 关注`}>关注 {formatCompactNumber(tag.followerCount)}</span>
+                <span title={`${formatNumber(tag.postCount)} posts`}>{t("follows.contentCount", { count: formatCompactNumber(tag.postCount) })}</span>
+                <span title={`${formatNumber(tag.followerCount)} followers`}>{t("follows.followerCount", { count: formatCompactNumber(tag.followerCount) })}</span>
               </div>
             </Link>
           ))}
@@ -214,7 +221,7 @@ function FollowTagsPanel({ route, followedTags }: { route: SettingsPageData["rou
   )
 }
 
-function FollowPostsPanel({
+async function FollowPostsPanel({
   route,
   followedPosts,
   listDisplayMode,
@@ -223,32 +230,34 @@ function FollowPostsPanel({
   followedPosts: SettingsPageData["followedPosts"]
   listDisplayMode: SettingsPageData["settings"]["homeFeedPostListDisplayMode"]
 }) {
+  const t = await getTranslations("member")
   if (!followedPosts) {
     return (
       <Card>
-        <CardContent className="p-6 text-sm text-muted-foreground">暂时无法加载关注帖子，请稍后刷新重试。</CardContent>
+        <CardContent className="p-6 text-sm text-muted-foreground">{t("follows.loadPostsFailed")}</CardContent>
       </Card>
     )
   }
 
-  return <PostListPanel route={route} title="关注帖子" emptyText="当前还没有关注任何帖子。" posts={followedPosts} listDisplayMode={listDisplayMode} paginationBase="/settings?tab=follows&followTab=posts" />
+  return <PostListPanel route={route} title={t("follows.followedPosts")} emptyText={t("follows.noFollowedPosts")} posts={followedPosts} listDisplayMode={listDisplayMode} paginationBase="/settings?tab=follows&followTab=posts" />
 }
 
-function BlockedUsersPanel({ route, blockedUsers }: { route: SettingsPageData["route"]; blockedUsers: SettingsPageData["blockedUsers"] }) {
+async function BlockedUsersPanel({ route, blockedUsers }: { route: SettingsPageData["route"]; blockedUsers: SettingsPageData["blockedUsers"] }) {
+  const t = await getTranslations("member")
   return (
     <SocialUserListPanel
       route={route}
       users={blockedUsers}
-      title="拉黑用户"
-      emptyText="当前还没有拉黑任何用户。"
-      errorText="暂时无法加载拉黑列表，请稍后刷新重试。"
+      title={t("follows.blockedUsers")}
+      emptyText={t("follows.noBlockedUsers")}
+      errorText={t("follows.loadBlocksFailed")}
       paginationBase="/settings?tab=follows&followTab=blocks"
       renderAction={(user) => (
         <UserBlockToggleButton
           targetUserId={user.id}
           initialBlocked
-          activeLabel="取消拉黑"
-          inactiveLabel="拉黑用户"
+          activeLabel={t("follows.unblock")}
+          inactiveLabel={t("follows.block")}
           showLabel
           reloadOnChange
           className="h-7 shrink-0 rounded-full px-2.5 text-xs"
@@ -258,7 +267,7 @@ function BlockedUsersPanel({ route, blockedUsers }: { route: SettingsPageData["r
   )
 }
 
-function SocialUserListPanel({
+async function SocialUserListPanel({
   route,
   users,
   title,
@@ -275,6 +284,7 @@ function SocialUserListPanel({
   paginationBase: string
   renderAction?: (user: SocialUserListItem) => ReactNode
 }) {
+  const t = await getTranslations("member")
   if (!users) {
     return (
       <Card>
@@ -288,7 +298,7 @@ function SocialUserListPanel({
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>{title}</CardTitle>
-          <span className="text-sm text-muted-foreground" title={`共 ${formatNumber(users.total)} 位用户`}>共 {formatCompactNumber(users.total)} 位用户</span>
+          <span className="text-sm text-muted-foreground" title={t("follows.userCount", { count: formatNumber(users.total) })}>{t("follows.userCount", { count: formatCompactNumber(users.total) })}</span>
         </div>
       </CardHeader>
 
@@ -333,7 +343,7 @@ function SocialUserRow({ user, action }: { user: SocialUserListItem; action?: Re
   )
 }
 
-function PostListPanel({
+async function PostListPanel({
   route,
   title,
   emptyText,
@@ -348,12 +358,13 @@ function PostListPanel({
   listDisplayMode: SettingsPageData["settings"]["homeFeedPostListDisplayMode"]
   paginationBase: string
 }) {
+  const t = await getTranslations("member")
   return (
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>{title}</CardTitle>
-          <span className="text-sm text-muted-foreground" title={`共 ${formatNumber(posts.total)} 条记录`}>共 {formatCompactNumber(posts.total)} 条记录</span>
+          <span className="text-sm text-muted-foreground" title={t("follows.recordCount", { count: formatNumber(posts.total) })}>{t("follows.recordCount", { count: formatCompactNumber(posts.total) })}</span>
         </div>
       </CardHeader>
 
@@ -374,7 +385,8 @@ function PostListPanel({
   )
 }
 
-function CursorPaginationBar({ hasPrevPage, hasNextPage, prevHref, nextHref }: { hasPrevPage: boolean; hasNextPage: boolean; prevHref: string; nextHref: string }) {
+async function CursorPaginationBar({ hasPrevPage, hasNextPage, prevHref, nextHref }: { hasPrevPage: boolean; hasNextPage: boolean; prevHref: string; nextHref: string }) {
+  const t = await getTranslations("member")
   return (
     <div className="flex items-center justify-end gap-2 pt-2">
       <Link
@@ -382,14 +394,14 @@ function CursorPaginationBar({ hasPrevPage, hasNextPage, prevHref, nextHref }: {
         aria-disabled={!hasPrevPage}
         className={hasPrevPage ? "rounded-full border border-border px-4 py-2 text-sm transition-colors hover:bg-accent/40" : "pointer-events-none rounded-full border border-border px-4 py-2 text-sm text-muted-foreground opacity-50"}
       >
-        上一页
+        {t("follows.prevPage")}
       </Link>
       <Link
         href={hasNextPage ? nextHref : "#"}
         aria-disabled={!hasNextPage}
         className={hasNextPage ? "rounded-full border border-border px-4 py-2 text-sm transition-colors hover:bg-accent/40" : "pointer-events-none rounded-full border border-border px-4 py-2 text-sm text-muted-foreground opacity-50"}
       >
-        下一页
+        {t("follows.nextPage")}
       </Link>
     </div>
   )

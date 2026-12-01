@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getTranslations } from "next-intl/server"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { NotificationsPagination } from "@/components/notification/notifications-pagination"
@@ -14,9 +15,10 @@ const PAGE_SIZE = 20
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings()
+  const t = await getTranslations("account")
 
   return {
-    title: `通知 - ${settings.siteName}`,
+    title: `${t("notifications.title")} - ${settings.siteName}`,
   }
 }
 
@@ -44,6 +46,7 @@ export default async function NotificationsPage(
     searchParams?: Promise<{ after?: string | string[]; before?: string | string[] }>
   }
 ) {
+  const t = await getTranslations("account")
   const searchParams = await props.searchParams
   const user = await getCurrentUser()
 
@@ -55,9 +58,9 @@ export default async function NotificationsPage(
           <AddonSlotRenderer slot="notifications.page.before" />
           <Card className="mx-auto max-w-[900px]">
             <CardHeader>
-              <CardTitle>消息通知</CardTitle>
+              <CardTitle>{t("notifications.title")}</CardTitle>
             </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">请先登录后查看通知。</CardContent>
+            <CardContent className="text-sm text-muted-foreground">{t("notifications.loginRequired")}</CardContent>
           </Card>
           <AddonSlotRenderer slot="notifications.page.after" />
         </main>
@@ -84,7 +87,7 @@ export default async function NotificationsPage(
           <AddonSurfaceRenderer surface="notifications.page" props={{ notifications, user }}>
             <Card>
               <CardHeader>
-                <CardTitle>消息通知</CardTitle>
+                <CardTitle>{t("notifications.title")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <AddonSlotRenderer slot="notifications.toolbar.before" />
@@ -95,7 +98,7 @@ export default async function NotificationsPage(
                 <AddonSlotRenderer slot="notifications.list.before" />
                 <AddonSurfaceRenderer surface="notifications.list" props={{ hasNextPage, hasPrevPage, nextCursor, notifications, prevCursor }}>
                   <>
-                    {notifications.length === 0 ? <p className="text-sm text-muted-foreground">暂时还没有新的通知。</p> : null}
+                    {notifications.length === 0 ? <p className="text-sm text-muted-foreground">{t("notifications.empty")}</p> : null}
                     {notifications.map((notification: (typeof notifications)[number]) => (
 
                       <NotificationListItem

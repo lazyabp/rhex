@@ -24,10 +24,14 @@ import { getUserAvatarPath, getUserDisplayName } from "@/lib/user-display"
 import { resolveUserStatusReason } from "@/lib/user-status-reason"
 import { cn } from "@/lib/utils"
 import { getZones } from "@/lib/zones"
+import { getTranslations } from "next-intl/server"
 
-export const metadata: Metadata = {
-  title: "小黑屋",
-  description: "查看当前被拉黑和禁言的用户名单。",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("publicPages")
+  return {
+    title: t("prison.metadataTitle"),
+    description: t("prison.metadataDescription"),
+  }
 }
 
 export const dynamic = "force-dynamic"
@@ -35,9 +39,9 @@ export const dynamic = "force-dynamic"
 const PAGE_SIZE = 24
 
 const statusTabs = [
-  { key: "ALL", label: "全部名单", summary: "公开展示全部禁言与拉黑账号" },
-  { key: "BANNED", label: "拉黑名单", summary: "只看当前已被拉黑的账号" },
-  { key: "MUTED", label: "禁言名单", summary: "只看当前已被禁言的账号" },
+  { key: "ALL" },
+  { key: "BANNED" },
+  { key: "MUTED" },
 ] as const
 
 type PrisonStatusFilter = (typeof statusTabs)[number]["key"]
@@ -97,27 +101,38 @@ function buildPrisonHref(params: { status: PrisonStatusFilter; page?: number }) 
   return query ? `/prison?${query}` : "/prison"
 }
 
-function getStatusMeta(status: UserStatus) {
+function getStatusMeta(status: UserStatus, translations: {
+  bannedLabel: string
+  bannedStatusLabel: string
+  bannedStamp: string
+  bannedReasonLabel: string
+  bannedFallback: string
+  mutedLabel: string
+  mutedStatusLabel: string
+  mutedStamp: string
+  mutedReasonLabel: string
+  mutedFallback: string
+}) {
   if (status === UserStatus.BANNED) {
     return {
-      label: "已拉黑",
-      statusLabel: "拉黑中",
-      stamp: "封",
+      label: translations.bannedLabel,
+      statusLabel: translations.bannedStatusLabel,
+      stamp: translations.bannedStamp,
       tone: "danger" as const,
       action: "user.ban" as const,
-      reasonLabel: "拉黑说明",
-      fallbackReason: "因违反社区规范被管理员公开列入拉黑名单。",
+      reasonLabel: translations.bannedReasonLabel,
+      fallbackReason: translations.bannedFallback,
     }
   }
 
   return {
-    label: "已禁言",
-    statusLabel: "禁言中",
-    stamp: "禁",
+    label: translations.mutedLabel,
+    statusLabel: translations.mutedStatusLabel,
+    stamp: translations.mutedStamp,
     tone: "warning" as const,
     action: "user.mute" as const,
-    reasonLabel: "禁言说明",
-    fallbackReason: "因违反社区规范被管理员公开列入禁言名单。",
+    reasonLabel: translations.mutedReasonLabel,
+    fallbackReason: translations.mutedFallback,
   }
 }
 
@@ -149,6 +164,7 @@ function buildModerationLogMap(logs: Array<{ targetId: string | null; action: st
 }
 
 export default async function PrisonPage(props: PageProps<"/prison">) {
+  const t = await getTranslations("publicPages")
   const searchParams = await props.searchParams
   const activeStatus = normalizeStatusFilter(readSearchParam(searchParams?.status))
   const requestedPage = normalizePage(readSearchParam(searchParams?.page))
@@ -213,8 +229,20 @@ export default async function PrisonPage(props: PageProps<"/prison">) {
 
   const moderationLogMap = buildModerationLogMap(moderationLogs)
   const sidebarUser = await resolveSidebarUser(currentUser, settings)
+  const statusTranslations = {
+    bannedLabel: t("prison.status.banned"),
+    bannedStatusLabel: t("prison.status.banning"),
+    bannedStamp: t("prison.status.bannedStamp"),
+    bannedReasonLabel: t("prison.status.bannedReason"),
+    bannedFallback: t("prison.status.bannedFallback"),
+    mutedLabel: t("prison.status.mute"),
+    mutedStatusLabel: t("prison.status.muting"),
+    mutedStamp: t("prison.status.mutedStamp"),
+    mutedReasonLabel: t("prison.status.mutedReason"),
+    mutedFallback: t("prison.status.mutedFallback"),
+  }
   const cardUsers = users.map((user) => {
-    const statusMeta = getStatusMeta(user.status)
+    const statusMeta = getStatusMeta(user.status, statusTranslations)
     const moderationLog = moderationLogMap.get(String(user.id))?.[statusMeta.action]
 
     return {
@@ -225,6 +253,10 @@ export default async function PrisonPage(props: PageProps<"/prison">) {
       moderationAt: moderationLog?.createdAt ?? user.updatedAt,
       expiresAt: user.statusExpiresAt,
       reason: resolveUserStatusReason(user.status, user.statusReason) || statusMeta.fallbackReason,
+      moderationAtLabel: t("prison.processedAt", { date: serializeDate(moderationLog?.createdAt ?? user.updatedAt) ?? "-" }),
+      expiresAtLabel: user.statusExpiresAt
+        ? t("prison.until", { date: serializeDate(user.statusExpiresAt) ?? formatDateTime(user.statusExpiresAt) })
+        : t("prison.permanent"),
     }
   })
 
@@ -257,6 +289,7 @@ export default async function PrisonPage(props: PageProps<"/prison">) {
                               {statusTabs.map((tab) => {
                                 const active = tab.key === activeStatus
                                 const href = buildPrisonHref({ status: tab.key })
+                                const tabIndex = tab.key === "ALL" ? "all" : tab.key === "BANNED" ? "banned" : "muted"
 
                                 return (
                                   <Link
@@ -270,7 +303,7 @@ export default async function PrisonPage(props: PageProps<"/prison">) {
                                     )}
                                   >
                                     <div className="flex items-center justify-between gap-3">
-                                      <span className={cn("text-sm font-semibold", active ? "text-background" : "text-foreground")}>{tab.label}</span>
+                                      <span className={cn("text-sm font-semibold", active ? "text-background" : "text-foreground")}>{t(`prison.tabs.${tabIndex}`)}</span>
                                       <span className={cn("text-xs", active ? "text-background/80" : "text-muted-foreground")}>
                                         {resolveStatusCount(tab.key, { mutedCount, bannedCount, totalCount })}
                                       </span>
@@ -281,7 +314,7 @@ export default async function PrisonPage(props: PageProps<"/prison">) {
                             </div>
 
                             <div className="rounded-[18px] border border-border/70 bg-background/70 px-3 py-2 text-sm text-muted-foreground">
-                              共 {filteredCount} 人，当前第 {page} / {totalPages} 页
+                              {t("prison.pageCount", { count: filteredCount, page, total: totalPages })}
                             </div>
                           </div>
                         </section>
@@ -289,8 +322,8 @@ export default async function PrisonPage(props: PageProps<"/prison">) {
                         <section className="flex flex-col gap-4 mt-4">
                           {cardUsers.length === 0 ? (
                             <div className="rounded-xl border border-dashed border-border/70 bg-background/76 px-6 py-14 text-center shadow-[0_14px_40px_hsl(var(--foreground)/0.04)]">
-                              <p className="text-base font-medium">当前筛选条件下暂无公开记录</p>
-                              <p className="mt-2 text-sm text-muted-foreground">可以切换到其他名单，或稍后再来查看最新治理结果。</p>
+                              <p className="text-base font-medium">{t("prison.emptyTitle")}</p>
+                              <p className="mt-2 text-sm text-muted-foreground">{t("prison.emptyDescription")}</p>
                             </div>
                           ) : (
                             <>
@@ -299,7 +332,14 @@ export default async function PrisonPage(props: PageProps<"/prison">) {
                                   <PrisonUserCard key={user.id} user={user} />
                                 ))}
                               </div>
-                              <PrisonPagination page={page} totalPages={totalPages} buildHref={(nextPage) => buildPrisonHref({ status: activeStatus, page: nextPage })} />
+                              <PrisonPagination
+                                page={page}
+                                totalPages={totalPages}
+                                buildHref={(nextPage) => buildPrisonHref({ status: activeStatus, page: nextPage })}
+                                ariaLabel={t("prison.pagination")}
+                                previousLabel={t("prison.previous")}
+                                nextLabel={t("prison.next")}
+                              />
                             </>
                           )}
                         </section>
@@ -346,6 +386,8 @@ function PrisonUserCard({
     displayName: string
     avatarPath: string | null
     moderationAt: Date
+    moderationAtLabel: string
+    expiresAtLabel: string
     expiresAt?: Date | null
     reason: string
     statusMeta: ReturnType<typeof getStatusMeta>
@@ -375,8 +417,8 @@ function PrisonUserCard({
                 </Link>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[9px] text-muted-foreground">
                   <Clock3 className="size-3 shrink-0" />
-                  <span title={formatDateTime(user.moderationAt)}>处理时间:{serializeDate(user.moderationAt) ?? "-"}</span>
-                  <span>{user.expiresAt ? `至 ${serializeDate(user.expiresAt) ?? formatDateTime(user.expiresAt)}` : "永久"}</span>
+                  <span title={formatDateTime(user.moderationAt)}>{user.moderationAtLabel}</span>
+                  <span>{user.expiresAtLabel}</span>
                   <Badge variant={user.statusMeta.tone === "danger" ? "destructive" : "secondary"} className="h-4 rounded-full px-1.5 text-[9px]">
                     {user.statusMeta.label}
                   </Badge>
@@ -408,10 +450,16 @@ function PrisonPagination({
   page,
   totalPages,
   buildHref,
+  ariaLabel,
+  previousLabel,
+  nextLabel,
 }: {
   page: number
   totalPages: number
   buildHref: (page: number) => string
+  ariaLabel: string
+  previousLabel: string
+  nextLabel: string
 }) {
   if (totalPages <= 1) {
     return null
@@ -420,9 +468,9 @@ function PrisonPagination({
   const tokens = buildPageTokens(page, totalPages)
 
   return (
-    <nav className="flex justify-center pt-2" aria-label="小黑屋分页">
+    <nav className="flex justify-center pt-2" aria-label={ariaLabel}>
       <div className="inline-flex items-center overflow-hidden rounded-[18px] border border-border/70 bg-background/86 shadow-[0_12px_30px_hsl(var(--foreground)/0.06)]">
-        <PaginationStep href={page > 1 ? buildHref(page - 1) : "#"} disabled={page <= 1} ariaLabel="上一页">
+        <PaginationStep href={page > 1 ? buildHref(page - 1) : "#"} disabled={page <= 1} ariaLabel={previousLabel}>
           <ChevronLeft />
         </PaginationStep>
 
@@ -446,7 +494,7 @@ function PrisonPagination({
           </Link>
         ))}
 
-        <PaginationStep href={page < totalPages ? buildHref(page + 1) : "#"} disabled={page >= totalPages} ariaLabel="下一页">
+        <PaginationStep href={page < totalPages ? buildHref(page + 1) : "#"} disabled={page >= totalPages} ariaLabel={nextLabel}>
           <ChevronRight />
         </PaginationStep>
       </div>

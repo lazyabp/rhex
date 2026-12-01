@@ -2,6 +2,8 @@ import type { Metadata } from "next"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { SiteHeader } from "@/components/site-header"
+import { formatInteractivePageMessage, getInteractivePageMessages } from "@/i18n/interactive-pages"
+import { getLocale } from "next-intl/server"
 import { getCurrentUser } from "@/lib/auth"
 import { getGobangAppConfig } from "@/lib/app-config"
 import { getGobangPlayerSummary, type GobangMatch, type GobangPlayerSummary, GobangPage, listGobangMatches } from "@/lib/gobang"
@@ -10,23 +12,26 @@ import { buildMetadataKeywords } from "@/lib/seo"
 import { getSiteSettings } from "@/lib/site-settings"
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings()
+  const [settings, locale] = await Promise.all([getSiteSettings(), getLocale()])
+  const messages = getInteractivePageMessages(locale)
 
   return {
-    title: `五子棋 - ${settings.siteName}`,
-    description: `在 ${settings.siteName} 体验五子棋人机对战，支持免费与付费挑战、积分奖励与历史战绩回看。`,
-    keywords: buildMetadataKeywords(settings.siteSeoKeywords, ["五子棋", "五子棋小游戏", "gomoku", "Gobang", "人机对战", "积分挑战"]),
+    title: formatInteractivePageMessage(messages.gobang.metaTitle, { siteName: settings.siteName }),
+    description: formatInteractivePageMessage(messages.gobang.metaDescription, { siteName: settings.siteName }),
+    keywords: buildMetadataKeywords(settings.siteSeoKeywords, messages.gobang.keywords),
   }
 }
 
 export default async function GobangFunPage() {
-  const [config, user] = await Promise.all([
+  const [config, user, locale] = await Promise.all([
     getGobangAppConfig(),
     getCurrentUser(),
+    getLocale(),
   ])
+  const messages = getInteractivePageMessages(locale)
 
   const fallbackSummary: GobangPlayerSummary = {
-    pointName: "积分",
+    pointName: messages.gobang.pointName,
     points: 0,
     freeTotal: 0,
     freeUsed: 0,
@@ -45,7 +50,7 @@ export default async function GobangFunPage() {
     : [[], fallbackSummary]
   const funsAppSlotProps = {
     appId: "gobang",
-    appName: "五子棋",
+    appName: messages.gobang.appName,
     isAuthenticated: Boolean(user),
   }
 

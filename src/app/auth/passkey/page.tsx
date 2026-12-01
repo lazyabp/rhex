@@ -6,16 +6,19 @@ import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { PasskeyAuthPanelLoader } from "@/components/auth/passkey-auth-panel-loader"
 import { SiteHeader } from "@/components/site-header"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { getInteractivePageMessages } from "@/i18n/interactive-pages"
+import { getLocale } from "next-intl/server"
 import { getCurrentUser } from "@/lib/auth"
 import { normalizeAuthRedirectTarget } from "@/lib/auth-redirect"
 import { readSearchParam } from "@/lib/search-params"
 import { getSiteSettings } from "@/lib/site-settings"
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings()
+  const [settings, locale] = await Promise.all([getSiteSettings(), getLocale()])
+  const messages = getInteractivePageMessages(locale)
 
   return {
-    title: `Passkey 认证 - ${settings.siteName}`,
+    title: messages.auth.passkeyMetaTitle.replace("{siteName}", settings.siteName),
   }
 }
 
@@ -25,12 +28,14 @@ interface PasskeyPageProps {
 
 export default async function PasskeyPage(props: PasskeyPageProps) {
   const searchParams = await props.searchParams
+  const locale = await getLocale()
+  const messages = getInteractivePageMessages(locale)
   const [currentUser, settings] = await Promise.all([getCurrentUser(), getSiteSettings()])
   const mode = readSearchParam(searchParams?.mode) === "register" ? "register" : "login"
   const redirectTarget = normalizeAuthRedirectTarget(readSearchParam(searchParams?.redirectTo))
 
   if (!settings.authPasskeyEnabled) {
-    redirect("/login?authError=Passkey 登录暂未开放")
+    redirect(`/login?authError=${encodeURIComponent(messages.auth.registrationClosedError)}`)
   }
 
   if (currentUser) {
@@ -49,12 +54,12 @@ export default async function PasskeyPage(props: PasskeyPageProps) {
               <AddonSurfaceRenderer surface="auth.passkey.panel" props={{ mode, settings }}>
                 <Card>
                   <CardHeader>
-                    <CardTitle>Passkey 注册暂未开放</CardTitle>
+                    <CardTitle>{messages.auth.passkeyRegisterClosedTitle}</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4 text-sm text-muted-foreground">
-                    <p>当前站点已关闭新用户注册，仍可使用已绑定的 Passkey 进行登录。</p>
+                    <p>{messages.auth.passkeyRegisterClosedDescription}</p>
                     <p>
-                      返回 <Link href="/auth/passkey?mode=login" className="font-medium text-foreground hover:underline">Passkey 登录</Link>
+                      <Link href="/auth/passkey?mode=login" className="font-medium text-foreground hover:underline">{messages.auth.passkeyLoginLink}</Link>
                     </p>
                   </CardContent>
                 </Card>
@@ -79,14 +84,14 @@ export default async function PasskeyPage(props: PasskeyPageProps) {
             <AddonSurfaceRenderer surface="auth.passkey.panel" props={{ mode, settings }}>
               <Card>
                 <CardHeader>
-                  <CardTitle>{mode === "register" ? "使用 Passkey 注册" : "使用 Passkey 登录"}</CardTitle>
+                  <CardTitle>{mode === "register" ? messages.auth.passkeyRegisterTitle : messages.auth.passkeyLoginTitle}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <PasskeyAuthPanelLoader mode={mode} redirectTarget={redirectTarget} />
                   <p className="mt-4 text-center text-sm text-muted-foreground">
                     {mode === "register"
-                      ? <Link href="/login" className="font-medium text-foreground hover:underline">已有账户，返回登录</Link>
-                      : <Link href="/register" className="font-medium text-foreground hover:underline">没有账户，返回注册</Link>}
+                      ? <Link href="/login" className="font-medium text-foreground hover:underline">{messages.auth.existingAccountLogin}</Link>
+                      : <Link href="/register" className="font-medium text-foreground hover:underline">{messages.auth.noAccountRegister}</Link>}
                   </p>
                 </CardContent>
               </Card>

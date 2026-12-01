@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { SiteHeader } from "@/components/site-header"
@@ -13,16 +14,20 @@ import { buildMetadataKeywords } from "@/lib/seo"
 import { getSiteSettings } from "@/lib/site-settings"
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings()
+  const [settings, t] = await Promise.all([
+    getSiteSettings(),
+    getTranslations("payments"),
+  ])
 
   return {
-    title: `积分充值 / 兑换 - ${settings.siteName}`,
-    description: `在 ${settings.siteName} 通过已开放的支付方式充值站内 ${settings.pointName}，或使用兑换码领取 ${settings.pointName}。支持固定套餐和后台允许范围内的自定义金额。`,
-    keywords: buildMetadataKeywords(settings.siteSeoKeywords, ["积分充值", "兑换码兑换", settings.pointName, "支付充值", "充值中心"]),
+    title: t("topup.metadataTitle", { siteName: settings.siteName }),
+    description: t("topup.metadataDescription", { siteName: settings.siteName, pointName: settings.pointName }),
+    keywords: buildMetadataKeywords(settings.siteSeoKeywords, t("topup.metadataKeywords", { pointName: settings.pointName }).split(",")),
   }
 }
 
 export default async function TopupPage() {
+  const t = await getTranslations("payments")
   const headerStore = await headers()
   const initialRuntimeClientType = inferCheckoutClientType(headerStore.get("user-agent")) === "WEB_MOBILE"
     ? "WEB_MOBILE"
@@ -59,13 +64,13 @@ export default async function TopupPage() {
                     customMinAmountFen={pointTopup.customMinAmountFen}
                     customMaxAmountFen={pointTopup.customMaxAmountFen}
                     customPointsPerYuan={pointTopup.customPointsPerYuan}
-                    heading="选择充值方案"
-                    description="购买充值包更优惠，支付方式可按当前可用通道自由选择。"
+                    heading={t("topup.heading")}
+                    description={t("topup.description")}
                   />
                 ) : (
                   <Card>
                     <CardContent className="p-6 text-sm text-muted-foreground">
-                      当前未开放积分充值，但你仍然可以在下方使用兑换码领取 {settings.pointName}。
+                      {t("topup.unavailable", { pointName: settings.pointName })}
                     </CardContent>
                   </Card>
                 )}

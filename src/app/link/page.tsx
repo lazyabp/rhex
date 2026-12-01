@@ -5,12 +5,14 @@ import { SiteHeader } from "@/components/site-header"
 import { FriendLinkPageContent } from "@/components/friend-links/friend-link-page-content"
 import { getFriendLinkPageData } from "@/lib/friend-links"
 import { getSiteSettings } from "@/lib/site-settings"
+import { getTranslations } from "next-intl/server"
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings()
+  const t = await getTranslations("publicPages")
 
   return {
-    title: `${settings.siteName} - 友情链接`,
+    title: t("friendLinks.metadataTitle", { siteName: settings.siteName }),
     description: settings.friendLinkAnnouncement,
   }
 }

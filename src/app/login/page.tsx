@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 
 import {
   AddonRenderBlock,
@@ -19,15 +20,17 @@ import { canSendSms } from "@/lib/sms"
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings()
+  const t = await getTranslations("auth")
 
   return {
-    title: `登录 - ${settings.siteName}`,
-    description: `使用邮箱或用户名登录 ${settings.siteName}，继续浏览帖子、参与讨论并管理你的账户。`,
+    title: t("login.metaTitle", { siteName: settings.siteName }),
+    description: t("login.metaDescription", { siteName: settings.siteName }),
   }
 }
 
 export default async function LoginPage(props: PageProps<"/login">) {
   const searchParams = await props.searchParams
+  const t = await getTranslations("auth")
   const [
     user,
     settings,
@@ -61,9 +64,9 @@ export default async function LoginPage(props: PageProps<"/login">) {
     <AuthShell
       showcaseName={settings.authPageShowcaseText || settings.siteName}
       showShowcase={settings.authPageShowcaseEnabled}
-      panelTitle="登录账户"
-      panelDescription="输入邮箱或用户名和密码，继续你的社区浏览与互动。"
-      beforeForm={authError ? <AuthPanelNotice tone="destructive" title="登录失败">{authError}</AuthPanelNotice> : null}
+      panelTitle={t("login.panelTitle")}
+      panelDescription={t("login.panelDescription")}
+      beforeForm={authError ? <AuthPanelNotice tone="destructive" title={t("login.failureTitle")}>{authError}</AuthPanelNotice> : null}
       panelBefore={<AddonSlotRenderer slot="auth.login.panel.before" props={authSlotProps} />}
       panelAfter={<AddonSlotRenderer slot="auth.login.panel.after" props={authSlotProps} />}
       panelSurface="auth.login.panel"
@@ -71,10 +74,10 @@ export default async function LoginPage(props: PageProps<"/login">) {
       footer={(
         <div className="grid w-full grid-cols-2 items-center gap-4 text-sm text-muted-foreground">
           <p>
-            忘记密码？<Link href="/forgot-password" className="font-medium text-foreground hover:underline">找回密码</Link>
+            {t("login.forgotPrompt")}<Link href="/forgot-password" className="font-medium text-foreground hover:underline">{t("login.forgotLink")}</Link>
           </p>
           <p className="justify-self-end">
-            还没有账户？<Link href="/register" className="font-medium text-foreground hover:underline">去注册</Link>
+            {t("login.noAccountPrompt")}<Link href="/register" className="font-medium text-foreground hover:underline">{t("login.registerLink")}</Link>
           </p>
         </div>
       )}

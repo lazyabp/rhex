@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 
 import { LevelIcon } from "@/components/level-icon"
 import { PostListLink } from "@/components/post/post-list-link"
@@ -81,6 +82,7 @@ export function ForumPostListItem({
   postLinkDisplayMode = "SLUG",
   showPinBadge = true,
 }: ForumPostListItemProps) {
+  const t = useTranslations("community")
   const isRestrictedAuthor = item.authorStatus === "BANNED" || item.authorStatus === "MUTED"
   const postPath = getPostPath({ id: item.id, slug: item.slug }, { mode: postLinkDisplayMode })
   const latestReplyPath = item.latestReplyCommentId
@@ -100,10 +102,10 @@ export function ForumPostListItem({
     <span className="inline-flex items-center gap-1">
       {latestReplyPath ? (
         <Link href={latestReplyPath} className="hover:underline">
-          最新回复
+          {t("common.latestReply")}
         </Link>
       ) : (
-        <span>最新回复</span>
+        <span>{t("common.latestReply")}</span>
       )}
       {item.latestReplyAuthorUsername ? (
         <Link href={`/users/${item.latestReplyAuthorUsername}`} className="hover:underline">
@@ -144,15 +146,15 @@ export function ForumPostListItem({
               </h2>
             </PostListLink>
             {item.hasRedPacket ? (
-              <Tooltip content={item.rewardMode === "JACKPOT" ? "聚宝盆帖" : "红包帖"}>
-                <span aria-label={item.rewardMode === "JACKPOT" ? "聚宝盆帖" : "红包帖"}>
+              <Tooltip content={item.rewardMode === "JACKPOT" ? t("post.rewardPost") : t("post.redPacketPost")}>
+                <span aria-label={item.rewardMode === "JACKPOT" ? t("post.rewardPost") : t("post.redPacketPost")}>
                   <PostRewardPoolIcon mode={item.rewardMode} className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </span>
               </Tooltip>
             ) : null}
             {item.hasAttachments ? (
-              <Tooltip content="含附件">
-                <span aria-label="含附件">
+              <Tooltip content={t("post.attachments")}>
+                <span aria-label={t("post.attachments")}>
                   <Paperclip className="h-3.5 w-3.5 text-muted-foreground sm:h-4 sm:w-4" />
                 </span>
               </Tooltip>
@@ -163,8 +165,8 @@ export function ForumPostListItem({
           <PostTypeBadge type={item.type} label={item.typeLabel} compact mobileIconOnly />
           <PostStatusBadge status={item.status} label={item.statusLabel} reviewNote={item.reviewNote} compact />
           {showPinBadge ? <PostPinBadge scope={item.pinScope} label={item.pinLabel} compact /> : null}
-          {item.isFeatured ? <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200 sm:px-2 sm:text-[11px]">精华</span> : null}
-          <PostListLink href={`${postPath}#comments`} title={`${formatNumber(item.commentCount)} 回复`} className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-normal tabular-nums transition-colors hover:opacity-90 sm:px-2 sm:text-[11px]" style={{ backgroundColor: `${item.commentAccentColor}14`, color: item.commentAccentColor }}>
+          {item.isFeatured ? <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200 sm:px-2 sm:text-[11px]">{t("common.featured")}</span> : null}
+          <PostListLink href={`${postPath}#comments`} title={t("post.replyCount", { count: formatNumber(item.commentCount) })} className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-normal tabular-nums transition-colors hover:opacity-90 sm:px-2 sm:text-[11px]" style={{ backgroundColor: `${item.commentAccentColor}14`, color: item.commentAccentColor }}>
 
 
 

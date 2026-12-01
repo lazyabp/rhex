@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/rbutton"
 import { toast } from "@/components/ui/toast"
@@ -12,6 +13,7 @@ interface PendingExternalAuthPanelProps {
 }
 
 export function PendingExternalAuthPanel({ state }: PendingExternalAuthPanelProps) {
+  const t = useTranslations("auth")
   const [username, setUsername] = useState(state.usernameSuggestions[0] ?? state.usernameCandidate ?? "")
   const [inviteCode, setInviteCode] = useState("")
   const [login, setLogin] = useState("")
@@ -32,12 +34,12 @@ export function PendingExternalAuthPanel({ state }: PendingExternalAuthPanelProp
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.message ?? "提交用户名失败")
+        throw new Error(result.message ?? t("pendingExternal.submitUsernameFailed"))
       }
 
       window.location.replace(normalizeAuthRedirectTarget(result.data?.redirectTo))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "提交用户名失败", "认证失败")
+      toast.error(error instanceof Error ? error.message : t("pendingExternal.submitUsernameFailed"), t("pendingExternal.authFailureTitle"))
     } finally {
       setLoading(false)
     }
@@ -57,12 +59,12 @@ export function PendingExternalAuthPanel({ state }: PendingExternalAuthPanelProp
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.message ?? "绑定已有账户失败")
+        throw new Error(result.message ?? t("pendingExternal.bindFailedFallback"))
       }
 
       window.location.replace(normalizeAuthRedirectTarget(result.data?.redirectTo))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "绑定已有账户失败", "绑定失败")
+      toast.error(error instanceof Error ? error.message : t("pendingExternal.bindFailedFallback"), t("pendingExternal.bindFailureTitle"))
     } finally {
       setLoading(false)
     }
@@ -72,33 +74,33 @@ export function PendingExternalAuthPanel({ state }: PendingExternalAuthPanelProp
     return (
       <div className="space-y-4">
         <div className="rounded-xl border border-border bg-secondary/40 p-4 text-sm text-muted-foreground">
-          <p>当前 {state.providerLabel} 返回的邮箱 <span className="font-medium text-foreground">{state.conflictEmail}</span> 已命中现有账户。</p>
-          <p className="mt-2">请输入该站内账户的用户名/邮箱和密码，完成绑定后即可继续使用 {state.providerLabel} 登录。</p>
+          <p>{t("pendingExternal.conflictLine", { provider: state.providerLabel, email: state.conflictEmail })}</p>
+          <p className="mt-2">{t("pendingExternal.bindDescription", { provider: state.providerLabel })}</p>
         </div>
 
         <div className="space-y-2">
-          <p className="text-sm font-medium">用户名或邮箱</p>
+          <p className="text-sm font-medium">{t("pendingExternal.loginLabel")}</p>
           <input
             value={login}
             onChange={(event) => setLogin(event.target.value)}
             className="h-11 w-full rounded-full border border-border bg-card px-4 text-sm outline-hidden"
-            placeholder="请输入该邮箱对应的站内账户"
+            placeholder={t("pendingExternal.loginPlaceholder")}
           />
         </div>
 
         <div className="space-y-2">
-          <p className="text-sm font-medium">密码</p>
+          <p className="text-sm font-medium">{t("pendingExternal.passwordLabel")}</p>
           <input
             type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             className="h-11 w-full rounded-full border border-border bg-card px-4 text-sm outline-hidden"
-            placeholder="请输入账户密码"
+            placeholder={t("pendingExternal.passwordPlaceholder")}
           />
         </div>
 
         <Button className="w-full" disabled={loading} onClick={submitBind}>
-          {loading ? "绑定中..." : `绑定已有账户并继续`}
+          {loading ? t("pendingExternal.binding") : t("pendingExternal.bindAndContinue")}
         </Button>
       </div>
     )
@@ -107,12 +109,12 @@ export function PendingExternalAuthPanel({ state }: PendingExternalAuthPanelProp
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-border bg-secondary/40 p-4 text-sm text-muted-foreground">
-        <p>{state.providerLabel} 返回的用户名无法直接使用，请为当前账户指定一个站内用户名。</p>
-        <p className="mt-2">系统已预生成几组可用候选名，你也可以自行输入符合规范的用户名。</p>
+        <p>{t("pendingExternal.usernameUnavailable", { provider: state.providerLabel })}</p>
+        <p className="mt-2">{t("pendingExternal.usernameSuggestionsDescription")}</p>
       </div>
 
       <div className="space-y-2">
-        <p className="text-sm font-medium">可用候选名</p>
+        <p className="text-sm font-medium">{t("pendingExternal.suggestionsLabel")}</p>
         <div className="flex flex-wrap gap-2">
           {state.usernameSuggestions.map((item) => (
             <button
@@ -128,29 +130,29 @@ export function PendingExternalAuthPanel({ state }: PendingExternalAuthPanelProp
       </div>
 
       <div className="space-y-2">
-        <p className="text-sm font-medium">用户名</p>
+        <p className="text-sm font-medium">{t("pendingExternal.usernameLabel")}</p>
         <input
           value={username}
           onChange={(event) => setUsername(event.target.value)}
           className="h-11 w-full rounded-full border border-border bg-card px-4 text-sm outline-hidden"
-          placeholder="请输入 3-20 位字母、数字或下划线"
+          placeholder={t("pendingExternal.usernamePlaceholder")}
         />
       </div>
 
       {state.inviteCodeRequired ? (
         <div className="space-y-2">
-          <p className="text-sm font-medium">邀请码</p>
+          <p className="text-sm font-medium">{t("pendingExternal.inviteCodeLabel")}</p>
           <input
             value={inviteCode}
             onChange={(event) => setInviteCode(event.target.value.toUpperCase())}
             className="h-11 w-full rounded-full border border-border bg-card px-4 text-sm outline-hidden"
-            placeholder="请输入邀请码"
+            placeholder={t("pendingExternal.inviteCodePlaceholder")}
           />
         </div>
       ) : null}
 
       <Button className="w-full" disabled={loading} onClick={submitUsername}>
-        {loading ? "提交中..." : "确认用户名并完成登录"}
+        {loading ? t("pendingExternal.submitting") : t("pendingExternal.confirmUsername")}
       </Button>
     </div>
   )

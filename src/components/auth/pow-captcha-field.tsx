@@ -2,6 +2,7 @@
 
 import { Loader2 } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { useTranslations } from "next-intl"
 
 interface PowCaptchaFieldProps {
   scope: "login" | "register" | "sms"
@@ -68,6 +69,7 @@ const POW_WORKER_SOURCE = `var _0x0988cf=(942325^942333)+(191799^191792);const e
 // };
 
 export function PowCaptchaField({ scope, onTokenChange, onNonceChange, onLoadError }: PowCaptchaFieldProps) {
+  const t = useTranslations("auth")
   const [challengeToken, setChallengeToken] = useState("")
   const [difficulty, setDifficulty] = useState(0)
   const [workerCount, setWorkerCount] = useState(1)
@@ -105,7 +107,7 @@ export function PowCaptchaField({ scope, onTokenChange, onNonceChange, onLoadErr
       const result = await response.json() as PowChallengeResponse
 
       if (!response.ok || result.code !== 0) {
-        const message = result.message ?? "PoW 挑战加载失败"
+        const message = result.message ?? t("captcha.powLoadFailed")
         setStatus("error")
         onLoadError?.(message)
         return
@@ -127,14 +129,14 @@ export function PowCaptchaField({ scope, onTokenChange, onNonceChange, onLoadErr
         workerCount: availableWorkers,
       }
     } catch {
-      const message = "PoW 挑战加载失败"
+      const message = t("captcha.powLoadFailed")
       setStatus("error")
       onLoadError?.(message)
       return null
     } finally {
       setIsRefreshing(false)
     }
-  }, [onLoadError, onNonceChange, onTokenChange, scope, stopMining])
+  }, [onLoadError, onNonceChange, onTokenChange, scope, stopMining, t])
 
   const startMining = useCallback((options?: {
     challengeToken?: string
@@ -214,7 +216,7 @@ export function PowCaptchaField({ scope, onTokenChange, onNonceChange, onLoadErr
 
   return (
     <div className="space-y-2 rounded-xl">
-      <p className="text-sm font-medium">验证码</p>
+      <p className="text-sm font-medium">{t("captcha.powLabel")}</p>
       <div className="rounded-[18px] ">
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -225,14 +227,14 @@ export function PowCaptchaField({ scope, onTokenChange, onNonceChange, onLoadErr
           >
             <span className="flex items-center gap-3">
               {status === "loading" || status === "mining" ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className={status === "solved" ? "flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-[11px] text-white" : "flex h-4 w-4  items-center justify-center  rounded-full border border-muted-foreground/40 bg-background"}>✓</span>}
-              <span>{status === "solved" ? "验证已完成" : status === "loading" || status === "mining" ? "正在验证..." : "点击开始验证"}</span>
+              <span>{status === "solved" ? t("captcha.powSolved") : status === "loading" || status === "mining" ? t("captcha.powVerifying") : t("captcha.powStart")}</span>
             </span>
             <span className="text-xs text-muted-foreground">PoW</span>
           </button>
 
           {(status === "solved" || status === "error") && !isRefreshing ? (
             <button type="button" className="text-xs text-primary hover:opacity-80" onClick={() => void startVerification()}>
-              重新验证
+              {t("captcha.powRetry")}
             </button>
           ) : null}
         </div>

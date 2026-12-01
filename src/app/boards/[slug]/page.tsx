@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getTranslations } from "next-intl/server"
 import { notFound, redirect } from "next/navigation"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
@@ -9,6 +10,7 @@ import { CollapsibleInfoCard } from "@/components/collapsible-info-card"
 import { ForumPageShell } from "@/components/forum/forum-page-shell"
 import { InfiniteForumPostStream } from "@/components/forum/infinite-forum-post-stream"
 import { PageNumberPagination } from "@/components/page-number-pagination"
+import { getLocaleAlternates } from "@/lib/i18n/metadata"
 import { RssSubscribeButton } from "@/components/rss/rss-subscribe-button"
 import { SiteHeader } from "@/components/site-header"
 
@@ -77,21 +79,22 @@ function buildBoardManagementHref(board: { slug: string; zoneId?: string | null 
 
 export async function generateMetadata(props: PageProps<"/boards/[slug]">): Promise<Metadata> {
   const params = await props.params;
+  const t = await getTranslations("community")
   const [board, settings] = await Promise.all([getBoardBySlug(params.slug), getSiteSettings()])
 
   if (!board) {
     return {
-      title: `节点不存在 - ${settings.siteName}`,
+      title: `${t("boards.notFound")} - ${settings.siteName}`,
     }
   }
+
+  const localeAlternates = await getLocaleAlternates(`/boards/${board.slug}`)
 
   return {
     title: `${board.name} - ${settings.siteName}`,
     description: board.description,
-    keywords: buildMetadataKeywords(settings.siteSeoKeywords, [board.name, board.slug, board.description, "节点", "论坛节点"]),
-    alternates: {
-      canonical: `/boards/${board.slug}`,
-    },
+    keywords: buildMetadataKeywords(settings.siteSeoKeywords, [board.name, board.slug, board.description, t("boards.keywords"), t("post.forumKeywords")]),
+    alternates: localeAlternates,
     openGraph: {
       title: `${board.name} - ${settings.siteName}`,
       description: board.description,
@@ -102,6 +105,7 @@ export async function generateMetadata(props: PageProps<"/boards/[slug]">): Prom
 
 
 export default async function BoardPage(props: PageProps<"/boards/[slug]">) {
+  const t = await getTranslations("community")
   const searchParams = await props.searchParams
   const params = await props.params
   const settingsPromise = getSiteSettings()
@@ -188,7 +192,7 @@ export default async function BoardPage(props: PageProps<"/boards/[slug]">) {
     searchParams: buildAddonHookSearchParams(searchParams),
   })
   const useInfinitePostList = board.postListLoadMode === POST_LIST_LOAD_MODE_INFINITE
-  const emptyStateText = currentSort === "featured" ? "当前节点还没有精华内容。" : "当前节点还没有内容。"
+  const emptyStateText = currentSort === "featured" ? t("boards.featuredEmpty") : t("boards.empty")
   const sortLinks = {
     currentSort,
     latestHref: buildBoardPageHref(params.slug, 1, "latest"),
@@ -218,7 +222,7 @@ export default async function BoardPage(props: PageProps<"/boards/[slug]">) {
                   badge={board.name}
                   icon={board.icon}
                   description={board.description}
-                  summary={`当前共收录 ${board.count} 篇内容`}
+                  summary={t("boards.contentSummary", { count: String(board.count) })}
                   summaryActions={<RssSubscribeButton href={`/boards/${board.slug}/rss.xml`} label="RSS" />}
                   detailAction={<BoardFollowButton boardId={board.id} initialFollowed={isFollowingBoard} showLabel className="border border-border bg-background/85 px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-accent" />}
                   alwaysOpen
@@ -229,7 +233,7 @@ export default async function BoardPage(props: PageProps<"/boards/[slug]">) {
               <AddonSlotRenderer slot="board.hero.after" />
 
               {!permission.allowed ? (
-                <AccessDeniedCard title="当前节点暂不可访问" description={`该节点设置了${settings.pointName}、等级或 VIP 浏览门槛，未满足条件的用户无法查看节点内容。`} reason={permission.message || "当前没有访问权限"} isLoggedIn={Boolean(currentUser)} redirectTarget={`/boards/${params.slug}`} />
+                <AccessDeniedCard title={t("boards.deniedTitle")} description={t("boards.deniedDescription", { pointName: settings.pointName })} reason={permission.message || t("common.noAccess")} isLoggedIn={Boolean(currentUser)} redirectTarget={`/boards/${params.slug}`} />
               ) : (
                 <>
                   <AddonSlotRenderer slot="board.content.before" />
@@ -267,6 +271,11 @@ export default async function BoardPage(props: PageProps<"/boards/[slug]">) {
                           hasPrevPage={hasPrevPage}
                           hasNextPage={hasNextPage}
                           buildHref={(targetPage) => buildBoardPageHref(params.slug, targetPage, currentSort)}
+                          labels={{
+                            previous: t("common.previousPage"),
+                            next: t("common.nextPage"),
+                            navigation: t("common.pagination"),
+                          }}
                         />
                       )}
                     </>

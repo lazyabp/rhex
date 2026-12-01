@@ -10,6 +10,11 @@ interface PageNumberPaginationProps {
   hasPrevPage: boolean
   hasNextPage: boolean
   buildHref: (page: number) => string
+  labels?: {
+    previous: string
+    next: string
+    navigation: string
+  }
 }
 
 function buildPageTokens(page: number, totalPages: number): PaginationToken[] {
@@ -43,18 +48,23 @@ export function PageNumberPagination({
   hasPrevPage,
   hasNextPage,
   buildHref,
+  labels = {
+    previous: "上一页",
+    next: "下一页",
+    navigation: "分页导航",
+  },
 }: PageNumberPaginationProps) {
   const tokens = buildPageTokens(page, totalPages)
 
   return (
-    <nav className="flex flex-col items-center gap-3 pt-2" aria-label="pagination">
+    <nav className="flex flex-col items-center gap-3 pt-2" aria-label={labels.navigation}>
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Link
           href={hasPrevPage ? buildHref(page - 1) : "#"}
           aria-disabled={!hasPrevPage}
           className={hasPrevPage ? "rounded-full border border-border bg-card px-4 py-2 text-sm transition-colors hover:bg-accent/40" : "pointer-events-none rounded-full border border-border px-4 py-2 text-sm text-muted-foreground opacity-50"}
         >
-          上一页
+          {labels.previous}
         </Link>
 
         {tokens.map((token, index) => token === "ellipsis" ? (
@@ -82,7 +92,7 @@ export function PageNumberPagination({
           aria-disabled={!hasNextPage}
           className={hasNextPage ? "rounded-full border border-border bg-card px-4 py-2 text-sm transition-colors hover:bg-accent/40" : "pointer-events-none rounded-full border border-border px-4 py-2 text-sm text-muted-foreground opacity-50"}
         >
-          下一页
+          {labels.next}
         </Link>
       </div>
 

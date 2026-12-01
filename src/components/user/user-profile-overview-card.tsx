@@ -42,6 +42,12 @@ interface UserProfileOverviewCardProps {
     inactiveLabel?: string
   } | null
   restrictionNotice?: ReactNode
+  labels?: {
+    likes: string
+    followers: string
+    likesTitle: (count: number) => string
+    followersTitle: (count: number) => string
+  }
 }
 
 export function UserProfileOverviewCard({
@@ -65,6 +71,7 @@ export function UserProfileOverviewCard({
   followAction = null,
   blockAction = null,
   restrictionNotice,
+  labels,
 }: UserProfileOverviewCardProps) {
   const [followerCount, setFollowerCount] = useState(initialFollowerCount)
   const [isFollowing, setIsFollowing] = useState(followAction?.initialFollowed ?? false)
@@ -127,12 +134,12 @@ export function UserProfileOverviewCard({
 
                 <div className="flex min-w-0 flex-nowrap items-center gap-x-2 overflow-x-auto text-[11px] leading-5 text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:gap-x-4 sm:overflow-visible sm:text-sm sm:leading-6">
                   <span className="inline-flex shrink-0 items-baseline gap-1">
-                    <span className="font-semibold tabular-nums text-foreground" title={`${formatNumber(likeCount)} 获赞`}>{formatCompactNumber(likeCount)}</span>
-                    <span>获赞</span>
+                    <span className="font-semibold tabular-nums text-foreground" title={labels?.likesTitle(likeCount) ?? `${formatNumber(likeCount)} 获赞`}>{formatCompactNumber(likeCount)}</span>
+                    <span>{labels?.likes ?? "获赞"}</span>
                   </span>
                   <span className="inline-flex shrink-0 items-baseline gap-1">
-                    <span className="font-semibold tabular-nums text-foreground" title={`${formatNumber(followerCount)} 粉丝`}>{formatCompactNumber(followerCount)}</span>
-                    <span>粉丝</span>
+                    <span className="font-semibold tabular-nums text-foreground" title={labels?.followersTitle(followerCount) ?? `${formatNumber(followerCount)} 粉丝`}>{formatCompactNumber(followerCount)}</span>
+                    <span>{labels?.followers ?? "粉丝"}</span>
                   </span>
                   {followAction && !isBlocked ? (
                     <FollowToggleButton

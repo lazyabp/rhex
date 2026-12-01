@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { buildSettingsHref } from "@/app/settings/settings-page-loader"
 import { formatCompactNumber, formatNumber } from "@/lib/formatters"
 import type { SettingsPageData } from "@/app/settings/settings-page-loader"
+import { getTranslations } from "next-intl/server"
 
 function buildCursorHref(route: SettingsPageData["route"], basePath: string, queryKey: string, cursor: string | null) {
   if (!cursor) {
@@ -24,7 +25,8 @@ function buildCursorHref(route: SettingsPageData["route"], basePath: string, que
   })
 }
 
-export function PostManagementSettingsSection({ data }: { data: SettingsPageData }) {
+export async function PostManagementSettingsSection({ data }: { data: SettingsPageData }) {
+  const t = await getTranslations("member")
   const {
     route,
     settings,
@@ -41,8 +43,8 @@ export function PostManagementSettingsSection({ data }: { data: SettingsPageData
       <Card>
         <CardHeader className="space-y-4">
           <div className="space-y-1">
-            <CardTitle>帖子管理</CardTitle>
-            <p className="text-sm text-muted-foreground">集中查看你发布、回复、收藏和点赞过的帖子内容。</p>
+            <CardTitle>{t("posts.title")}</CardTitle>
+            <p className="text-sm text-muted-foreground">{t("posts.description")}</p>
           </div>
           <SettingsTabs tabs={data.postManagementTabs} queryKey="postTab" basePath="/settings?tab=post-management" />
         </CardHeader>
@@ -64,7 +66,7 @@ export function PostManagementSettingsSection({ data }: { data: SettingsPageData
   )
 }
 
-function MyPostsPanel({
+async function MyPostsPanel({
   route,
   userPosts,
   listDisplayMode,
@@ -73,18 +75,19 @@ function MyPostsPanel({
   userPosts: SettingsPageData["userPosts"]
   listDisplayMode: SettingsPageData["settings"]["homeFeedPostListDisplayMode"]
 }) {
+  const t = await getTranslations("member")
   if (!userPosts) {
     return (
       <Card>
-        <CardContent className="p-6 text-sm text-muted-foreground">暂时无法加载我的帖子，请稍后刷新重试。</CardContent>
+        <CardContent className="p-6 text-sm text-muted-foreground">{t("posts.loadPostsFailed")}</CardContent>
       </Card>
     )
   }
 
-  return <PostListPanel route={route} title="我的帖子" emptyText="当前还没有发布过帖子。" posts={userPosts} listDisplayMode={listDisplayMode} paginationBase="/settings?tab=post-management&postTab=posts" />
+  return <PostListPanel route={route} title={t("tabs.posts")} emptyText={t("posts.emptyPosts")} posts={userPosts} listDisplayMode={listDisplayMode} paginationBase="/settings?tab=post-management&postTab=posts" />
 }
 
-function MyRepliesPanel({
+async function MyRepliesPanel({
   route,
   replies,
   postLinkDisplayMode,
@@ -93,10 +96,11 @@ function MyRepliesPanel({
   replies: SettingsPageData["replies"]
   postLinkDisplayMode: SettingsPageData["settings"]["postLinkDisplayMode"]
 }) {
+  const t = await getTranslations("member")
   if (!replies) {
     return (
       <Card>
-        <CardContent className="p-6 text-sm text-muted-foreground">暂时无法加载我的回复，请稍后刷新重试。</CardContent>
+        <CardContent className="p-6 text-sm text-muted-foreground">{t("posts.loadRepliesFailed")}</CardContent>
       </Card>
     )
   }
@@ -105,13 +109,13 @@ function MyRepliesPanel({
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle>我的回复</CardTitle>
-          <span className="text-sm text-muted-foreground" title={`共 ${formatNumber(replies.total)} 条记录`}>共 {formatCompactNumber(replies.total)} 条记录</span>
+          <CardTitle>{t("tabs.replies")}</CardTitle>
+          <span className="text-sm text-muted-foreground" title={t("posts.recordCount", { count: formatNumber(replies.total) })}>{t("posts.recordCount", { count: formatCompactNumber(replies.total) })}</span>
         </div>
       </CardHeader>
 
       <CardContent className="space-y-4">
-        <UserRecentRepliesList replies={replies.items} postLinkDisplayMode={postLinkDisplayMode} emptyText="当前还没有发表过回复。" />
+        <UserRecentRepliesList replies={replies.items} postLinkDisplayMode={postLinkDisplayMode} emptyText={t("posts.emptyReplies")} />
 
         {replies.total > 0 ? (
           <CursorPaginationBar
@@ -126,7 +130,7 @@ function MyRepliesPanel({
   )
 }
 
-function FavoritesPanel({
+async function FavoritesPanel({
   route,
   favoritePosts,
   listDisplayMode,
@@ -135,22 +139,23 @@ function FavoritesPanel({
   favoritePosts: SettingsPageData["favoritePosts"]
   listDisplayMode: SettingsPageData["settings"]["homeFeedPostListDisplayMode"]
 }) {
+  const t = await getTranslations("member")
   if (!favoritePosts) {
     return (
       <Card>
-        <CardContent className="p-6 text-sm text-muted-foreground">暂时无法加载收藏列表，请稍后刷新重试。</CardContent>
+        <CardContent className="p-6 text-sm text-muted-foreground">{t("posts.loadFavoritesFailed")}</CardContent>
       </Card>
     )
   }
 
-  return <PostListPanel route={route} title="我的收藏" emptyText="当前还没有收藏的帖子。" posts={favoritePosts} listDisplayMode={listDisplayMode} paginationBase="/settings?tab=post-management&postTab=favorites" />
+  return <PostListPanel route={route} title={t("tabs.favorites")} emptyText={t("posts.emptyFavorites")} posts={favoritePosts} listDisplayMode={listDisplayMode} paginationBase="/settings?tab=post-management&postTab=favorites" />
 }
 
 function CollectionsPanel({ favoriteCollections }: { favoriteCollections: SettingsPageData["favoriteCollections"] }) {
   return <FavoriteCollectionManager initialData={favoriteCollections} />
 }
 
-function MyLikesPanel({
+async function MyLikesPanel({
   route,
   likedPosts,
   listDisplayMode,
@@ -159,18 +164,19 @@ function MyLikesPanel({
   likedPosts: SettingsPageData["likedPosts"]
   listDisplayMode: SettingsPageData["settings"]["homeFeedPostListDisplayMode"]
 }) {
+  const t = await getTranslations("member")
   if (!likedPosts) {
     return (
       <Card>
-        <CardContent className="p-6 text-sm text-muted-foreground">暂时无法加载点赞列表，请稍后刷新重试。</CardContent>
+        <CardContent className="p-6 text-sm text-muted-foreground">{t("posts.loadLikesFailed")}</CardContent>
       </Card>
     )
   }
 
-  return <PostListPanel route={route} title="我的点赞" emptyText="当前还没有点赞过帖子。" posts={likedPosts} listDisplayMode={listDisplayMode} paginationBase="/settings?tab=post-management&postTab=likes" />
+  return <PostListPanel route={route} title={t("tabs.likes")} emptyText={t("posts.emptyLikes")} posts={likedPosts} listDisplayMode={listDisplayMode} paginationBase="/settings?tab=post-management&postTab=likes" />
 }
 
-function PostListPanel({
+async function PostListPanel({
   route,
   title,
   emptyText,
@@ -185,12 +191,13 @@ function PostListPanel({
   listDisplayMode: SettingsPageData["settings"]["homeFeedPostListDisplayMode"]
   paginationBase: string
 }) {
+  const t = await getTranslations("member")
   return (
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>{title}</CardTitle>
-          <span className="text-sm text-muted-foreground" title={`共 ${formatNumber(posts.total)} 条记录`}>共 {formatCompactNumber(posts.total)} 条记录</span>
+          <span className="text-sm text-muted-foreground" title={t("posts.recordCount", { count: formatNumber(posts.total) })}>{t("posts.recordCount", { count: formatCompactNumber(posts.total) })}</span>
         </div>
       </CardHeader>
 
@@ -211,7 +218,8 @@ function PostListPanel({
   )
 }
 
-function CursorPaginationBar({ hasPrevPage, hasNextPage, prevHref, nextHref }: { hasPrevPage: boolean; hasNextPage: boolean; prevHref: string; nextHref: string }) {
+async function CursorPaginationBar({ hasPrevPage, hasNextPage, prevHref, nextHref }: { hasPrevPage: boolean; hasNextPage: boolean; prevHref: string; nextHref: string }) {
+  const t = await getTranslations("member")
   return (
     <div className="flex items-center justify-end gap-2 pt-2">
       <Link
@@ -219,14 +227,14 @@ function CursorPaginationBar({ hasPrevPage, hasNextPage, prevHref, nextHref }: {
         aria-disabled={!hasPrevPage}
         className={hasPrevPage ? "rounded-full border border-border px-4 py-2 text-sm transition-colors hover:bg-accent/40" : "pointer-events-none rounded-full border border-border px-4 py-2 text-sm text-muted-foreground opacity-50"}
       >
-        上一页
+        {t("posts.prevPage")}
       </Link>
       <Link
         href={hasNextPage ? nextHref : "#"}
         aria-disabled={!hasNextPage}
         className={hasNextPage ? "rounded-full border border-border px-4 py-2 text-sm transition-colors hover:bg-accent/40" : "pointer-events-none rounded-full border border-border px-4 py-2 text-sm text-muted-foreground opacity-50"}
       >
-        下一页
+        {t("posts.nextPage")}
       </Link>
     </div>
   )

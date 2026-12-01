@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useMemo, useState } from "react"
+import { useTranslations } from "next-intl"
 import { Search, Trash2 } from "lucide-react"
 
 import { UserAvatar } from "@/components/user/user-avatar"
@@ -27,6 +28,7 @@ export function MessageConversationSidebar({
   onDeleteConversation,
   mobileHidden = false,
 }: MessageConversationSidebarProps) {
+  const t = useTranslations("account")
   const [keyword, setKeyword] = useState("")
 
   const filteredConversations = useMemo(() => {
@@ -52,23 +54,23 @@ export function MessageConversationSidebar({
       <div className="border-b border-border px-4 py-3.5 max-sm:px-4 max-sm:pt-4 max-sm:pb-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="mt-2 text-[22px] font-semibold">私信</h2>
+            <h2 className="mt-2 text-[22px] font-semibold">{t("messages.title")}</h2>
           </div>
-          <span className="rounded-full bg-secondary px-3 py-1 text-xs text-muted-foreground">{conversations.length} 个会话</span>
+          <span className="rounded-full bg-secondary px-3 py-1 text-xs text-muted-foreground">{t("messages.conversationCount", { count: conversations.length })}</span>
         </div>
         <div className="relative mt-4">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
-            placeholder="搜索会话"
+            placeholder={t("messages.search")}
             className="h-10 w-full rounded-full border border-border bg-background pl-10 pr-4 text-sm outline-hidden transition-colors placeholder:text-muted-foreground focus:border-foreground/20"
           />
         </div>
       </div>
 
       <div className="flex-1 space-y-2 overflow-y-auto p-2.5 max-sm:px-3 max-sm:pb-[calc(env(safe-area-inset-bottom)+12px)] max-sm:pt-3">
-        {filteredConversations.length === 0 ? <p className="px-3 py-8 text-sm text-muted-foreground">没有匹配的会话。</p> : null}
+        {filteredConversations.length === 0 ? <p className="px-3 py-8 text-sm text-muted-foreground">{t("messages.noConversationMatch")}</p> : null}
         {filteredConversations.map((conversation) => {
           const active = conversation.id === activeConversationId
           const hasUnread = conversation.unreadCount > 0
@@ -95,7 +97,7 @@ export function MessageConversationSidebar({
                   <Link
                     href={profileHref}
                     className="relative z-10 shrink-0 rounded-2xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                    aria-label={`查看 ${mainParticipant.displayName} 的主页`}
+                    aria-label={t("messages.viewProfile", { name: mainParticipant.displayName })}
                   >
                     <div className="relative shrink-0">
                       <UserAvatar name={mainParticipant.displayName} avatarPath={mainParticipant.avatarPath} size="md" />
@@ -128,7 +130,7 @@ export function MessageConversationSidebar({
                   onClick={() => onDeleteConversation(conversation.id)}
                   disabled={isDeleting}
                   className="mt-1 inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-border bg-background/80 text-muted-foreground opacity-0 transition hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60 group-hover:opacity-100"
-                  title="删除会话"
+                  title={t("messages.deleteConversation")}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>

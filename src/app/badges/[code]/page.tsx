@@ -2,6 +2,8 @@ import Link from "next/link"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import type { ReactNode } from "react"
+import { getLocale } from "next-intl/server"
+import { createTranslator } from "use-intl/core"
 
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 import { ForumPageShell } from "@/components/forum/forum-page-shell"
@@ -19,6 +21,9 @@ import { formatCompactPointValue } from "@/lib/formatters"
 import { getHomeSidebarHotTopics, resolveSidebarUser } from "@/lib/home-sidebar"
 import { getSiteSettings } from "@/lib/site-settings"
 import { getZones } from "@/lib/zones"
+import { getLocaleAlternates } from "@/lib/i18n/metadata"
+import profilePublicZhCN from "@/i18n/messages/profilePublic.zh-CN"
+import profilePublicEn from "@/i18n/messages/profilePublic.en"
 
 export const dynamic = "force-dynamic"
 
@@ -30,6 +35,9 @@ interface BadgeDetailPageProps {
 
 export async function generateMetadata(props: BadgeDetailPageProps): Promise<Metadata> {
   const { code } = await props.params
+  const locale = await getLocale()
+  const catalog = locale === "en" ? profilePublicEn : profilePublicZhCN
+  const t = createTranslator({ locale, messages: catalog, namespace: "profilePublic.badge" })
   const settingsPromise = getSiteSettings()
   const [settings, badges] = await Promise.all([
     settingsPromise,
@@ -39,21 +47,24 @@ export async function generateMetadata(props: BadgeDetailPageProps): Promise<Met
 
   if (!badge) {
     return {
-      title: `勋章不存在 - ${settings.siteName}`,
+      title: `${t("notFound")} - ${settings.siteName}`,
+      alternates: await getLocaleAlternates(`/badges/${code}`),
     }
   }
 
+  const localeAlternates = await getLocaleAlternates(`/badges/${badge.code}`)
   return {
     title: `${badge.name} - ${settings.siteName}`,
-    description: badge.description?.trim() || `查看 ${badge.name} 的领取条件、领取人数与佩戴信息。`,
-    alternates: {
-      canonical: `/badges/${badge.code}`,
-    },
+    description: badge.description?.trim() || t("metaDescription", { name: badge.name }),
+    alternates: localeAlternates,
   }
 }
 
 export default async function BadgeDetailPage(props: BadgeDetailPageProps) {
   const { code } = await props.params
+  const locale = await getLocale()
+  const catalog = locale === "en" ? profilePublicEn : profilePublicZhCN
+  const t = createTranslator({ locale, messages: catalog, namespace: "profilePublic.badge" })
   const settingsPromise = getSiteSettings()
   const currentUserPromise = getCurrentUser()
   const [settings, boards, zones, currentUser, announcements] = await Promise.all([
@@ -84,23 +95,23 @@ export default async function BadgeDetailPage(props: BadgeDetailPageProps) {
   const canDisplay = badge.display.canDisplay
   const isDisplayed = badge.display.isDisplayed
   const currentStatusLabel = alreadyGranted
-    ? "你已领取"
+    ? t("alreadyGranted")
     : eligibleNow
       ? badge.eligibility.purchaseRequired
         ? badge.eligibility.canAffordPurchase
-          ? `已达成，领取需支付 ${formatCompactPointValue(badge.eligibility.pointsCost)} ${settings.pointName}`
-          : `条件已达成，但当前 ${settings.pointName} 不足`
-        : "你当前已满足领取条件"
-      : "你当前还未满足领取条件"
+          ? t("purchaseCost", { cost: formatCompactPointValue(badge.eligibility.pointsCost), pointName: settings.pointName })
+          : t("insufficientPoints", { pointName: settings.pointName })
+        : t("eligibleNow")
+      : t("ineligible")
   const personalStatusSummary = !currentUser
-    ? "登录后查看"
+    ? t("loginView")
     : alreadyGranted
-      ? "已领取"
+      ? t("granted")
       : eligibleNow
-        ? "可领取"
-        : "未达成"
-  const effectSummary = badge.effects.length > 0 ? `${badge.effects.length} 项特效` : "无特效"
-  const visibilitySummary = `${badge.status ? "启用" : "停用"} · ${badge.isHidden ? "隐藏" : "公开"}`
+        ? t("eligible")
+        : t("unmet")
+  const effectSummary = badge.effects.length > 0 ? t("effects", { count: badge.effects.length }) : t("noEffects")
+  const visibilitySummary = `${badge.status ? t("enabled") : t("disabled")} · ${badge.isHidden ? t("hidden") : t("public")}`
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -119,7 +130,7 @@ export default async function BadgeDetailPage(props: BadgeDetailPageProps) {
                 <section className="rounded-xl border border-border bg-card px-5 py-6 shadow-xs sm:px-7 sm:py-8">
                   <div className="mx-auto max-w-3xl text-center">
                     <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
-                      Badge Detail
+                      {t("detail")}
                     </p>
                     <div
                       className="mx-auto mt-5 flex h-28 w-fit min-w-28 max-w-full items-center justify-center rounded-[32px] px-5 text-6xl sm:h-32 sm:min-w-32 sm:px-6"
@@ -138,25 +149,25 @@ export default async function BadgeDetailPage(props: BadgeDetailPageProps) {
                     </div>
                     <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
                       <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">
-                        {badge.category || "社区成就"}
+                        {badge.category || t("communityAchievement")}
                       </span>
                       <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">
-                        编号 {badge.code}
+                        {t("code", { code: badge.code })}
                       </span>
                     </div>
                     <h1 className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">
                       {badge.name}
                     </h1>
                     <p className="mt-4 text-sm leading-7 text-muted-foreground sm:text-base">
-                      {badge.description?.trim() || "这枚勋章用于展示你的成长、经历或社区身份。"}
+                      {badge.description?.trim() || t("defaultDescription")}
                     </p>
                     <div className="mt-6 grid gap-3 text-left sm:grid-cols-3">
-                      <BadgeStatCard label="领取人数" value={`${badge.grantedUserCount ?? 0} 人`} />
-                      <BadgeStatCard label="领取成本" value={badge.pointsCost > 0 ? `${formatCompactPointValue(badge.pointsCost)} ${settings.pointName}` : "免费领取"} />
+                      <BadgeStatCard label={t("grantCount")} value={t("grantCountValue", { count: badge.grantedUserCount ?? 0 })} />
+                      <BadgeStatCard label={t("grantCost")} value={badge.pointsCost > 0 ? `${formatCompactPointValue(badge.pointsCost)} ${settings.pointName}` : t("free")} />
                       <BadgeStatCard
-                        label="领取条件"
+                        label={t("grantRequirement")}
                         value={badgeRules.length === 0 ? (
-                          <p>登录即可领取，无额外门槛。</p>
+                          <p>{t("loginRequirement")}</p>
                         ) : (
                           <div className="space-y-1">
                             {badgeRules.map((rule) => (
@@ -169,62 +180,62 @@ export default async function BadgeDetailPage(props: BadgeDetailPageProps) {
                     </div>
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                       <DetailHoverChip
-                        label="勋章状态"
+                        label={t("status")}
                         value={visibilitySummary}
                         tooltip={(
                           <div className="space-y-2">
-                            <p className="text-sm font-semibold">勋章状态</p>
+                            <p className="text-sm font-semibold">{t("status")}</p>
                             <p className="text-[12px] leading-5">
-                              当前这枚勋章{badge.status ? "处于启用状态，可正常领取与展示。" : "当前未启用，前台不会按正常路径发放。"}
+                              {badge.status ? t("statusEnabled") : t("statusDisabled")}
                             </p>
                             <p className="text-[12px] leading-5">
-                              {badge.isHidden ? "它被标记为隐藏勋章，通常不会在常规公开列表中强调展示。" : "它属于公开勋章，会正常出现在勋章相关页面与展示位。"}
+                              {badge.isHidden ? t("statusHidden") : t("statusPublic")}
                             </p>
                           </div>
                         )}
                       />
                       <DetailHoverChip
-                        label="我的状态"
+                        label={t("myStatus")}
                         value={personalStatusSummary}
                         tooltip={(
                           <div className="space-y-2">
-                            <p className="text-sm font-semibold">我的状态</p>
+                            <p className="text-sm font-semibold">{t("myStatus")}</p>
                             {currentUser ? (
                               <>
                                 <p className="text-[12px] leading-5">{currentStatusLabel}</p>
                                 <p className="text-[12px] leading-5">
                                   {canDisplay
                                     ? isDisplayed
-                                      ? `当前已佩戴，顺序第 ${badge.display.displayOrder || 1} 位。`
-                                      : "已具备佩戴资格，但当前未佩戴。"
-                                    : "当前还不能佩戴这枚勋章。"}
+                                      ? t("displayCurrent", { order: badge.display.displayOrder || 1 })
+                                      : t("displayEligible")
+                                    : t("displayUnavailable")}
                                 </p>
                               </>
                             ) : (
-                              <p className="text-[12px] leading-5">登录后可查看自己是否已领取、是否已达成，以及是否已佩戴。</p>
+                              <p className="text-[12px] leading-5">{t("loginStatusHint")}</p>
                             )}
                           </div>
                         )}
                       />
                       <DetailHoverChip
-                        label="勋章特效"
+                        label={t("effect")}
                         value={effectSummary}
                         tooltip={(
                           <div className="space-y-2">
-                            <p className="text-sm font-semibold">勋章特效</p>
+                            <p className="text-sm font-semibold">{t("effect")}</p>
                             {badge.effects.length > 0 ? (
                               <div className="space-y-1.5">
                                 {badge.effects.map((effect) => (
                                   <div key={effect.id} className="text-[12px] leading-5">
                                     <div className="font-medium text-background">{effect.name}</div>
                                     <div className="text-background/75">
-                                      {effect.description?.trim() || "该勋章挂载了一个可用的站内特效规则。"}
+                                      {effect.description?.trim() || t("effectFallback")}
                                     </div>
                                   </div>
                                 ))}
                               </div>
                             ) : (
-                              <p className="text-[12px] leading-5">这枚勋章当前没有附加特效。</p>
+                              <p className="text-[12px] leading-5">{t("noEffect")}</p>
                             )}
                           </div>
                         )}
@@ -234,7 +245,7 @@ export default async function BadgeDetailPage(props: BadgeDetailPageProps) {
                     <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                       <Link href="/settings?tab=badges">
                         <Button variant="outline" className="rounded-full px-5">
-                          前往勋章中心
+                          {t("badgeCenter")}
                         </Button>
                       </Link>
                       {currentUser ? (
@@ -244,7 +255,7 @@ export default async function BadgeDetailPage(props: BadgeDetailPageProps) {
                       ) : (
                         <Link href={buildLoginHrefWithRedirect(`/badges/${badge.code}`)}>
                           <Button className="rounded-full px-5">
-                            登录后查看我的状态
+                            {t("loginStatus")}
                           </Button>
                         </Link>
                       )}
