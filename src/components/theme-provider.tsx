@@ -94,6 +94,8 @@ export function ThemeProvider({
       disableTransitionOnChange
       enableColorScheme
       enableSystem
+      // ThemeRuntimeSync applies the theme before clearing the root-init mask.
+      scriptProps={{ type: "application/json" }}
       storageKey={THEME_STORAGE_KEY}
       themes={["light", "dark", "system"]}
     >

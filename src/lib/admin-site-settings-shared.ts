@@ -21,7 +21,7 @@ export function expireSiteSettingsCacheImmediately() {
 }
 
 export function finalizeSiteSettingsUpdate(result: SiteSettingsSectionUpdateResult) {
-  revalidateSiteSettingsCache()
+  expireSiteSettingsCacheImmediately()
   revalidatePath("/", "layout")
   return result
 }
