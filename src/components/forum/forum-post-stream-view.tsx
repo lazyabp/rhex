@@ -39,8 +39,8 @@ export function ForumPostStreamView({
   const shouldShowLatestContentHeader = Boolean(sortLinks) || shouldShowPinnedDivider
 
   return (
-    <div className="nodeloc-post-stream overflow-hidden rounded-xl border border-border/80 bg-background shadow-sm">
-      <div className={cn(!isGalleryMode && "lg:pl-4")}>
+    <div className="nodeloc-post-stream overflow-hidden bg-background shadow-sm">
+      <div className={cn(!isGalleryMode && "overflow-hidden")}>
         {displayPinnedPosts.map((post, index) => (
           <ForumPostListItem
             key={post.id}
@@ -52,7 +52,7 @@ export function ForumPostStreamView({
           />
         ))}
         {shouldShowLatestContentHeader ? (
-          <div className="mb-2 mt-4 flex flex-wrap items-center gap-3 px-3 text-xs text-muted-foreground">
+          <div className="mb-2 mt-4 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
             <span className="rounded-full border border-border bg-background px-2.5 py-1 font-medium">最新内容</span>
             <div className="h-px min-w-10 flex-1 bg-border" />
             {sortLinks ? <ForumPostSortToggle {...sortLinks} /> : null}

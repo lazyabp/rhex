@@ -64,7 +64,7 @@ export function CollapsibleInfoCard({
   return (
     <>
       {showTopBar ? (
-        <div className="border-b py-2 lg:px-4 lg:py-3">
+        <div className="border-b py-2 lg:py-3">
           <div className="flex items-center justify-between gap-1 lg:gap-2">
             <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:gap-2">
               {visiblePills.map((pill) => (

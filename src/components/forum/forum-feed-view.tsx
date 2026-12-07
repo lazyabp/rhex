@@ -26,7 +26,7 @@ export function ForumFeedView({ items, listDisplayMode, postLinkDisplayMode = "S
   const galleryItems = isGalleryMode ? items : normalItems
 
   return (
-    <div className={cn(!isGalleryMode && "lg:pl-2")}>
+    <div className={cn(!isGalleryMode && "lg:pl-0")}>
       {displayPinnedItems.map((item) => (
         <ForumPostListItem
           key={item.id}

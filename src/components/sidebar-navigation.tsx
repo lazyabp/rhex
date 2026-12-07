@@ -108,7 +108,7 @@ export function SidebarNavigation({
 
       <aside
         className={cn(
-          "forum-page-sidebar-inner sticky h-[calc(100vh-3.5rem)] overflow-hidden py-1 pr-4",
+          "forum-page-sidebar-inner sticky h-[calc(100vh-3.5rem)] overflow-hidden py-1",
           stickyTopClass,
           isDocked && "forum-page-sidebar-docked-inner",
         )}

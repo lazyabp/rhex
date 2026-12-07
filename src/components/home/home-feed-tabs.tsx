@@ -11,7 +11,7 @@ export function HomeFeedTabs({
   tabs: ResolvedHomeFeedTab[]
 }) {
   return (
-    <div className="flex flex-nowrap items-center justify-start gap-1 overflow-x-auto border-b py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:gap-2 lg:px-4 lg:py-3">
+    <div className="flex flex-nowrap items-center justify-start gap-1 overflow-x-auto border-b py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:gap-2 lg:py-3">
       {tabs.map((tab) => {
         const Icon = tab.kind === "builtin"
           ? tab.key === "latest"

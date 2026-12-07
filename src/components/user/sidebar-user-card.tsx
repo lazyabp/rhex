@@ -260,7 +260,7 @@ function CalendarPendingStatusIcon({
   )
 }
 
-export function SidebarUserCard({ user, createPostHref = "/write", siteName = "知识型兴趣社区", siteDescription = "把时间浪费在你真正热爱的事情上。这里更适合持续浏览、慢慢讨论、围绕兴趣沉淀长期内容。", siteLogoPath, siteIconPath }: { user: SidebarUserCardData | null; createPostHref?: string; siteName?: string; siteDescription?: string; siteLogoPath: string; siteIconPath?: string | null }) {
+export function SidebarUserCard({ user, createPostHref = "/write", siteName = "知识型兴趣社区", siteDescription = "把时间浪费在你真正热爱的事情上。这里更适合持续浏览、慢慢讨论、围绕兴趣沉淀长期内容。", siteLogoPath, siteIconPath }: { user: SidebarUserCardData | null; createPostHref?: string; siteName?: string; siteDescription?: string; siteLogoPath?: string | null; siteIconPath?: string | null }) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -409,7 +409,7 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
               </div>
             ) : (              
               <div className="relative h-10 w-10 overflow-hidden rounded-xl border border-border bg-background">
-                <Image src={siteLogoPath} alt={`${siteName} Logo`} fill sizes="40px" unoptimized className="object-contain p-1.5" />
+                <Image src={`${siteLogoPath}`} alt={`${siteName} Logo`} fill sizes="40px" unoptimized className="object-contain p-1.5" />
               </div>
             )}
             <div>
