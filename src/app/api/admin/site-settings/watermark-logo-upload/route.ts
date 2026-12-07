@@ -57,7 +57,7 @@ export const POST = createAdminRouteHandler(async ({ request, adminUser }) => {
     },
   })
 
-  if (!isAllowedUploadMimeType(preparedFile.detectedMime, WATERMARK_LOGO_EXTENSIONS)) {
+  if (!isAllowedUploadMimeType(preparedFile.originalMimeType, WATERMARK_LOGO_EXTENSIONS)) {
     apiError(400, `仅支持上传 ${WATERMARK_LOGO_EXTENSIONS.join(" / ")} 格式的水印图片`)
   }
 

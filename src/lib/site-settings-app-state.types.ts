@@ -17,6 +17,9 @@ export type { PasswordStrength }
 export type { EmailBusinessSwitchSettings } from "@/lib/email-business-switches"
 
 export const SITE_SETTINGS_STATE_KEY = "__siteSettings"
+export const DEFAULT_UPLOAD_IMAGE_MAX_WIDTH_PX = 1280
+export const DEFAULT_UPLOAD_IMAGE_MAX_HEIGHT_PX = 900
+export const MAX_UPLOAD_IMAGE_DIMENSION_PX = 16384
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value)
@@ -52,6 +55,13 @@ export function writeSiteSettingsState(
 
 export function normalizeNonNegativeInteger(value: unknown, fallback: number) {
   return parseNonNegativeSafeInteger(value) ?? fallback
+}
+
+export function normalizeUploadImageDimension(value: unknown, fallback: number) {
+  return Math.min(
+    MAX_UPLOAD_IMAGE_DIMENSION_PX,
+    Math.max(1, normalizeNonNegativeInteger(value, fallback)),
+  )
 }
 
 export function normalizeFileExtensionList(value: unknown, fallback: string[]) {
@@ -141,6 +151,11 @@ export interface MarkdownImageUploadSettings {
 
 export interface UploadObjectStorageSettings {
   forcePathStyle: boolean
+}
+
+export interface UploadImageProcessingSettings {
+  maxWidthPx: number
+  maxHeightPx: number
 }
 
 export interface ImageWatermarkSettings {

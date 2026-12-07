@@ -296,6 +296,8 @@ export default async function AdminSettingsPage(
                   : ["jpg", "jpeg", "png", "gif", "webp"],
               uploadMaxFileSizeMb: siteSettings!.uploadMaxFileSizeMb,
               uploadAvatarMaxFileSizeMb: siteSettings!.uploadAvatarMaxFileSizeMb,
+              uploadImageMaxWidthPx: siteSettings!.uploadImageMaxWidthPx,
+              uploadImageMaxHeightPx: siteSettings!.uploadImageMaxHeightPx,
               markdownImageUploadEnabled: Boolean(siteSettings!.markdownImageUploadEnabled),
               imageWatermarkEnabled: Boolean(siteSettings!.imageWatermarkEnabled),
               imageWatermarkTextEnabled: Boolean(siteSettings!.imageWatermarkTextEnabled),

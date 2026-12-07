@@ -22,6 +22,8 @@ export interface SiteSettingsUploadData {
   uploadAllowedImageTypes: string[]
   uploadMaxFileSizeMb: number
   uploadAvatarMaxFileSizeMb: number
+  uploadImageMaxWidthPx: number
+  uploadImageMaxHeightPx: number
   markdownImageUploadEnabled: boolean
   imageWatermarkEnabled: boolean
   imageWatermarkTextEnabled: boolean

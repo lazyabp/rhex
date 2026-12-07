@@ -20,6 +20,7 @@ import {
 import type { AddonUploadActor } from "@/addons-host/upload-types"
 import { resolveWatermarkLogoBuffer } from "@/lib/watermark-logo.server"
 import { resolveS3UploadBody } from "@/lib/s3-upload-body"
+import { convertImageToWebp } from "@/lib/upload-image-processing"
 
 export interface SavedUploadFile {
   fileName: string
@@ -35,6 +36,7 @@ export interface PreparedUploadFile {
   buffer: Buffer | null
   fileHash: string
   detectedMime: string
+  originalMimeType: string
   fileSize: number
 }
 
@@ -81,6 +83,8 @@ type ImageWatermarkConfig = Pick<
 type WatermarkUploadSettings = ImageWatermarkConfig & Pick<
   UploadSettings,
   "uploadLocalPath"
+  | "uploadImageMaxWidthPx"
+  | "uploadImageMaxHeightPx"
 >
 
 const IMAGE_MIME_TYPES = new Set([
@@ -254,7 +258,7 @@ async function computeFileHash(file: File) {
 /**
  * 单次读取整文件，复用同一块 Buffer 完成哈希计算、类型检测和后续写盘。
  */
-function prepareImageBuffer(buffer: Buffer): PreparedUploadFile {
+function prepareImageBuffer(buffer: Buffer, originalMimeType?: string): PreparedUploadFile {
   const detectedMime = detectMimeTypeFromBytes(buffer.subarray(0, 12)) ?? detectSvgMimeType(buffer)
 
   if (!detectedMime || !IMAGE_MIME_TYPES.has(detectedMime)) {
@@ -265,6 +269,7 @@ function prepareImageBuffer(buffer: Buffer): PreparedUploadFile {
     buffer,
     fileHash: createHash("sha256").update(buffer).digest("hex"),
     detectedMime,
+    originalMimeType: originalMimeType ?? detectedMime,
     fileSize: buffer.byteLength,
   }
 }
@@ -295,20 +300,32 @@ export async function prepareUploadedFile(
     preparedFile,
     folder: options?.folder || "avatars",
     normalizeTransformedFile: ({ buffer: transformedBuffer }) => (
-      prepareImageBuffer(Buffer.from(transformedBuffer))
+      prepareImageBuffer(Buffer.from(transformedBuffer), detectedMime)
     ),
   })
 
+  if (!transformedFile.buffer) {
+    throw new Error("图片处理结果缺少文件内容")
+  }
+
+  const imageSettings = options?.settings ?? await getServerSiteSettings()
+  const webpBuffer = await convertImageToWebp(
+    Buffer.from(transformedFile.buffer),
+    imageSettings.uploadImageMaxWidthPx,
+    imageSettings.uploadImageMaxHeightPx,
+  )
+  const optimizedFile = prepareImageBuffer(webpBuffer, detectedMime)
+
   if (
     options?.maxFileSizeBytes
-    && transformedFile.fileSize > options.maxFileSizeBytes
+    && optimizedFile.fileSize > options.maxFileSizeBytes
   ) {
     throw new Error("图片处理后的文件大小超过站点上传限制")
   }
 
   return {
-    ...transformedFile,
-    buffer: transformedFile.buffer ? Buffer.from(transformedFile.buffer) : null,
+    ...optimizedFile,
+    buffer: Buffer.from(webpBuffer),
   }
 }
 
@@ -370,6 +387,7 @@ export async function prepareBinaryUploadedFile(
     buffer: null,
     fileHash: await computeFileHash(file),
     detectedMime: resolveGenericMimeType(file),
+    originalMimeType: resolveGenericMimeType(file),
     fileSize: file.size,
   }
 }

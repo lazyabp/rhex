@@ -1,7 +1,7 @@
 import { updateSiteSettingsRecord } from "@/db/site-settings-write-queries"
 import { apiError, readOptionalStringField, type JsonObject } from "@/lib/api-route"
 import { finalizeSiteSettingsUpdate, type SiteSettingsRecord } from "@/lib/admin-site-settings-shared"
-import { mergeAttachmentFeatureSettings, mergeImageWatermarkSettings, mergeMarkdownImageUploadSettings, mergeUploadObjectStorageSettings, resolveAttachmentFeatureSettings, resolveImageWatermarkSettings, resolveMarkdownImageUploadSettings, resolveUploadObjectStorageSettings, type ImageWatermarkPosition } from "@/lib/site-settings-app-state"
+import { mergeAttachmentFeatureSettings, mergeImageWatermarkSettings, mergeMarkdownImageUploadSettings, mergeUploadImageProcessingSettings, mergeUploadObjectStorageSettings, normalizeUploadImageDimension, resolveAttachmentFeatureSettings, resolveImageWatermarkSettings, resolveMarkdownImageUploadSettings, resolveUploadImageProcessingSettings, resolveUploadObjectStorageSettings, type ImageWatermarkPosition } from "@/lib/site-settings-app-state"
 import { normalizeNonNegativeInteger, normalizePositiveInteger } from "@/lib/shared/normalizers"
 import { mergeUploadStorageSensitiveConfig, resolveUploadStorageSensitiveConfig } from "@/lib/site-settings-sensitive-state"
 import { normalizeUploadLocalPath } from "@/lib/upload-path"
@@ -61,6 +61,15 @@ export async function updateUploadSiteSettingsSection(existing: SiteSettingsReco
     appStateJson: existing.appStateJson,
     forcePathStyleFallback: true,
   })
+  const existingUploadImageProcessingSettings = resolveUploadImageProcessingSettings({
+    appStateJson: existing.appStateJson,
+  })
+  const uploadImageMaxWidthPx = body.uploadImageMaxWidthPx === undefined
+    ? existingUploadImageProcessingSettings.maxWidthPx
+    : normalizeUploadImageDimension(body.uploadImageMaxWidthPx, existingUploadImageProcessingSettings.maxWidthPx)
+  const uploadImageMaxHeightPx = body.uploadImageMaxHeightPx === undefined
+    ? existingUploadImageProcessingSettings.maxHeightPx
+    : normalizeUploadImageDimension(body.uploadImageMaxHeightPx, existingUploadImageProcessingSettings.maxHeightPx)
   const markdownImageUploadEnabled = body.markdownImageUploadEnabled === undefined
     ? existingMarkdownImageUploadSettings.enabled
     : Boolean(body.markdownImageUploadEnabled)
@@ -190,7 +199,11 @@ export async function updateUploadSiteSettingsSection(existing: SiteSettingsReco
     allowedExtensions: attachmentAllowedExtensions,
     maxFileSizeMb: attachmentMaxFileSizeMb,
   })
-  const appStateJson = mergeUploadObjectStorageSettings(appStateWithAttachmentFeature, {
+  const appStateWithImageProcessing = mergeUploadImageProcessingSettings(appStateWithAttachmentFeature, {
+    maxWidthPx: uploadImageMaxWidthPx,
+    maxHeightPx: uploadImageMaxHeightPx,
+  })
+  const appStateJson = mergeUploadObjectStorageSettings(appStateWithImageProcessing, {
     forcePathStyle: uploadS3ForcePathStyle,
   })
   const currentSensitiveStateJson = ("sensitiveStateJson" in existing ? existing.sensitiveStateJson : null) ?? null

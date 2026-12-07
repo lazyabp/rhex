@@ -4,8 +4,11 @@ import {
   normalizeHexColor,
   normalizeImageWatermarkPosition,
   normalizeNonNegativeInteger,
+  normalizeUploadImageDimension,
   readSiteSettingsState,
   writeSiteSettingsState,
+  DEFAULT_UPLOAD_IMAGE_MAX_HEIGHT_PX,
+  DEFAULT_UPLOAD_IMAGE_MAX_WIDTH_PX,
 } from "@/lib/site-settings-app-state.types"
 import { normalizeMessagePromptAudioPath } from "@/lib/message-prompt-audio"
 import {
@@ -22,6 +25,7 @@ import type {
   ImageWatermarkSettings,
   MessageMediaSettings,
   MarkdownImageUploadSettings,
+  UploadImageProcessingSettings,
   UploadObjectStorageSettings,
 } from "@/lib/site-settings-app-state.types"
 
@@ -476,6 +480,47 @@ export function mergeUploadObjectStorageSettings(
     ...siteSettingsState,
     uploadObjectStorage: {
       forcePathStyle: input.forcePathStyle,
+    },
+  })
+}
+
+export function resolveUploadImageProcessingSettings(options: {
+  appStateJson?: string | null
+} = {}): UploadImageProcessingSettings {
+  const siteSettingsState = readSiteSettingsState(options.appStateJson)
+  const uploadImageProcessing = isRecord(siteSettingsState.uploadImageProcessing)
+    ? siteSettingsState.uploadImageProcessing
+    : {}
+
+  return {
+    maxWidthPx: normalizeUploadImageDimension(
+      uploadImageProcessing.maxWidthPx,
+      DEFAULT_UPLOAD_IMAGE_MAX_WIDTH_PX,
+    ),
+    maxHeightPx: normalizeUploadImageDimension(
+      uploadImageProcessing.maxHeightPx,
+      DEFAULT_UPLOAD_IMAGE_MAX_HEIGHT_PX,
+    ),
+  }
+}
+
+export function mergeUploadImageProcessingSettings(
+  appStateJson: string | null | undefined,
+  input: UploadImageProcessingSettings,
+) {
+  const siteSettingsState = readSiteSettingsState(appStateJson)
+
+  return writeSiteSettingsState(appStateJson, {
+    ...siteSettingsState,
+    uploadImageProcessing: {
+      maxWidthPx: normalizeUploadImageDimension(
+        input.maxWidthPx,
+        DEFAULT_UPLOAD_IMAGE_MAX_WIDTH_PX,
+      ),
+      maxHeightPx: normalizeUploadImageDimension(
+        input.maxHeightPx,
+        DEFAULT_UPLOAD_IMAGE_MAX_HEIGHT_PX,
+      ),
     },
   })
 }

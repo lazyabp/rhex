@@ -52,7 +52,7 @@ export const POST = createAdminRouteHandler(async ({ request, adminUser }) => {
     },
   })
 
-  if (!isAllowedUploadMimeType(preparedFile.detectedMime, ALLOWED_SITE_ICON_EXTENSIONS)) {
+  if (!isAllowedUploadMimeType(preparedFile.originalMimeType, ALLOWED_SITE_ICON_EXTENSIONS)) {
     apiError(400, `仅支持上传 ${ALLOWED_SITE_ICON_EXTENSIONS.join(" / ")} 格式的站点图标`)
   }
 

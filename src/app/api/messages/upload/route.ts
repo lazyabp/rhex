@@ -79,7 +79,7 @@ export const POST = createUserRouteHandler<MessageUploadResponse>(async ({ reque
           },
         })
 
-        if (!isAllowedUploadMimeType(preparedFile.detectedMime, allowedImageExtensions)) {
+        if (!isAllowedUploadMimeType(preparedFile.originalMimeType, allowedImageExtensions)) {
           apiError(400, `仅支持上传 ${allowedImageExtensions.join(" / ")} 格式的图片`)
         }
 

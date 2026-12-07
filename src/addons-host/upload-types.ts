@@ -9,6 +9,7 @@ export interface AddonUploadPreparedFile {
   buffer: Uint8Array | null
   fileHash: string
   detectedMime: string
+  originalMimeType: string
   fileSize: number
 }
 

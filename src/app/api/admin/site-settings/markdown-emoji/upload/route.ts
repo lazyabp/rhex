@@ -70,7 +70,7 @@ export const POST = createAdminRouteHandler(async ({ request, adminUser }) => {
       },
     })
 
-    if (!isAllowedUploadMimeType(preparedFile.detectedMime, MARKDOWN_EMOJI_UPLOAD_IMAGE_EXTENSIONS)) {
+    if (!isAllowedUploadMimeType(preparedFile.originalMimeType, MARKDOWN_EMOJI_UPLOAD_IMAGE_EXTENSIONS)) {
       apiError(400, `仅支持上传 ${MARKDOWN_EMOJI_UPLOAD_IMAGE_EXTENSIONS.join(" / ")} 格式的表情`)
     }
 

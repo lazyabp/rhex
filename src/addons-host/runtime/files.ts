@@ -191,7 +191,7 @@ export async function saveAddonFile(
     maxFileSizeBytes: maxSizeMb * 1024 * 1024,
     settings,
   })
-  ensureAllowedExtension(file.name, preparedFile.detectedMime, allowedExtensions)
+  ensureAllowedExtension(file.name, preparedFile.originalMimeType, allowedExtensions)
 
   if (userId) {
     const existing = await findExistingUpload(userId, bucketType, preparedFile.fileHash)

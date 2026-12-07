@@ -43,6 +43,8 @@ interface AdminUploadSettingsFormProps {
     uploadAllowedImageTypes: string[]
     uploadMaxFileSizeMb: number
     uploadAvatarMaxFileSizeMb: number
+    uploadImageMaxWidthPx: number
+    uploadImageMaxHeightPx: number
     markdownImageUploadEnabled: boolean
     imageWatermarkEnabled: boolean
     imageWatermarkTextEnabled: boolean
@@ -170,6 +172,8 @@ export function AdminUploadSettingsForm({
   const [uploadAllowedImageTypes, setUploadAllowedImageTypes] = useState(normalizedUploadAllowedImageTypes.join(", "))
   const [uploadMaxFileSizeMb, setUploadMaxFileSizeMb] = useState(String(initialSettings.uploadMaxFileSizeMb))
   const [uploadAvatarMaxFileSizeMb, setUploadAvatarMaxFileSizeMb] = useState(String(initialSettings.uploadAvatarMaxFileSizeMb))
+  const [uploadImageMaxWidthPx, setUploadImageMaxWidthPx] = useState(String(initialSettings.uploadImageMaxWidthPx))
+  const [uploadImageMaxHeightPx, setUploadImageMaxHeightPx] = useState(String(initialSettings.uploadImageMaxHeightPx))
   const [markdownImageUploadEnabled, setMarkdownImageUploadEnabled] = useState(initialSettings.markdownImageUploadEnabled)
   const [imageWatermarkEnabled, setImageWatermarkEnabled] = useState(Boolean(initialSettings.imageWatermarkEnabled))
   const [imageWatermarkTextEnabled, setImageWatermarkTextEnabled] = useState(Boolean(initialSettings.imageWatermarkTextEnabled))
@@ -284,6 +288,8 @@ export function AdminUploadSettingsForm({
             uploadAllowedImageTypes,
             uploadMaxFileSizeMb: Number(uploadMaxFileSizeMb),
             uploadAvatarMaxFileSizeMb: Number(uploadAvatarMaxFileSizeMb),
+            uploadImageMaxWidthPx: Number(uploadImageMaxWidthPx),
+            uploadImageMaxHeightPx: Number(uploadImageMaxHeightPx),
             markdownImageUploadEnabled,
             imageWatermarkEnabled,
             imageWatermarkTextEnabled,
@@ -353,11 +359,16 @@ export function AdminUploadSettingsForm({
               <SettingsInputField label="允许图片格式" value={uploadAllowedImageTypes} onChange={setUploadAllowedImageTypes} placeholder="如 jpg, jpeg, png, gif, webp" />
               <SettingsInputField label="通用图片大小上限（MB）" type="number" value={uploadMaxFileSizeMb} onChange={setUploadMaxFileSizeMb} />
               <SettingsInputField label="头像大小上限（MB）" type="number" value={uploadAvatarMaxFileSizeMb} onChange={setUploadAvatarMaxFileSizeMb} />
+              <SettingsInputField label="图片最大宽度（px）" type="number" value={uploadImageMaxWidthPx} onChange={setUploadImageMaxWidthPx} min={1} max={16384} step={1} required />
+              <SettingsInputField label="图片最大高度（px）" type="number" value={uploadImageMaxHeightPx} onChange={setUploadImageMaxHeightPx} min={1} max={16384} step={1} required />
             </div>
             <p className="text-xs leading-6 text-muted-foreground">
               {useRemoteStorage
                 ? `对象存储模式下会直接上传到 S3 兼容接口；图片最终访问地址优先使用“资源访问基础 URL”，未填写时会尝试用 endpoint 自动拼接。${initialSettings.uploadS3CredentialsConfigured ? "当前已保存对象存储密钥，留空提交将继续沿用。" : "当前尚未保存对象存储密钥。"}`
                 : "本地存储模式下，文件会写入站点服务器的本地上传目录；资源访问基础 URL 留空时默认使用 /uploads。"}
+            </p>
+            <p className="text-xs leading-6 text-muted-foreground">
+              上传图片会按最大宽高等比缩小，并统一转存为 WebP；尺寸未超限的图片不会被放大。
             </p>
           </div>
         ) : null}
