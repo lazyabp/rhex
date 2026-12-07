@@ -47,7 +47,7 @@ export default async function FunsPage() {
           zones={zones}
           boards={boards}
           main={(
-            <main className="pb-12 py-1 mt-5">
+            <main className="pb-12 py-1 mt-4">
               <div className="space-y-4">
                 <AddonSlotRenderer slot="funs.content.before" />
                 <AddonSurfaceRenderer surface="funs.content" props={{ boards, settings }}>

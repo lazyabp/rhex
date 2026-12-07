@@ -77,7 +77,7 @@ export default async function TagPage(props: PageProps<"/tags/[slug]">) {
           zones={zones}
           boards={boards}
           main={(
-            <main className="pb-12 py-1 mt-5">
+            <main className="pb-12 py-1 mt-4">
             <div className="space-y-6">
               <AddonSlotRenderer slot="tag.page.before" />
               <AddonSurfaceRenderer surface="tag.page" props={{ posts, settings, tag }}>

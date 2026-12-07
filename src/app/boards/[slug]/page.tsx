@@ -210,7 +210,7 @@ export default async function BoardPage(props: PageProps<"/boards/[slug]">) {
           boards={boards}
           activeBoardSlug={board.slug}
           main={(
-            <main className="pb-12 py-1 mt-5">
+            <main className="pb-12 py-1 mt-4">
             <div className="space-y-3">
               <AddonSlotRenderer slot="board.hero.before" />
               <AddonSurfaceRenderer surface="board.hero" props={{ board, isFollowingBoard, settings }}>
