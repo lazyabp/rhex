@@ -167,6 +167,7 @@ export function AdminUploadSettingsForm({
   const [uploadOssEndpoint, setUploadOssEndpoint] = useState(initialSettings.uploadOssEndpoint ?? "")
   const [uploadS3AccessKeyId, setUploadS3AccessKeyId] = useState("")
   const [uploadS3SecretAccessKey, setUploadS3SecretAccessKey] = useState("")
+  const [uploadS3CredentialsConfigured, setUploadS3CredentialsConfigured] = useState(initialSettings.uploadS3CredentialsConfigured)
   const [uploadS3ForcePathStyle, setUploadS3ForcePathStyle] = useState(initialSettings.uploadS3ForcePathStyle)
   const [uploadRequireLogin, setUploadRequireLogin] = useState(initialSettings.uploadRequireLogin)
   const [uploadAllowedImageTypes, setUploadAllowedImageTypes] = useState(normalizedUploadAllowedImageTypes.join(", "))
@@ -274,7 +275,9 @@ export function AdminUploadSettingsForm({
         event.preventDefault()
         setFeedback("")
         startTransition(async () => {
-          const result = await saveAdminSiteSettings({
+          const result = await saveAdminSiteSettings<{
+            uploadS3CredentialsConfigured?: boolean
+          }>({
             uploadProvider,
             uploadLocalPath,
             uploadBaseUrl,
@@ -319,6 +322,9 @@ export function AdminUploadSettingsForm({
           })
           setFeedback(result.message)
           if (result.ok) {
+            if (typeof result.data?.uploadS3CredentialsConfigured === "boolean") {
+              setUploadS3CredentialsConfigured(result.data.uploadS3CredentialsConfigured)
+            }
             router.refresh()
           }
         })
@@ -347,12 +353,19 @@ export function AdminUploadSettingsForm({
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               <SettingsSelectField label="存储策略" value={uploadProvider} onChange={(value) => setUploadProvider(value as UploadProvider)} options={[{ value: "local", label: "本地存储" }, { value: "s3", label: "S3 兼容对象存储" }]} />
               <SettingsInputField label="本地上传目录" value={uploadLocalPath} onChange={setUploadLocalPath} placeholder="如 uploads" />
-              <SettingsInputField label="资源访问基础 URL" value={uploadBaseUrl} onChange={setUploadBaseUrl} placeholder={useRemoteStorage ? "如 https://cdn.example.com 或 https://pub-xxx.r2.dev" : "留空则自动使用 /uploads"} />
+              <SettingsInputField label="资源访问基础 URL" value={uploadBaseUrl} onChange={setUploadBaseUrl} placeholder={useRemoteStorage ? "如 http://localhost:9000/<bucket> 或 CDN 根地址" : "留空则自动使用 /uploads"} />
               {useRemoteStorage ? <SettingsInputField label="Bucket" value={uploadOssBucket} onChange={setUploadOssBucket} placeholder="如 my-bucket" /> : null}
-              {useRemoteStorage ? <SettingsInputField label="Region" value={uploadOssRegion} onChange={setUploadOssRegion} placeholder="R2 可填 auto" /> : null}
+              {useRemoteStorage ? <SettingsInputField label="Region（可选）" value={uploadOssRegion} onChange={setUploadOssRegion} placeholder="MinIO 可留空（默认 us-east-1），R2 填 auto" /> : null}
               {useRemoteStorage ? <SettingsInputField label="Endpoint" value={uploadOssEndpoint} onChange={setUploadOssEndpoint} placeholder="如 https://<accountid>.r2.cloudflarestorage.com" /> : null}
-              {useRemoteStorage ? <SettingsInputField label="Access Key ID" value={uploadS3AccessKeyId} onChange={setUploadS3AccessKeyId} placeholder={initialSettings.uploadS3CredentialsConfigured ? "留空则保持当前 Access Key ID" : "填写对象存储 Access Key ID"} /> : null}
-              {useRemoteStorage ? <SettingsInputField label="Secret Access Key" type="password" value={uploadS3SecretAccessKey} onChange={setUploadS3SecretAccessKey} placeholder={initialSettings.uploadS3CredentialsConfigured ? "留空则保持当前 Secret Access Key" : "填写对象存储 Secret Access Key"} /> : null}
+              {useRemoteStorage ? (
+                <p className="text-sm text-muted-foreground md:col-span-2 xl:col-span-3" role="status">
+                  {uploadS3CredentialsConfigured
+                    ? "S3 密钥已安全保存。输入框保持空白是正常的；留空提交会继续使用现有密钥。"
+                    : "尚未保存 S3 密钥。请填写 Access Key ID 和 Secret Access Key 后保存。"}
+                </p>
+              ) : null}
+              {useRemoteStorage ? <SettingsInputField label="Access Key ID" value={uploadS3AccessKeyId} onChange={setUploadS3AccessKeyId} placeholder={uploadS3CredentialsConfigured ? "留空则保持当前 Access Key ID" : "填写对象存储 Access Key ID"} /> : null}
+              {useRemoteStorage ? <SettingsInputField label="Secret Access Key" type="password" value={uploadS3SecretAccessKey} onChange={setUploadS3SecretAccessKey} placeholder={uploadS3CredentialsConfigured ? "留空则保持当前 Secret Access Key" : "填写对象存储 Secret Access Key"} /> : null}
               {useRemoteStorage ? <SettingsToggleField label="强制 Path-Style" checked={uploadS3ForcePathStyle} onChange={setUploadS3ForcePathStyle} description="R2、MinIO 等自定义 endpoint 通常建议开启；若使用原生 AWS S3 虚拟主机风格，可关闭。" /> : null}
               <SettingsToggleField label="必须登录后上传" checked={uploadRequireLogin} onChange={setUploadRequireLogin} description="关闭后游客也能调用上传接口，但当前上传记录仍依赖用户归属，通常建议保持开启。" />
               <SettingsToggleField label="Markdown 图片上传" checked={markdownImageUploadEnabled} onChange={setMarkdownImageUploadEnabled} description="关闭后，Markdown 编辑器中的图片按钮会改为手动插入远程图片 URL，不再触发本地图片上传。" />
@@ -364,7 +377,7 @@ export function AdminUploadSettingsForm({
             </div>
             <p className="text-xs leading-6 text-muted-foreground">
               {useRemoteStorage
-                ? `对象存储模式下会直接上传到 S3 兼容接口；图片最终访问地址优先使用“资源访问基础 URL”，未填写时会尝试用 endpoint 自动拼接。${initialSettings.uploadS3CredentialsConfigured ? "当前已保存对象存储密钥，留空提交将继续沿用。" : "当前尚未保存对象存储密钥。"}`
+                ? "对象存储模式下会直接上传到 S3 兼容接口；图片最终访问地址优先使用“资源访问基础 URL”，未填写时会尝试用 endpoint 自动拼接。"
                 : "本地存储模式下，文件会写入站点服务器的本地上传目录；资源访问基础 URL 留空时默认使用 /uploads。"}
             </p>
             <p className="text-xs leading-6 text-muted-foreground">

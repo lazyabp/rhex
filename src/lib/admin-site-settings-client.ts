@@ -72,9 +72,9 @@ function isUploadMarkdownEmojiFilesData(value: unknown): value is UploadMarkdown
   )
 }
 
-export async function saveAdminSiteSettings(payload: Record<string, unknown>) {
+export async function saveAdminSiteSettings<TData = void>(payload: Record<string, unknown>) {
   try {
-    const result = await adminPost("/api/admin/site-settings", payload, {
+    const result = await adminPost<TData>("/api/admin/site-settings", payload, {
       defaultSuccessMessage: "保存成功",
       defaultErrorMessage: "保存失败",
     })
@@ -82,6 +82,7 @@ export async function saveAdminSiteSettings(payload: Record<string, unknown>) {
     return {
       ok: true,
       message: result.message,
+      data: result.data,
     }
   } catch (error) {
     return {

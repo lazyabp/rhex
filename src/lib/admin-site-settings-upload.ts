@@ -215,8 +215,8 @@ export async function updateUploadSiteSettingsSection(existing: SiteSettingsReco
     ? (uploadS3SecretAccessKey || existingUploadSensitiveConfig.secretAccessKey)
     : null
 
-  if (uploadProvider === "s3" && (!uploadOssBucket || !uploadOssRegion || !uploadOssEndpoint || !nextUploadS3AccessKeyId || !nextUploadS3SecretAccessKey)) {
-    apiError(400, "对象存储模式下必须完整填写 Bucket、Region、Endpoint、Access Key ID 和 Secret Access Key")
+  if (uploadProvider === "s3" && (!uploadOssBucket || !uploadOssEndpoint || !nextUploadS3AccessKeyId || !nextUploadS3SecretAccessKey)) {
+    apiError(400, "对象存储模式下必须完整填写 Bucket、Endpoint、Access Key ID 和 Secret Access Key")
   }
 
   const sensitiveStateJson = mergeUploadStorageSensitiveConfig(currentSensitiveStateJson, {
@@ -238,9 +238,17 @@ export async function updateUploadSiteSettingsSection(existing: SiteSettingsReco
     appStateJson,
     sensitiveStateJson,
   })
+  const savedUploadCredentials = resolveUploadStorageSensitiveConfig(settings.sensitiveStateJson)
+  const uploadS3CredentialsConfigured = Boolean(
+    savedUploadCredentials.accessKeyId && savedUploadCredentials.secretAccessKey,
+  )
+
+  if (uploadProvider === "s3" && !uploadS3CredentialsConfigured) {
+    apiError(500, "对象存储密钥保存失败，请重新填写并保存")
+  }
 
   return finalizeSiteSettingsUpdate({
-    settings,
+    settings: { uploadS3CredentialsConfigured },
     message: "上传设置已保存",
   })
 }

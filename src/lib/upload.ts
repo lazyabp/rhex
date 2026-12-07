@@ -20,6 +20,7 @@ import {
 import type { AddonUploadActor } from "@/addons-host/upload-types"
 import { resolveWatermarkLogoBuffer } from "@/lib/watermark-logo.server"
 import { resolveS3UploadBody } from "@/lib/s3-upload-body"
+import { resolveS3Region } from "@/lib/s3-region"
 import { convertImageToWebp } from "@/lib/upload-image-processing"
 
 export interface SavedUploadFile {
@@ -425,8 +426,8 @@ function resolveS3PublicUrl(settings: UploadSettings, objectKey: string) {
 }
 
 function validateOssSettings(settings: UploadSettings) {
-  if (!settings.uploadOssBucket || !settings.uploadOssRegion || !settings.uploadOssEndpoint) {
-    throw new Error("对象存储配置不完整，请先在后台上传设置中填写 Bucket、Region 和 Endpoint")
+  if (!settings.uploadOssBucket || !settings.uploadOssEndpoint) {
+    throw new Error("对象存储配置不完整，请先在后台上传设置中填写 Bucket 和 Endpoint")
   }
 
   if (!settings.uploadS3AccessKeyId || !settings.uploadS3SecretAccessKey) {
@@ -438,7 +439,7 @@ function createS3Client(settings: UploadSettings) {
   validateOssSettings(settings)
 
   return new S3Client({
-    region: settings.uploadOssRegion ?? "auto",
+    region: resolveS3Region(settings.uploadOssRegion),
     endpoint: settings.uploadOssEndpoint ?? undefined,
     forcePathStyle: settings.uploadS3ForcePathStyle,
     credentials: {
