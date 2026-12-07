@@ -86,6 +86,7 @@ function mapCollectionPostToForumItem(item: FavoriteCollectionDetailProps["initi
     id: item.post.id,
     slug: item.post.slug,
     title: item.post.title,
+    coverImage: item.post.coverImage,
     type: item.post.type,
     typeLabel: item.post.typeLabel,
     pinScope: item.post.pinScope,

@@ -1,6 +1,8 @@
 "use client"
 
 import Link from "next/link"
+import { useState } from "react"
+import { ImageOff } from "lucide-react"
 
 import { LevelIcon } from "@/components/level-icon"
 import { PostListLink } from "@/components/post/post-list-link"
@@ -18,14 +20,51 @@ import { UserAvatar } from "@/components/user/user-avatar"
 import { UserProfilePreviewCardTrigger } from "@/components/user/user-profile-preview-card-trigger"
 import { UserStatusBadge } from "@/components/user/user-status-badge"
 import { formatCompactNumber, formatNumber } from "@/lib/formatters"
+import { buildGalleryThumbnailUrl } from "@/lib/gallery-thumbnail"
 import { cn } from "@/lib/utils"
 import { getPostCommentPath, getPostPath } from "@/lib/post-links"
+
+function PostListCoverThumbnail({ href, src, title }: { href: string; src: string; title: string }) {
+  const [fallbackToOriginal, setFallbackToOriginal] = useState(false)
+  const [hasLoadError, setHasLoadError] = useState(false)
+  const thumbnailSrc = fallbackToOriginal ? src : buildGalleryThumbnailUrl(src, 384)
+
+  return (
+    <PostListLink href={href} visitedPath={href} dimWhenRead className="ml-1 block h-16 w-24 shrink-0 overflow-hidden rounded-md border border-border bg-secondary/40 sm:h-20 sm:w-28">
+      {hasLoadError ? (
+        <span role="img" aria-label={`${title}封面无法加载`} className="flex h-full w-full items-center justify-center text-muted-foreground">
+          <ImageOff aria-hidden="true" className="h-4 w-4" />
+        </span>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={thumbnailSrc}
+          src={thumbnailSrc}
+          alt={title}
+          title={title}
+          className="h-full w-full object-cover"
+          loading="lazy"
+          decoding="async"
+          onError={() => {
+            if (!fallbackToOriginal && thumbnailSrc !== src) {
+              setFallbackToOriginal(true)
+              return
+            }
+
+            setHasLoadError(true)
+          }}
+        />
+      )}
+    </PostListLink>
+  )
+}
 
 interface ForumPostListItemProps {
   item: {
     id: string
     slug: string
     title: string
+    coverImage?: string | null
     typeLabel: string
     type?: string
     status?: string
@@ -205,6 +244,9 @@ export function ForumPostListItem({
           ) : null}
         </div>
       </div>
+      {item.coverImage?.trim() ? (
+        <PostListCoverThumbnail href={postPath} src={item.coverImage.trim()} title={item.title} />
+      ) : null}
     </div>
   )
 }
