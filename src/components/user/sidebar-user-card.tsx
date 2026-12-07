@@ -260,7 +260,7 @@ function CalendarPendingStatusIcon({
   )
 }
 
-export function SidebarUserCard({ user, createPostHref = "/write", siteName = "知识型兴趣社区", siteDescription = "把时间浪费在你真正热爱的事情上。这里更适合持续浏览、慢慢讨论、围绕兴趣沉淀长期内容。", siteLogoPath, siteIconPath }: { user: SidebarUserCardData | null; createPostHref?: string; siteName?: string; siteDescription?: string; siteLogoPath?: string | null; siteIconPath?: string | null }) {
+export function SidebarUserCard({ user, createPostHref = "/write", siteName = "知识型兴趣社区", siteDescription = "把时间浪费在你真正热爱的事情上。这里更适合持续浏览、慢慢讨论、围绕兴趣沉淀长期内容。", siteLogoPath, siteIconPath }: { user: SidebarUserCardData | null; createPostHref?: string; siteName?: string; siteDescription?: string; siteLogoPath: string; siteIconPath?: string | null }) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -403,13 +403,13 @@ export function SidebarUserCard({ user, createPostHref = "/write", siteName = "�
       <div className="mobile-sidebar-section overflow-hidden rounded-xl border border-border bg-card shadow-xs shadow-black/5 dark:shadow-black/30">
         <div className="sidebar-user-card-header p-4">
           <div className="flex items-center gap-3">
-            {siteLogoPath ? (
+            {siteIconPath ? (
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl">
+                <Image src={resolveSiteIconPath(siteIconPath)} alt={`${siteName} Logo`} width={18} height={18} className="h-10 w-10" />
+              </div>
+            ) : (              
               <div className="relative h-10 w-10 overflow-hidden rounded-xl border border-border bg-background">
                 <Image src={siteLogoPath} alt={`${siteName} Logo`} fill sizes="40px" unoptimized className="object-contain p-1.5" />
-              </div>
-            ) : (
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl">
-                <Image src={resolveSiteIconPath(siteIconPath)} alt="" width={18} height={18} className="h-10 w-10" />
               </div>
             )}
             <div>

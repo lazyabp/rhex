@@ -13,18 +13,18 @@ import { getSiteSettings } from "@/lib/site-settings"
 import { getZones } from "@/lib/zones"
 import { AddonSlotRenderer, AddonSurfaceRenderer } from "@/addons-host"
 
-function SiteLogoMark({ logoPath, iconPath }: { logoPath?: string | null; iconPath?: string | null }) {
+function SiteLogoMark({ siteName, logoPath, iconPath }: { siteName: string; logoPath?: string | null; iconPath?: string | null}) {
   if (logoPath) {
     return (
       <div className="flex h-8 shrink-0 items-center">
         <Image
           src={logoPath}
-          alt="站点 Logo"
+          alt={siteName}
           width={160}
           height={32}
           sizes="160px"
           unoptimized
-          className="h-8 w-auto max-w-none"
+          className="w-auto max-w-none"
         />
       </div>
     )
@@ -56,7 +56,7 @@ export async function SiteHeader() {
             <div className="-mr-6 hidden h-14 items-center lg:col-span-2 lg:flex">
               <AddonSlotRenderer slot="layout.header.left" props={{ settings }} />
               <Link href="/" className="flex items-center gap-2 text-xl leading-none">
-                <SiteLogoMark logoPath={settings.siteLogoPath} iconPath={settings.siteIconPath} />
+                <SiteLogoMark logoPath={settings.siteLogoPath} iconPath={settings.siteIconPath} siteName={settings.siteName} />
                 {settings.siteLogoText && settings.siteLogoText.trim() !== "" ? (
                   <div className="hidden font-bold tracking-tight sm:inline-block">{settings.siteLogoText}</div>
                 ) : null}
@@ -66,7 +66,7 @@ export async function SiteHeader() {
             <div className="flex h-14 items-center justify-between gap-3 lg:col-span-10">
               <div className="flex items-center gap-2 lg:hidden">
                 <Link href="/" className="flex items-center gap-2 text-base font-bold leading-none">
-                  <SiteLogoMark logoPath={settings.siteLogoPath} iconPath={settings.siteIconPath} />
+                  <SiteLogoMark logoPath={settings.siteLogoPath} iconPath={settings.siteIconPath} siteName={settings.siteName} />
                   <span className="sr-only">{settings.siteLogoText}</span>
                 </Link>
                 <Suspense fallback={null}>
