@@ -340,7 +340,7 @@ export async function HomeFeedPage({
   }
 
   const feedPanel = (
-    <div className="nodeloc-feed-panel overflow-hidden rounded-xl border border-border/80 bg-background shadow-sm">
+    <div className="nodeloc-feed-panel overflow-hidden rounded-xl bg-background shadow-sm">
       <HomeFeedTabs currentKey={currentTabKey} tabs={homeFeedTabs} />
 
       {currentAddonTab ? (

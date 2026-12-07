@@ -166,7 +166,7 @@ export function SidebarNavigation({
                         <span className="forum-page-sidebar-item-label">{zone.name}</span>
                       </Link>
                       {zoneBoards.length > 0 ? (
-                        <div className="forum-page-sidebar-tree-children mt-1 border-l border-border/70">
+                        <div className="forum-page-sidebar-tree-children mt-1">
                           {zoneBoards.map((board) => {
                             const boardActive = activeBoardSlug === board.slug
                             return (

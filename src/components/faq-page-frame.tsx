@@ -30,7 +30,7 @@ export function FaqPageFrame({ currentPath, children }: FaqPageFrameProps) {
         <>
           <AddonSlotRenderer slot="faq.tabs.before" />
           <AddonSurfaceRenderer surface="faq.tabs" props={{ currentPath }}>
-            <div className="pb-1">
+            <div className="pb-1 lg:pt-4">
               <div className="overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                 <div className="inline-flex min-w-max gap-2 rounded-xl border border-border bg-card p-2 shadow-xs md:flex md:min-w-0 md:flex-wrap">
                   {FAQ_TABS.map((tab) => (
