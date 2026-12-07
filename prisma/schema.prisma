@@ -489,6 +489,7 @@ model User {
   bio                              String?
   signature                        String?
   gender                           String?
+  isVirtual                        Boolean                        @default(false)
   role                             UserRole                       @default(USER)
   status                           UserStatus                     @default(ACTIVE)
   statusExpiresAt                  DateTime?                      @db.Timestamptz(3)
@@ -611,6 +612,7 @@ model User {
 
   @@index([role])
   @@index([status])
+  @@index([isVirtual, status])
   @@index([status, statusExpiresAt])
   @@index([createdAt])
   @@index([inviterId])

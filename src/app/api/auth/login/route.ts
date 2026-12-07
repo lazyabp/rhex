@@ -114,6 +114,9 @@ export const POST = createRouteHandler(async ({ request }) => {
       if (!user) {
         apiError(401, "手机号或验证码错误")
       }
+      if (user.isVirtual) {
+        apiError(403, "系统虚拟账号不支持登录")
+      }
 
       const effectiveStatus = resolveEffectiveUserStatus(user)
 
@@ -220,6 +223,9 @@ export const POST = createRouteHandler(async ({ request }) => {
 
     if (!user) {
       apiError(401, "邮箱/用户名/手机号或密码错误")
+    }
+    if (user.isVirtual) {
+      apiError(403, "系统虚拟账号不支持登录")
     }
 
     const effectiveStatus = resolveEffectiveUserStatus(user)

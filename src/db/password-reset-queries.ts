@@ -25,6 +25,7 @@ export function findUserByPhone(phone: string) {
     select: {
       id: true,
       username: true,
+      isVirtual: true,
       email: true,
       phone: true,
       phoneVerifiedAt: true,

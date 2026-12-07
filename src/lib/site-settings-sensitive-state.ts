@@ -42,6 +42,10 @@ export interface UploadStorageSensitiveConfig {
   secretAccessKey: string | null
 }
 
+export interface OpenApiSensitiveConfig {
+  apiKeyHash: string | null
+}
+
 export interface SmsSensitiveConfig {
   aliyunAccessKeyId: string | null
   aliyunAccessKeySecret: string | null
@@ -90,6 +94,15 @@ export function resolveUploadStorageSensitiveConfig(sensitiveStateJson?: string 
   return {
     accessKeyId: normalizeNullableString(uploadStorageConfig.accessKeyId),
     secretAccessKey: normalizeNullableString(uploadStorageConfig.secretAccessKey),
+  }
+}
+
+export function resolveOpenApiSensitiveConfig(sensitiveStateJson?: string | null): OpenApiSensitiveConfig {
+  const state = readSensitiveSiteSettingsState(sensitiveStateJson)
+  const openApiConfig = isRecord(state.openApiConfig) ? state.openApiConfig : {}
+
+  return {
+    apiKeyHash: normalizeNullableString(openApiConfig.apiKeyHash),
   }
 }
 
@@ -159,6 +172,23 @@ export function mergeUploadStorageSensitiveConfig(
     uploadStorageConfig: {
       accessKeyId: normalizeNullableString(input.accessKeyId),
       secretAccessKey: normalizeNullableString(input.secretAccessKey),
+    },
+  }
+
+  return JSON.stringify(root)
+}
+
+export function mergeOpenApiSensitiveConfig(
+  sensitiveStateJson: string | null | undefined,
+  input: OpenApiSensitiveConfig,
+) {
+  const root = parseSensitiveStateRoot(sensitiveStateJson)
+  const state = readSensitiveSiteSettingsState(sensitiveStateJson)
+
+  root[SITE_SETTINGS_SENSITIVE_KEY] = {
+    ...state,
+    openApiConfig: {
+      apiKeyHash: normalizeNullableString(input.apiKeyHash),
     },
   }
 

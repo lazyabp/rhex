@@ -10,6 +10,7 @@ export const currentUserRecordSelect = {
   username: true,
   nickname: true,
   avatarPath: true,
+  isVirtual: true,
   role: true,
   status: true,
   statusExpiresAt: true,

@@ -98,6 +98,7 @@ export function findUserLoginCandidate(login: string, client?: DbClient) {
       id: true,
       username: true,
       passwordHash: true,
+      isVirtual: true,
       status: true,
       statusExpiresAt: true,
       lastLoginIp: true,

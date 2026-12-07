@@ -121,6 +121,10 @@ const adminSettingsSectionDetails: Record<
       { key: "attachment", label: "附件配置" },
     ],
   },
+  "open-api": {
+    label: "开放 API",
+    subTabs: [],
+  },
 }
 
 const legacySectionAliases: Partial<Record<AdminSettingsSectionKey, { section: keyof typeof adminSettingsSectionDetails; subTab?: string }>> = {

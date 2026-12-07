@@ -41,6 +41,7 @@ Rhex 是一套面向正式部署和长期维护的论坛/社区底座。项目�
 - 红包帖、聚宝盆、打赏、礼物、热度权重
 - 帖子可见等级/VIP 限制、登录解锁、回复解锁、积分购买解锁
 - 附件上传、附件购买、附件回复解锁、外链附件
+- 通过开放 API 使用全站密钥发布帖子，并将帖子随机分配给虚拟发布账号
 - RSS 输出
 
 ### Markdown 与富内容
@@ -279,6 +280,122 @@ pnpm run dev
 | `pnpm run prisma:push` | 同步数据库结构 |
 | `pnpm run prisma:seed` | 执行种子脚本 |
 | `pnpm run lint` | 运行 ESLint |
+
+## 开放 API：发布帖子
+
+开放发帖 API 用于从外部程序、自动化任务或其他网站向 Rhex 发布帖子。接口不要求论坛登录，只校验后台生成的全站 API 密钥。帖子作者由系统从虚拟发布账号池中随机选择。
+
+### 1. 配置 API 密钥与发布账号
+
+使用有站点设置管理权限的后台账号进入：
+
+**后台 → 站点设置 → 组件 → 开放 API**
+
+- 选择“生成密钥”创建全站密钥。密钥只在生成时显示一次，请立即复制并保存到调用端的密钥管理系统中。
+- 数据库只保存密钥的 SHA-256 哈希，不保存明文密钥。
+- “重新生成密钥”会立即使旧密钥失效；“撤销密钥”会关闭开放 API，直到再次生成密钥。
+- 管理页面可一次生成 50 或 100 个虚拟发布账号。账号会带有 `User.isVirtual = true` 标记，个人资料也会标明其为系统虚拟账号。
+- 如果活跃虚拟账号少于 5 个，发帖接口会自动补充账号池至至少 50 个，再随机选择作者。
+- 虚拟账号不能通过密码或手机验证码登录。
+
+更新版本后，请先按项目部署流程运行 `pnpm run setup`，确保数据库结构已同步并生成 Prisma Client，再启动服务。该功能依赖 `User.isVirtual` 数据库字段。
+
+### 2. 请求地址与 multipart 字段
+
+```text
+POST /api/open/v1/posts
+Content-Type: multipart/form-data
+X-Open-Api-Key: <后台生成的全站密钥>
+```
+
+请求字段：
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `post` | JSON 字符串 | 是 | 帖子内容及发帖选项；必须包含 `title`、`content`、`boardSlug` |
+| `attachments` | 文件，可重复 | 否 | 帖子附件，最多 10 个；文件扩展名、大小和上传权限遵循站点设置 |
+| `cover` | 图片文件 | 否 | 封面图片文件；不能与 `post.coverPath` 同时提供 |
+
+`post` 对象常用字段：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `title` | string | 帖子标题，长度限制遵循站点设置 |
+| `content` | string | Markdown 正文，长度限制遵循站点设置 |
+| `boardSlug` | string | 目标节点的 slug；虚拟作者仍需满足节点发帖权限 |
+| `postType` | string | 帖子类型：`NORMAL`、`BOUNTY`、`POLL`、`LOTTERY` 或 `AUCTION`；默认 `NORMAL` |
+| `coverPath` | string | 封面图片 URL 或站内路径；远程图片会尝试本地化 |
+| `isAnonymous` | boolean | 是否匿名展示 |
+| `minViewLevel` | number | 最低浏览等级 |
+| `minViewVipLevel` | number | 最低浏览 VIP 等级 |
+| `loginUnlockContent` | string | 登录后解锁的内容 |
+| `replyUnlockContent` | string | 回复后解锁的内容；可配合 `replyThreshold` |
+| `purchaseUnlockContent` | string | 积分购买解锁的内容；可配合 `purchasePrice` |
+| `bountyPoints` | number | 悬赏帖悬赏积分，`postType` 为 `BOUNTY` 时使用 |
+| `pollOptions` | string[] | 投票帖选项，`postType` 为 `POLL` 时使用 |
+| `auctionConfig` | object | 拍卖帖配置，`postType` 为 `AUCTION` 时使用 |
+| `lotteryConfig` | object | 抽奖帖配置，`postType` 为 `LOTTERY` 时使用 |
+
+不同帖子类型的专属字段会继续经过普通发帖校验；例如投票帖需要 2–8 个选项，悬赏帖需要有效的 `bountyPoints`，拍卖帖和抽奖帖需要相应配置。帖子仍会执行节点权限、内容安全、审核和插件 Hook 等现有流程。
+
+### 3. cURL 示例
+
+```bash
+curl --request POST 'https://forum.example/api/open/v1/posts' \
+  --header 'X-Open-Api-Key: <API_KEY>' \
+  --form 'post={"title":"欢迎使用开放 API","content":"这是一篇通过接口发布的帖子。","boardSlug":"general","postType":"NORMAL"}' \
+  --form 'attachments=@./attachment.pdf' \
+  --form 'cover=@./cover.jpg'
+```
+
+不上传附件或封面时，可省略对应的 `--form` 参数。上传多个附件时重复传入 `attachments`：
+
+```bash
+curl --request POST 'https://forum.example/api/open/v1/posts' \
+  --header 'X-Open-Api-Key: <API_KEY>' \
+  --form 'post={"title":"多个附件示例","content":"帖子正文内容","boardSlug":"general"}' \
+  --form 'attachments=@./first.pdf' \
+  --form 'attachments=@./second.zip'
+```
+
+`curl` 会自动生成 multipart 的 `Content-Type` 和 boundary；不要手动设置 `Content-Type: multipart/form-data`。
+
+### 4. 图片本地化与上传限制
+
+- 正文及隐藏内容中的远程 Markdown 图片会尝试下载后存入本站；`post.coverPath` 中的远程封面也会尝试本地化。
+- 远程图片仅允许 HTTP(S)，每篇帖子最多处理 20 张远程图片；下载使用安全出网检查，并遵守站点上传格式、大小、WebP、图片水印和存储配置。
+- 正文图片下载失败时会移除图片标记并保留 alt 文本；没有 alt 文本时会留下简短提示。远程封面下载失败时会忽略封面。处理后的帖子仍须满足站点正常的发帖校验，例如正文长度和节点权限。
+- 单次最多上传 10 个附件，请求大小上限为 200 MB。附件上传还需满足站点的附件开关、文件扩展名、大小和发布账号上传等级设置。
+
+### 5. 成功响应与常见错误
+
+成功响应使用统一 API 包装格式，`data` 包含帖子 ID、slug、状态和随机分配的作者：
+
+```json
+{
+  "code": 0,
+  "message": "发布成功",
+  "data": {
+    "id": "帖子 ID",
+    "slug": "帖子 slug",
+    "status": "NORMAL",
+    "author": {
+      "id": 123,
+      "username": "virtual_...",
+      "nickname": "虚拟作者-...",
+      "isVirtual": true
+    }
+  }
+}
+```
+
+悬赏帖和投票帖可能进入待审核状态，响应消息会显示“帖子已提交审核”。常见错误包括：
+
+- `401`：缺少或无效的 `X-Open-Api-Key`。
+- `503`：尚未配置 API 密钥，或当前没有可用虚拟发布账号。
+- `400`：帖子字段或帖子类型配置不符合要求。
+- `403`：虚拟作者没有节点发帖权限，或不满足附件上传权限。
+- `413`：请求或文件超过大小限制；`415`：请求不是 `multipart/form-data`。
 
 ## 后台模块概览
 

@@ -63,6 +63,7 @@ export type AdminSettingsSectionKey =
   | "vip"
   | "upload"
   | "oauth"
+  | "open-api"
 
 export type AdminVerificationSubTabKey = "types" | "reviews"
 
@@ -126,6 +127,7 @@ export const adminSettingsSections: AdminSettingsSectionKey[] = [
   "vip",
   "upload",
   "oauth",
+  "open-api",
 ]
 
 export const sectionsRequiringSiteSettings = new Set<AdminSettingsSectionKey>([
@@ -206,6 +208,7 @@ export const adminSettingsGroups = [
     sections: [
       { key: "upload", label: "上传" },
       { key: "oauth", label: "OAuth" },
+      { key: "open-api", label: "开放 API" },
     ],
   },
 ] as const satisfies ReadonlyArray<{
@@ -242,6 +245,7 @@ const adminSettingsSectionsByTier: Record<AdminManagementTier, ReadonlySet<Admin
     "redeem-codes",
     "vip",
     "oauth",
+    "open-api",
   ]),
   SUPER_MODERATOR: new Set([]),
   MODERATOR: new Set([]),
@@ -265,6 +269,7 @@ const adminSettingsSectionPermissions: Record<AdminSettingsSectionKey, AdminPerm
   vip: "admin.operations.manage",
   upload: "admin.operations.manage",
   oauth: "admin.operations.manage",
+  "open-api": "admin.siteSettings.manage",
 }
 
 export const adminNavigation: AdminNavigationItem[] = [

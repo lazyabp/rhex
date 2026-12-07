@@ -1,0 +1,110 @@
+"use client"
+
+import { useState } from "react"
+
+import { Button } from "@/components/ui/button"
+
+interface OpenApiOverview {
+  apiKeyConfigured: boolean
+  virtualPublisherCount: number
+}
+
+interface ApiResponse<T> {
+  code: number
+  message?: string
+  data?: T
+}
+
+async function readApiResponse<T>(response: Response) {
+  const result = await response.json() as ApiResponse<T>
+  if (!response.ok || result.code !== 0 || typeof result.data === "undefined") {
+    throw new Error(result.message || "请求失败")
+  }
+  return { ...result, data: result.data }
+}
+
+export function AdminOpenApiSettingsPanel({ initialOverview }: { initialOverview: OpenApiOverview }) {
+  const [overview, setOverview] = useState<OpenApiOverview>(initialOverview)
+  const [generatedKey, setGeneratedKey] = useState("")
+  const [message, setMessage] = useState("")
+  const [errorMessage, setErrorMessage] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  async function submit(action: string, count?: number) {
+    setBusy(true)
+    setErrorMessage("")
+    setMessage("")
+
+    try {
+      const response = await fetch("/api/admin/open-api-settings", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action, ...(count ? { count } : {}) }),
+      })
+      const result = await readApiResponse<OpenApiOverview & { apiKey?: string; createdCount?: number }>(response)
+      setOverview(result.data)
+      setGeneratedKey(result.data?.apiKey ?? "")
+      setMessage(result.message ?? "操作成功")
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "操作失败")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-2xl border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-semibold">密钥鉴权</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          发布接口不要求论坛登录，只校验请求头 <code>X-Open-Api-Key</code>。密钥只在生成时显示一次，数据库仅保存哈希。
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <span className="text-sm">
+            状态：
+            <strong className="ml-1">{overview.apiKeyConfigured ? "已配置" : "未配置"}</strong>
+          </span>
+          <Button type="button" disabled={busy} onClick={() => void submit("rotate-key")}>
+            {overview.apiKeyConfigured ? "重新生成密钥" : "生成密钥"}
+          </Button>
+          {overview.apiKeyConfigured ? (
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("revoke-key")}>
+              撤销密钥
+            </Button>
+          ) : null}
+        </div>
+        {generatedKey ? (
+          <div className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
+            <p className="text-sm font-medium">请立即复制并妥善保存，此密钥离开此页面后无法再次查看。</p>
+            <code className="mt-2 block break-all select-all text-sm">{generatedKey}</code>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="rounded-2xl border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-semibold">虚拟发布账号池</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          当前可用账号：{overview.virtualPublisherCount}。批量账号带有数据库 <code>isVirtual</code> 标识，作者只会从该账号池随机选择。账号资料明确标记为系统虚拟账号。
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("generate-publishers", 50)}>
+            生成 50 个账号
+          </Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("generate-publishers", 100)}>
+            生成 100 个账号
+          </Button>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-semibold">接口请求格式</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          使用 <code>POST /api/open/v1/posts</code>，请求类型为 <code>multipart/form-data</code>；字段 <code>post</code> 放帖子 JSON，字段 <code>attachments</code> 可重复上传附件。正文中的远程 Markdown 图片和封面会尝试本地化，下载失败的图片会移除但不阻止发帖。
+        </p>
+      </section>
+
+      {message ? <p role="status" className="text-sm text-emerald-600">{message}</p> : null}
+      {errorMessage ? <p role="alert" className="text-sm text-destructive">{errorMessage}</p> : null}
+    </div>
+  )
+}

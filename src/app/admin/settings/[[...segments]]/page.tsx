@@ -11,6 +11,7 @@ import { AdminMarkdownEmojiSettingsForm } from "@/components/admin/admin-markdow
 import { AdminMessageSettingsForm } from "@/components/admin/admin-message-settings-form"
 import { AdminModuleSearch } from "@/components/admin/admin-module-search"
 import { AdminOAuthSettingsPage } from "@/components/admin/admin-oauth-settings-page"
+import { AdminOpenApiSettingsPanel } from "@/components/admin/admin-open-api-settings-panel"
 import { AdminSettingsWorkspace } from "@/components/admin/admin-settings-workspace"
 import { AdminShell } from "@/components/admin/admin-shell"
 import { AdminUploadSettingsForm } from "@/components/admin/admin-upload-settings-form"
@@ -21,6 +22,7 @@ import { getInviteCodeList } from "@/lib/invite-codes"
 import { getLevelDefinitions } from "@/lib/level-system"
 import { getAdminOAuthClientPageData } from "@/lib/oauth-server"
 import { getAdminPaymentApplicationPageData } from "@/lib/payment-applications"
+import { getOpenApiSettingsOverview } from "@/lib/open-api-admin"
 import { getRedeemCodeList } from "@/lib/redeem-codes"
 import { readSearchParam } from "@/lib/search-params"
 import {
@@ -109,6 +111,7 @@ export default async function AdminSettingsPage(
     levelDefinitions,
     oauthClients,
     paymentApplications,
+    openApiOverview,
   ] = await Promise.all([
     sectionsRequiringSiteSettings.has(resolved.section)
       ? getServerSiteSettings()
@@ -151,6 +154,9 @@ export default async function AdminSettingsPage(
           orderPageSize: readSearchParam(searchParams?.orderPageSize),
         })
       : Promise.resolve<Awaited<ReturnType<typeof getAdminPaymentApplicationPageData>> | null>(null),
+    resolved.section === "open-api"
+      ? getOpenApiSettingsOverview()
+      : Promise.resolve<Awaited<ReturnType<typeof getOpenApiSettingsOverview>> | null>(null),
   ])
 
   const uploadLevelOptions = buildUserLevelThresholdOptions(levelDefinitions)
@@ -349,6 +355,8 @@ export default async function AdminSettingsPage(
             initialPaymentApplications={paymentApplications}
           />
         ) : null}
+
+        {resolved.section === "open-api" ? <AdminOpenApiSettingsPanel initialOverview={openApiOverview!} /> : null}
       </AdminSettingsWorkspace>
     </AdminShell>
   )
