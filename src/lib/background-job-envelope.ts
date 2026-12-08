@@ -110,7 +110,7 @@ function redactOptionalBackgroundJobValue(value: unknown) {
   return value == null || value === "" ? value : REDACTED_BACKGROUND_JOB_FIELD
 }
 
-function redactBackgroundJobPayload(job: BackgroundJobEnvelope) {
+export function redactBackgroundJobPayload(job: BackgroundJobEnvelope) {
   const payload = job.payload as Record<string, unknown>
 
   switch (job.name) {

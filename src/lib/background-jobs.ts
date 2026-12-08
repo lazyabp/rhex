@@ -28,6 +28,7 @@ export {
   createBackgroundJobRetryEnvelope,
   normalizeBackgroundJobEnvelope,
   parseBackgroundJobEnvelopeString,
+  redactBackgroundJobPayload,
   resolveBackgroundJobMaxAttempts,
   resolveBackgroundJobRetryDelayMs,
   serializeBackgroundJobError,

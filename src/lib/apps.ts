@@ -54,6 +54,15 @@ export const HOST_APPS = [
     category: "系统",
   },
   {
+    id: "email-queue",
+    slug: "email-queue",
+    name: "邮件队列",
+    description: "邮件任务管控台，查看队列积压与 24 小时投递结果，支持取消、重试和清理失败邮件。",
+    href: "/admin/apps/email-queue",
+    adminHref: "/admin/apps/email-queue",
+    category: "系统",
+  },
+  {
     id: "payment-gateway",
     slug: "payment-gateway",
     name: "支付网关",

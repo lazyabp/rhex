@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 
 import { AdminModuleSearch } from "@/components/admin/admin-module-search"
@@ -63,6 +64,11 @@ export default async function WorkerAdminPage(props: PageProps<"/admin/apps/work
         { label: "Worker 中心" },
       ]}
     >
+      <div className="flex justify-end">
+        <Link href="/admin/apps/email-queue" className="inline-flex h-10 items-center justify-center rounded-full border border-border px-4 text-sm transition-colors hover:bg-accent hover:text-accent-foreground">
+          邮件队列管控
+        </Link>
+      </div>
       <BackgroundWorkerAdminPage data={data} pageQueryEntries={pageQueryEntries} />
     </AdminShell>
   )

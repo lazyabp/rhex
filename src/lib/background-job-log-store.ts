@@ -5,7 +5,7 @@ import {
   BACKGROUND_JOB_EXECUTION_LOG_RETENTION_MS,
   getBackgroundJobExecutionLogKey,
 } from "@/lib/background-job-redis"
-import { connectRedisClient, getRedis } from "@/lib/redis"
+import { connectRedisClient, getRedis, hasRedisUrl } from "@/lib/redis"
 import {
   getLogStoreMaxEntries,
   pruneCappedLog,
@@ -155,6 +155,36 @@ export async function persistBackgroundJobExecutionLog(input: PersistBackgroundJ
   } catch (error) {
     console.error("[background-job-log] persist failed", error)
   }
+}
+
+/** Read a bounded recent log window for admin aggregation (e.g. per-job statistics). */
+export async function getBackgroundJobExecutionLogRecords(options?: {
+  limit?: number
+  filter?: (record: BackgroundJobExecutionLogRecord) => boolean
+}) {
+  const requestedLimit = typeof options?.limit === "number" && Number.isFinite(options.limit)
+    ? Math.trunc(options.limit)
+    : 2_000
+  const limit = Math.min(5_000, Math.max(1, requestedLimit))
+
+  if (!hasRedisUrl()) {
+    return [] as BackgroundJobExecutionLogRecord[]
+  }
+
+  const redis = getRedis()
+  await connectRedisClient(redis)
+  await pruneBackgroundJobExecutionLogsWithRedis(redis, Date.now())
+
+  const encodedItems = await redis.zrevrange(getBackgroundJobExecutionLogKey(), 0, limit - 1).catch(() => [])
+
+  if (!Array.isArray(encodedItems)) {
+    return [] as BackgroundJobExecutionLogRecord[]
+  }
+
+  return encodedItems
+    .map((item) => parseBackgroundJobExecutionLog(String(item)))
+    .filter((item): item is BackgroundJobExecutionLogRecord => Boolean(item))
+    .filter((item) => !options?.filter || options.filter(item))
 }
 
 export async function getBackgroundJobExecutionLogPage(options?: {
