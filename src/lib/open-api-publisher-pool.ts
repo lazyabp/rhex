@@ -312,3 +312,35 @@ export async function getRandomVirtualPublisher() {
 
   return candidates[randomInt(candidates.length)] ?? null
 }
+
+export function pickDistinctRandomPublishers<T>(candidates: T[], count: number): T[] {
+  const size = Math.max(0, Math.min(count, candidates.length))
+  const shuffled = [...candidates]
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = randomInt(index + 1)
+    const current = shuffled[index]
+    shuffled[index] = shuffled[swapIndex] as T
+    shuffled[swapIndex] = current as T
+  }
+  return shuffled.slice(0, size)
+}
+
+export async function getRandomVirtualPublishers(count: number) {
+  if (!Number.isInteger(count) || count < 1 || count > MAX_BATCH_SIZE) return []
+
+  let candidates = await prisma.user.findMany({
+    where: { isVirtual: true, status: "ACTIVE" },
+    select: currentUserRecordSelect,
+  })
+
+  if (candidates.length < Math.max(POOL_REFILL_THRESHOLD, count)) {
+    await createVirtualUsersWithLock(Math.max(POOL_REFILL_BATCH_SIZE, count), false)
+    candidates = await prisma.user.findMany({
+      where: { isVirtual: true, status: "ACTIVE" },
+      select: currentUserRecordSelect,
+    })
+  }
+
+  if (candidates.length < count) return []
+  return pickDistinctRandomPublishers(candidates, count)
+}

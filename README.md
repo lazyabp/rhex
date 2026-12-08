@@ -41,7 +41,7 @@ Rhex 是一套面向正式部署和长期维护的论坛/社区底座。项目�
 - 红包帖、聚宝盆、打赏、礼物、热度权重
 - 帖子可见等级/VIP 限制、登录解锁、回复解锁、积分购买解锁
 - 附件上传、附件购买、附件回复解锁、外链附件
-- 通过开放 API 使用全站密钥发布帖子，并将帖子随机分配给会员池账号
+- 通过开放 API 使用全站密钥分页读取帖子、发布帖子、批量提交评论；发布与评论随机分配给会员池中的不同账号
 - RSS 输出
 
 ### Markdown 与富内容
@@ -281,9 +281,9 @@ pnpm run dev
 | `pnpm run prisma:seed` | 执行种子脚本 |
 | `pnpm run lint` | 运行 ESLint |
 
-## 开放 API：发布帖子
+## 开放 API
 
-开放发帖 API 用于从外部程序、自动化任务或其他网站向 Rhex 发布帖子。接口不要求论坛登录，只校验后台生成的全站 API 密钥。帖子作者由系统从会员池中随机选择。
+开放 API 用于从外部程序、自动化任务或其他网站读取公开帖子、发布帖子和提交评论。接口不要求论坛登录，只校验后台生成的全站 API 密钥。发帖作者从会员池随机选择；批量评论会为每条评论分配不同的会员池作者。完整接口说明另见 `docs/open-api-publishing.md`。
 
 ### 1. 配置 API 密钥与发布账号
 
@@ -390,7 +390,7 @@ curl --request POST 'https://forum.example/api/open/v1/posts' \
 - 正文图片下载失败时会移除图片标记并保留 alt 文本；没有 alt 文本时会留下简短提示。远程封面下载失败时会忽略封面。处理后的帖子仍须满足站点正常的发帖校验，例如正文长度和节点权限。
 - 单次最多上传 10 个附件，请求大小上限为 200 MB。附件上传还需满足站点的附件开关、文件扩展名、大小和发布账号上传等级设置。
 
-### 6. 成功响应与常见错误
+### 6. 发布帖子的成功响应与常见错误
 
 成功响应使用统一 API 包装格式，`data` 包含帖子 ID、slug、状态和随机分配的作者：
 
@@ -419,6 +419,136 @@ curl --request POST 'https://forum.example/api/open/v1/posts' \
 - `400`：帖子字段或帖子类型配置不符合要求。
 - `403`：发布会员没有节点发帖权限，或不满足附件上传权限。
 - `413`：请求或文件超过大小限制；`415`：请求不是 `multipart/form-data`。
+
+### 7. 获取帖子列表
+
+```text
+GET /api/open/v1/posts?page=1&pageSize=20
+X-Open-Api-Key: <后台生成的全站密钥>
+```
+
+| 查询参数 | 类型 | 默认值 | 说明 |
+|----------|------|--------|------|
+| `page` | number | `1` | 页码，范围 1–1000000 |
+| `pageSize` | number | `20` | 每页数量，范围 1–50 |
+
+仅返回 `NORMAL` 和 `LOCKED` 状态的公开可读帖子。响应 `data` 包含 `posts` 和 `pagination`：
+
+```json
+{
+  "code": 0,
+  "data": {
+    "posts": [
+      {
+        "id": "帖子 ID",
+        "slug": "帖子 slug",
+        "title": "帖子标题",
+        "board": "综合讨论",
+        "boardSlug": "general",
+        "author": "林间来信",
+        "type": "NORMAL",
+        "status": "NORMAL",
+        "publishedAt": "2026-01-01T00:00:00.000Z"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "pageSize": 20,
+      "total": 128,
+      "totalPages": 7,
+      "hasPrevPage": false,
+      "hasNextPage": true
+    }
+  }
+}
+```
+
+`posts` 项还包含 `description`、`excerpt`、`contentMarkdown`、`authorId`、`authorUsername`、`isPinned`、`isFeatured`、`coverImage`、`hasAttachments`、`lastRepliedAt` 和 `createdAt`。分页参数超出范围时返回 `400`；缺少或无效密钥时返回 `401`。
+
+```bash
+curl --request GET 'https://forum.example/api/open/v1/posts?page=1&pageSize=20' \
+  --header 'X-Open-Api-Key: <API_KEY>'
+```
+
+### 8. 提交评论
+
+```text
+POST /api/open/v1/posts/{postId}/comments
+Content-Type: application/json
+X-Open-Api-Key: <后台生成的全站密钥>
+```
+
+提交一条评论：
+
+```json
+{
+  "content": "评论内容"
+}
+```
+
+一次提交多条评论时，使用 `comments` 数组（最多 50 条）。每条评论会分配给会员池中不同的随机用户：
+
+```json
+{
+  "comments": [
+    "第一条评论",
+    {
+      "content": "回复某条评论",
+      "parentId": 12,
+      "replyToCommentId": "comment-1",
+      "replyToUserName": "author",
+      "privateRecipientUserId": 7,
+      "useAnonymousIdentity": false,
+      "commentView": "tree"
+    }
+  ]
+}
+```
+
+对象项支持 `content`、`parentId`、`replyToCommentId`、`replyToUserName`、`privateRecipientUserId`、`useAnonymousIdentity` 和 `commentView`（`tree` 或 `flat`）。评论仍会经过内容安全、节点权限、审核状态和通知等普通评论流程。
+
+成功响应 `data` 包含提交结果和每条评论的跳转信息：
+
+```json
+{
+  "code": 0,
+  "message": "评论提交成功",
+  "data": {
+    "postId": "帖子 ID",
+    "createdCount": 2,
+    "failedCount": 0,
+    "created": [
+      {
+        "index": 1,
+        "id": "评论 ID",
+        "status": "NORMAL",
+        "reviewRequired": false,
+        "author": {
+          "id": 123,
+          "username": "linjian2024",
+          "nickname": "林间来信"
+        },
+        "navigation": {
+          "page": 1,
+          "sort": "oldest",
+          "view": "tree",
+          "anchor": "comment-评论 ID"
+        }
+      }
+    ],
+    "failed": []
+  }
+}
+```
+
+若可用会员少于本次评论数，返回 `503`；帖子不存在返回 `404`；评论内容或参数错误返回 `400`。单条评论失败不会中断其余评论，失败详情会写入 `failed`，响应消息为“部分评论提交失败”。
+
+```bash
+curl --request POST 'https://forum.example/api/open/v1/posts/post-1/comments' \
+  --header 'X-Open-Api-Key: <API_KEY>' \
+  --header 'Content-Type: application/json' \
+  --data '{"comments":["第一条评论","第二条评论"]}'
+```
 
 ## 后台模块概览
 

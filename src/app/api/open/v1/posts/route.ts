@@ -1,7 +1,10 @@
+import { prisma } from "@/db/client"
 import { apiError, apiSuccess, createRouteHandler } from "@/lib/api-route"
 import { isPublicRouteError } from "@/lib/public-route-error"
 import { createUploadWithinDailyQuota } from "@/lib/user-upload-quota"
 import { getRandomVirtualPublisher } from "@/lib/open-api-publisher-pool"
+import { getHomepagePosts } from "@/lib/posts"
+import { PUBLIC_READABLE_POST_STATUSES } from "@/lib/post-types"
 import { requireOpenApiKey } from "@/lib/open-api-auth"
 import { countMarkdownRemoteImages, localizeMarkdownRemoteImages } from "@/lib/open-api-post-content"
 import { executePostCreation } from "@/lib/post-create-execution"
@@ -202,6 +205,67 @@ async function prepareAttachments(params: {
 
   return attachments
 }
+
+export function readPaginationParam(value: string | null, fallback: number, min: number, max: number, name: string) {
+  if (value === null || value.trim() === "") return fallback
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    apiError(400, `${name} 必须是 ${min} 到 ${max} 之间的整数`)
+  }
+  return parsed
+}
+
+export const GET = createRouteHandler(async ({ request }) => {
+  await requireOpenApiKey(request)
+
+  const params = new URL(request.url).searchParams
+  const page = readPaginationParam(params.get("page"), 1, 1, 1_000_000, "page")
+  const pageSize = readPaginationParam(params.get("pageSize"), 20, 1, 50, "pageSize")
+
+  const [posts, total] = await Promise.all([
+    getHomepagePosts(page, pageSize),
+    prisma.post.count({
+      where: { status: { in: [...PUBLIC_READABLE_POST_STATUSES] } },
+    }),
+  ])
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+
+  return apiSuccess({
+    posts: posts.map((post) => ({
+      id: post.id,
+      slug: post.slug,
+      title: post.title,
+      description: post.description,
+      excerpt: post.excerpt,
+      contentMarkdown: post.contentMarkdown,
+      board: post.board,
+      boardSlug: post.boardSlug ?? null,
+      author: post.author,
+      authorId: post.authorId ?? null,
+      authorUsername: post.authorUsername ?? null,
+      type: post.type,
+      status: post.status,
+      isPinned: post.isPinned,
+      isFeatured: post.isFeatured,
+      coverImage: post.coverImage ?? null,
+      hasAttachments: post.hasAttachments ?? false,
+      publishedAt: post.publishedAtRaw ?? post.publishedAt,
+      lastRepliedAt: post.lastRepliedAtRaw ?? post.lastRepliedAt ?? null,
+      createdAt: post.createdAt ?? null,
+    })),
+    pagination: {
+      page,
+      pageSize,
+      total,
+      totalPages,
+      hasPrevPage: page > 1,
+      hasNextPage: page < totalPages,
+    },
+  })
+}, {
+  errorMessage: "获取帖子列表失败",
+  logPrefix: "[api/open/v1/posts:GET] unexpected error",
+})
 
 export const POST = createRouteHandler(async ({ request }) => {
   await requireOpenApiKey(request)

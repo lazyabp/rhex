@@ -15,7 +15,19 @@ publishing. `canPost` is evaluated against a typical pool author (regular user,
 level 1, no points, no VIP, badges, or verifications); the listing endpoint never
 triggers automatic pool refills.
 
-## Request
+## Post list
+
+`GET /api/open/v1/posts` with the `X-Open-Api-Key` header returns publicly
+readable posts. Query parameters:
+
+- `page`: page number from 1 to 1000000 (default `1`).
+- `pageSize`: posts per page from 1 to 50 (default `20`).
+
+The response `data` contains `posts` and `pagination` (`page`, `pageSize`,
+`total`, `totalPages`, `hasPrevPage`, `hasNextPage`). Only `NORMAL` and `LOCKED`
+posts are listed.
+
+## Create post request
 
 `POST /api/open/v1/posts` with the `X-Open-Api-Key` header and
 `multipart/form-data` fields:
@@ -49,6 +61,42 @@ and selected author. Posts continue through the existing board permission,
 content safety, moderation, and add-on hook checks. The board post-interval
 cooldown (`postIntervalSeconds`) is not applied to this endpoint.
 
+## Comments
+
+`POST /api/open/v1/posts/{postId}/comments` with the `X-Open-Api-Key` header and
+a JSON body submits one or many comments to a post. A single comment uses
+`{"content":"..."}`; a batch uses `comments` with up to 50 strings or objects:
+
+```json
+{
+  "comments": [
+    "第一条评论",
+    {
+      "content": "回复某条评论",
+      "parentId": 12,
+      "replyToCommentId": "comment-1",
+      "replyToUserName": "author",
+      "privateRecipientUserId": 7,
+      "useAnonymousIdentity": false,
+      "commentView": "tree"
+    }
+  ]
+}
+```
+
+Supported object fields are `content`, `parentId`, `replyToCommentId`,
+`replyToUserName`, `privateRecipientUserId`, `useAnonymousIdentity`, and
+`commentView` (`tree` or `flat`). Each comment is assigned to a different
+randomly selected active member from the pool; the request fails with `503` if
+there are not enough distinct authors. Comments continue through the ordinary
+comment creation flow, including content safety, board permissions, review
+state, and notifications.
+
+The response `data` contains `postId`, `createdCount`, `failedCount`, `created`,
+and `failed`. Each created item includes its `author` and `navigation`. If an
+individual comment fails, the remaining comments are still processed and the
+response reports the failures.
+
 ## Member pool
 
 Publishing accounts are ordinary-looking user profiles with realistic
@@ -58,6 +106,8 @@ local realistic-profile generator is used. Accounts carry the internal
 `User.isVirtual = true` flag and are excluded from password and phone-code
 login. The admin page can generate batches of 5, 20, 50, or 100. If fewer than
 five available accounts remain, a publishing request refills the pool to at
-least 50 before selecting a random author.
+least 50 before selecting a random author. Batch comment requests refill the
+pool when the available accounts are fewer than five or fewer than the number
+of submitted comments, then select distinct authors without replacement.
 
 Apply the Prisma migration for `User.isVirtual` before deploying this feature.
