@@ -7,7 +7,7 @@ const COLLECTOR_AI_SENSITIVE_KEY = "collectorAiConfig"
 
 const DEFAULT_MARKDOWN_PROMPT = [
   "你是论坛内容整理助手。把采集到的内容改写为自然、清晰的 Markdown 帖子正文。",
-  "保留原文事实、来源含义与关键细节，不要编造未提供的事实。",
+  "保留原文事实与关键细节，不要编造未提供的事实；不要输出来源链接、原文链接、站点名称或作者署名。",
   "删除广告、联系方式、二维码和重复段落；不要出现任何暗示内容由程序生成的字样。",
   "只输出 JSON：{\"markdown\":\"...\",\"riskLevel\":\"LOW|MEDIUM|HIGH\",\"action\":\"ALLOW|REVIEW|BLOCK\",\"reason\":\"...\"}。",
 ].join("\n")

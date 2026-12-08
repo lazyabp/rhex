@@ -81,10 +81,7 @@ export async function localizeCollectorMedia(input: {
     content = `${content.trim()}\n\n${appendedImages.map((url) => `![](${url})`).join("\n")}`.trim()
   }
 
-  const videos = uniqueUrls(input.videoUrls)
-  if (videos.length > 0) {
-    content = `${content.trim()}\n\n${videos.map((url) => `[视频](${url})`).join("\n")}`.trim()
-  }
+  // 采集来源的视频外链不追加到正文，避免把原文来源留在帖子中。
 
   return { content, localizedCount: localized.size }
 }
