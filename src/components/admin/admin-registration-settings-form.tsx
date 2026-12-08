@@ -11,6 +11,7 @@ import {
   SettingsTextareaField,
 } from "@/components/admin/admin-settings-fields"
 import type { AdminRegistrationSettingsFormProps } from "@/components/admin/admin-basic-settings.types"
+import { Badge } from "@/components/ui/badge"
 import { Modal } from "@/components/ui/modal"
 import { Button } from "@/components/ui/rbutton"
 import { toast } from "@/components/ui/toast"
@@ -161,6 +162,60 @@ function FieldGroup({ title, children }: { title: string; children: ReactNode })
   )
 }
 
+type AuthConfigStatus = "disabled" | "incomplete" | "ready"
+
+const AUTH_STATUS_META: Record<AuthConfigStatus, { label: string; className: string }> = {
+  disabled: { label: "未启用", className: "border-border bg-secondary text-muted-foreground" },
+  incomplete: { label: "待补全", className: "border-amber-500/40 bg-amber-500/10 text-amber-700" },
+  ready: { label: "已就绪", className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700" },
+}
+
+function resolveAuthConfigStatus(enabled: boolean, requiredValues: string[]): AuthConfigStatus {
+  if (!enabled) {
+    return "disabled"
+  }
+
+  return requiredValues.every((value) => value.trim().length > 0) ? "ready" : "incomplete"
+}
+
+function AuthProviderCard({
+  title,
+  description,
+  enableLabel,
+  enabled,
+  onEnabledChange,
+  status,
+  children,
+}: {
+  title: string
+  description: string
+  enableLabel: string
+  enabled: boolean
+  onEnabledChange: (value: boolean) => void
+  status: AuthConfigStatus
+  children: ReactNode
+}) {
+  const statusMeta = AUTH_STATUS_META[status]
+
+  return (
+    <section className="space-y-4 rounded-xl border border-border bg-secondary/20 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="text-sm font-semibold">{title}</h4>
+            <Badge variant="outline" className={`rounded-full ${statusMeta.className}`}>{statusMeta.label}</Badge>
+          </div>
+          <p className="text-xs leading-6 text-muted-foreground">{description}</p>
+        </div>
+        <div className="w-full sm:w-[190px]">
+          <AdminBooleanSelectField label={enableLabel} checked={enabled} onChange={onEnabledChange} />
+        </div>
+      </div>
+      {children}
+    </section>
+  )
+}
+
 export function AdminRegistrationSettingsForm({
   activeSubTab,
   draft,
@@ -180,6 +235,9 @@ export function AdminRegistrationSettingsForm({
   const resolvedPasskeyRpId = draft.passkeyRpId || siteHost
   const resolvedPasskeyRpName = draft.passkeyRpName || draft.siteName || "你的站点名称"
   const resolvedPasskeyOrigin = draft.passkeyOrigin || siteOrigin
+  const githubAuthStatus = resolveAuthConfigStatus(draft.authGithubEnabled, [draft.githubClientId, draft.githubClientSecret])
+  const googleAuthStatus = resolveAuthConfigStatus(draft.authGoogleEnabled, [draft.googleClientId, draft.googleClientSecret])
+  const passkeyAuthStatus = resolveAuthConfigStatus(draft.authPasskeyEnabled, [resolvedPasskeyRpId, resolvedPasskeyRpName, resolvedPasskeyOrigin])
   const registerVerificationPreviewVariables = useMemo(() => ({
     siteName: draft.siteName.trim() || "示例站点",
     code: "246810",
@@ -522,96 +580,142 @@ export function AdminRegistrationSettingsForm({
 
       {activeSubTab === "auth" ? (
         <>
-          <div className="rounded-xl border border-border p-5 space-y-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-semibold">第三方与 Passkey 登录</h3>
-                <button
-                  type="button"
-                  onClick={() => setAuthDocOpen(true)}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-                  aria-label="查看第三方与 Passkey 对接文档"
-                  title="查看对接文档"
-                >
-                  <CircleHelp className="h-3.5 w-3.5" />
-                </button>
+          <div className="space-y-4 rounded-xl border border-border p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-semibold">第三方与 Passkey 登录</h3>
+                  <button
+                    type="button"
+                    onClick={() => setAuthDocOpen(true)}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                    aria-label="查看第三方与 Passkey 对接文档"
+                    title="查看对接文档"
+                  >
+                    <CircleHelp className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <p className="mt-1 text-xs leading-6 text-muted-foreground">每种登录方式独立配置：先填凭据，再开启开关。密钥写入站点敏感配置，仅服务端读取，不向普通前台接口透出。</p>
               </div>
-              <p className="mt-1 text-xs leading-6 text-muted-foreground">这里同时控制登录开关与密钥配置。敏感值会写入站点设置的敏感 JSON，仅服务端读取，不向普通前台接口透出。</p>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { label: "GitHub", status: githubAuthStatus },
+                  { label: "Google", status: googleAuthStatus },
+                  { label: "Passkey", status: passkeyAuthStatus },
+                ].map((item) => {
+                  const meta = AUTH_STATUS_META[item.status]
+                  return (
+                    <Badge key={item.label} variant="outline" className={`rounded-full ${meta.className}`}>
+                      {item.label}：{meta.label}
+                    </Badge>
+                  )
+                })}
+              </div>
             </div>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <AdminBooleanSelectField label="开启 GitHub 登录" checked={draft.authGithubEnabled} onChange={(value) => updateDraftField("authGithubEnabled", value)} />
-              <AdminBooleanSelectField label="开启 Google 登录" checked={draft.authGoogleEnabled} onChange={(value) => updateDraftField("authGoogleEnabled", value)} />
-              <AdminBooleanSelectField label="开启 Passkey 登录" checked={draft.authPasskeyEnabled} onChange={(value) => updateDraftField("authPasskeyEnabled", value)} />
-            </div>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <TextField label="GitHub Client ID" value={draft.githubClientId} onChange={(value) => updateDraftField("githubClientId", value)} placeholder="填写 GitHub OAuth App Client ID" />
-              <TextField label="GitHub Client Secret" type="password" value={draft.githubClientSecret} onChange={(value) => updateDraftField("githubClientSecret", value)} placeholder="填写 GitHub OAuth App Client Secret" />
-              <div className="hidden xl:block" />
-              <TextField label="Google Client ID" value={draft.googleClientId} onChange={(value) => updateDraftField("googleClientId", value)} placeholder="填写 Google OAuth Client ID" />
-              <TextField label="Google Client Secret" type="password" value={draft.googleClientSecret} onChange={(value) => updateDraftField("googleClientSecret", value)} placeholder="填写 Google OAuth Client Secret" />
-              <div className="hidden xl:block" />
-              <TextField label="Passkey RP ID" value={draft.passkeyRpId} onChange={(value) => updateDraftField("passkeyRpId", value)} placeholder="如 forum.example.com" />
-              <TextField label="Passkey RP Name" value={draft.passkeyRpName} onChange={(value) => updateDraftField("passkeyRpName", value)} placeholder="如 兴趣论坛" />
-              <TextField label="Passkey Origin" value={draft.passkeyOrigin} onChange={(value) => updateDraftField("passkeyOrigin", value)} placeholder="如 https://forum.example.com" />
-            </div>
-            <p className="text-xs leading-6 text-muted-foreground">开启对应登录方式前，请先在这里填写完整凭据；未填写时，运行时会直接报错，不再回退读取环境变量。</p>
+
+            <AuthProviderCard
+              title="GitHub OAuth"
+              description="使用 GitHub OAuth App 授权登录，需填写平台生成的 Client ID 与 Client Secret。"
+              enableLabel="开启 GitHub 登录"
+              enabled={draft.authGithubEnabled}
+              onEnabledChange={(value) => updateDraftField("authGithubEnabled", value)}
+              status={githubAuthStatus}
+            >
+              <div className="grid gap-4 md:grid-cols-2">
+                <TextField label="GitHub Client ID" value={draft.githubClientId} onChange={(value) => updateDraftField("githubClientId", value)} placeholder="填写 GitHub OAuth App Client ID" />
+                <TextField label="GitHub Client Secret" type="password" value={draft.githubClientSecret} onChange={(value) => updateDraftField("githubClientSecret", value)} placeholder="填写 GitHub OAuth App Client Secret" />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
+                <span>回调地址：<code className="break-all text-foreground">{siteOrigin}/api/auth/oauth/github/callback</code></span>
+                <button type="button" className="underline underline-offset-4 hover:text-foreground" onClick={() => setAuthDocOpen(true)}>查看配置步骤</button>
+              </div>
+            </AuthProviderCard>
+
+            <AuthProviderCard
+              title="Google OAuth"
+              description="使用 Google OAuth 客户端授权登录，回调地址需与 Google Cloud 控制台保持一致。"
+              enableLabel="开启 Google 登录"
+              enabled={draft.authGoogleEnabled}
+              onEnabledChange={(value) => updateDraftField("authGoogleEnabled", value)}
+              status={googleAuthStatus}
+            >
+              <div className="grid gap-4 md:grid-cols-2">
+                <TextField label="Google Client ID" value={draft.googleClientId} onChange={(value) => updateDraftField("googleClientId", value)} placeholder="填写 Google OAuth Client ID" />
+                <TextField label="Google Client Secret" type="password" value={draft.googleClientSecret} onChange={(value) => updateDraftField("googleClientSecret", value)} placeholder="填写 Google OAuth Client Secret" />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
+                <span>重定向 URI：<code className="break-all text-foreground">{siteOrigin}/api/auth/oauth/google/callback</code></span>
+                <button type="button" className="underline underline-offset-4 hover:text-foreground" onClick={() => setAuthDocOpen(true)}>查看配置步骤</button>
+              </div>
+            </AuthProviderCard>
+
+            <AuthProviderCard
+              title="Passkey"
+              description="使用通行密钥免密登录。RP ID、RP Name 与 Origin 留空时，会按当前站点域名自动推导。"
+              enableLabel="开启 Passkey 登录"
+              enabled={draft.authPasskeyEnabled}
+              onEnabledChange={(value) => updateDraftField("authPasskeyEnabled", value)}
+              status={passkeyAuthStatus}
+            >
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <TextField label="Passkey RP ID" value={draft.passkeyRpId} onChange={(value) => updateDraftField("passkeyRpId", value)} placeholder={siteHost || "如 forum.example.com"} />
+                <TextField label="Passkey RP Name" value={draft.passkeyRpName} onChange={(value) => updateDraftField("passkeyRpName", value)} placeholder={draft.siteName || "如 兴趣论坛"} />
+                <TextField label="Passkey Origin" value={draft.passkeyOrigin} onChange={(value) => updateDraftField("passkeyOrigin", value)} placeholder={siteOrigin} />
+              </div>
+              <div className="rounded-lg border border-border bg-background px-3 py-2 text-xs leading-6 text-muted-foreground">
+                <p>当前生效值：RP ID <code className="text-foreground">{resolvedPasskeyRpId}</code> · RP Name <code className="text-foreground">{resolvedPasskeyRpName}</code> · Origin <code className="text-foreground">{resolvedPasskeyOrigin}</code></p>
+                <button type="button" className="mt-1 underline underline-offset-4 hover:text-foreground" onClick={() => setAuthDocOpen(true)}>查看 Passkey 配置步骤</button>
+              </div>
+            </AuthProviderCard>
+
+            <p className="text-xs leading-6 text-muted-foreground">开启对应登录方式前，请先填写完整凭据；未填写时，运行时会直接报错，不再回退读取环境变量。三方登录流程本身仍需服务端可用的签名密钥，例如 `AUTH_FLOW_SECRET`。</p>
           </div>
 
           <Modal
             open={authDocOpen}
             onClose={() => setAuthDocOpen(false)}
             title="第三方与 Passkey 对接文档"
-            description="按当前站点域名生成对接信息。把回调地址填到第三方平台，把密钥与 Passkey 参数填回本页的后台表单即可。"
+            description="按当前站点域名生成。先在第三方平台完成配置，再把凭据回填到上方对应卡片并开启开关。"
             size="xl"
           >
             <div className="space-y-5 overflow-y-auto p-6 text-sm text-foreground">
               <section className="space-y-3">
-                <h4 className="text-sm font-semibold">GitHub OAuth</h4>
+                <h4 className="text-sm font-semibold">一、GitHub OAuth</h4>
                 <div className="rounded-xl border border-border bg-secondary/30 p-4 space-y-2">
                   <p><span className="font-medium">Homepage URL：</span><code>{siteOrigin}</code></p>
                   <p><span className="font-medium">Authorization callback URL：</span><code>{siteOrigin}/api/auth/oauth/github/callback</code></p>
                   <p><span className="font-medium">发起登录：</span><code>{siteOrigin}/api/auth/oauth/github/start?mode=login</code></p>
                   <p><span className="font-medium">发起注册：</span><code>{siteOrigin}/api/auth/oauth/github/start?mode=register</code></p>
                   <p><span className="font-medium">Scope：</span><code>read:user user:email</code></p>
+                  <p className="text-xs leading-6 text-muted-foreground">回填位置：上方「GitHub OAuth」卡片中的 Client ID 与 Client Secret。</p>
                 </div>
               </section>
 
               <section className="space-y-3">
-                <h4 className="text-sm font-semibold">Google OAuth</h4>
+                <h4 className="text-sm font-semibold">二、Google OAuth</h4>
                 <div className="rounded-xl border border-border bg-secondary/30 p-4 space-y-2">
                   <p><span className="font-medium">Authorized JavaScript origins：</span><code>{siteOrigin}</code></p>
                   <p><span className="font-medium">Authorized redirect URIs：</span><code>{siteOrigin}/api/auth/oauth/google/callback</code></p>
                   <p><span className="font-medium">发起登录：</span><code>{siteOrigin}/api/auth/oauth/google/start?mode=login</code></p>
                   <p><span className="font-medium">发起注册：</span><code>{siteOrigin}/api/auth/oauth/google/start?mode=register</code></p>
+                  <p className="text-xs leading-6 text-muted-foreground">回填位置：上方「Google OAuth」卡片中的 Client ID 与 Client Secret。</p>
                 </div>
               </section>
 
               <section className="space-y-3">
-                <h4 className="text-sm font-semibold">Passkey</h4>
+                <h4 className="text-sm font-semibold">三、Passkey</h4>
                 <div className="rounded-xl border border-border bg-secondary/30 p-4 space-y-2">
                   <p><span className="font-medium">Passkey 登录页：</span><code>{siteOrigin}/auth/passkey?mode=login</code></p>
                   <p><span className="font-medium">Passkey 注册页：</span><code>{siteOrigin}/auth/passkey?mode=register</code></p>
                   <p><span className="font-medium">建议 RP ID：</span><code>{resolvedPasskeyRpId}</code></p>
                   <p><span className="font-medium">建议 RP Name：</span><code>{resolvedPasskeyRpName}</code></p>
                   <p><span className="font-medium">建议 Origin：</span><code>{resolvedPasskeyOrigin}</code></p>
-                  <p className="text-xs leading-6 text-muted-foreground">RP ID 一般填当前主域名，不带协议与路径。若你使用子域名部署，请确保 RP ID 与实际站点域名匹配。</p>
+                  <p className="text-xs leading-6 text-muted-foreground">RP ID 一般填当前主域名，不带协议与路径。若你使用子域名部署，请确保 RP ID 与实际站点域名匹配。以上三项可留在上方「Passkey」卡片中留空，由站点自动推导。</p>
                 </div>
               </section>
 
-              <section className="space-y-3">
-                <h4 className="text-sm font-semibold">后台填写项</h4>
-                <div className="rounded-xl border border-border bg-background p-4">
-                  <pre className="overflow-x-auto text-xs leading-6 text-foreground"><code>{`GitHub Client ID = ${draft.githubClientId || "第三方平台生成后填写"}
-GitHub Client Secret = ${draft.githubClientSecret ? "已填写" : "第三方平台生成后填写"}
-
-Google Client ID = ${draft.googleClientId || "第三方平台生成后填写"}
-Google Client Secret = ${draft.googleClientSecret ? "已填写" : "第三方平台生成后填写"}
-
-Passkey RP ID = ${resolvedPasskeyRpId}
-Passkey RP Name = ${resolvedPasskeyRpName}
-Passkey Origin = ${resolvedPasskeyOrigin}`}</code></pre>
-                </div>
-                <p className="text-xs leading-6 text-muted-foreground">以上内容保存在数据库敏感配置中。第三方登录流程本身仍需服务端可用的签名密钥，例如现有的 `AUTH_FLOW_SECRET`。</p>
+              <section className="rounded-xl border border-dashed border-border bg-background p-4 text-xs leading-6 text-muted-foreground">
+                密钥类字段保存在数据库敏感配置中，仅服务端读取。登录流程仍依赖服务端签名密钥（例如 `AUTH_FLOW_SECRET`），该值不在本页维护。
               </section>
             </div>
           </Modal>
