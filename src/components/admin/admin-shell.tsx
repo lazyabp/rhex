@@ -1,9 +1,9 @@
 import Link from "next/link"
 import { Fragment, type CSSProperties, type ReactNode } from "react"
-import { ArrowUpRight, ShieldCheck, Sparkles } from "lucide-react"
+import { ArrowUpRight, ShieldCheck, Sparkles, UserRound } from "lucide-react"
 
 import { executeAddonWaterfallHook } from "@/addons-host/runtime/hooks"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import {
   Breadcrumb,
@@ -20,7 +20,7 @@ import {
   type AdminNavKey,
 } from "@/lib/admin-navigation"
 import { getAdminTierLabel, type AdminManagementTier, type AdminPermissionKey } from "@/lib/admin-permission-policy"
-import { getAvatarFallback } from "@/lib/avatar"
+import { getGeneratedAvatarUrl } from "@/lib/avatar"
 
 const adminThemeStyle: CSSProperties = {
   ["--sidebar-width" as string]: "8rem",
@@ -39,10 +39,6 @@ interface AdminShellProps {
     href?: string
   }>
   children: ReactNode
-}
-
-function getInitials(name: string) {
-  return getAvatarFallback(name)
 }
 
 export async function AdminShell({
@@ -221,7 +217,8 @@ export async function AdminShell({
                 </Badge>
                 <div className="hidden items-center gap-2 rounded-lg border border-border/70 bg-card/80 px-2.5 py-1.5 sm:flex">
                   <Avatar className="size-7 rounded-lg">
-                    <AvatarFallback>{getInitials(adminName)}</AvatarFallback>
+                    <AvatarImage src={getGeneratedAvatarUrl(adminName)} alt={adminName} className="rounded-lg" />
+                    <AvatarFallback><UserRound aria-hidden="true" className="size-1/2" /></AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
                     <p className="max-w-[140px] truncate text-sm font-medium">

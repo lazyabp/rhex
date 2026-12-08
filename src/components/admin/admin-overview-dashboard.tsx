@@ -18,10 +18,11 @@ import {
   Rss,
   Shield,
   TrendingUp,
+  UserRound,
   Users,
 } from "lucide-react"
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import {
   Card,
@@ -46,7 +47,7 @@ import { Tooltip } from "@/components/ui/tooltip"
 import { formatAdminCommentPreview } from "@/lib/admin-comment-preview"
 import type { AdminDashboardData } from "@/lib/admin-dashboard"
 import { getAdminSettingsHref } from "@/lib/admin-settings-navigation"
-import { getAvatarFallback } from "@/lib/avatar"
+import { getGeneratedAvatarUrl } from "@/lib/avatar"
 import { formatMonthDayTime, formatNumber } from "@/lib/formatters"
 import { getCanonicalPostPath } from "@/lib/post-links"
 import { cn } from "@/lib/utils"
@@ -770,9 +771,8 @@ function RecentPostsCard({
                     <TableCell className="align-top">
                       <div className="flex items-start gap-3">
                         <Avatar size="sm" className="mt-0.5 rounded-lg">
-                          <AvatarFallback className="rounded-lg">
-                            {getInitials(post.authorName)}
-                          </AvatarFallback>
+                          <AvatarImage src={getGeneratedAvatarUrl(post.authorName)} alt={post.authorName} className="rounded-lg" />
+                          <AvatarFallback className="rounded-lg"><UserRound aria-hidden="true" className="size-1/2" /></AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
                           <Tooltip
@@ -894,9 +894,8 @@ function RecentCommentsCard({
                     <TableCell className="align-top">
                       <div className="flex items-start gap-3">
                         <Avatar size="sm" className="mt-0.5 rounded-lg">
-                          <AvatarFallback className="rounded-lg">
-                            {getInitials(comment.authorName)}
-                          </AvatarFallback>
+                          <AvatarImage src={getGeneratedAvatarUrl(comment.authorName)} alt={comment.authorName} className="rounded-lg" />
+                          <AvatarFallback className="rounded-lg"><UserRound aria-hidden="true" className="size-1/2" /></AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
                           <Tooltip
@@ -1003,10 +1002,6 @@ function OverviewSectionActionLink({
       <ArrowRight className="size-3.5" />
     </Link>
   )
-}
-
-function getInitials(name: string) {
-  return getAvatarFallback(name)
 }
 
 function getOverviewMetricBadgeClassName(

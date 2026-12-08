@@ -50,10 +50,17 @@ export function createGeneratedAvatarDataUrl(name: string) {
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`
 }
 
+const DICEBEAR_AVATAR_BASE_URL = "https://api.dicebear.com/9.x/pixel-art/svg"
+
+export function getGeneratedAvatarUrl(name: string) {
+  const seed = name.trim() || "U"
+  return `${DICEBEAR_AVATAR_BASE_URL}?seed=${encodeURIComponent(seed)}`
+}
+
 export function getAvatarUrl(avatarPath: string | null | undefined, name: string) {
   if (avatarPath && avatarPath.trim()) {
     return avatarPath
   }
 
-  return createGeneratedAvatarDataUrl(name)
+  return getGeneratedAvatarUrl(name)
 }

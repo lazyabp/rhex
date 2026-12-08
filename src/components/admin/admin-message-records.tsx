@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { Filter, Inbox, MailOpen, MessageSquare, RotateCcw, Trash2, Users } from "lucide-react"
+import { Filter, Inbox, MailOpen, MessageSquare, RotateCcw, Trash2, UserRound, Users } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
 
@@ -13,7 +13,7 @@ import {
 } from "@/components/admin/admin-filter-card"
 import { AdminPaginationBar } from "@/components/admin/admin-pagination-bar"
 import { AdminSummaryStrip } from "@/components/admin/admin-summary-strip"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -32,7 +32,7 @@ import type {
   AdminMessageParticipantItem,
   AdminMessageRecordItem,
 } from "@/lib/admin-message-management"
-import { getAvatarFallback } from "@/lib/avatar"
+import { getAvatarUrl } from "@/lib/avatar"
 import { formatNumber } from "@/lib/formatters"
 import { cn } from "@/lib/utils"
 
@@ -444,7 +444,8 @@ function ParticipantAvatars({ participants }: { participants: AdminMessagePartic
     <div className="flex shrink-0 -space-x-2">
       {participants.slice(0, 2).map((participant) => (
         <Avatar key={participant.id} size="sm" className="ring-2 ring-background">
-          <AvatarFallback>{getInitials(participant.displayName)}</AvatarFallback>
+          <AvatarImage src={getAvatarUrl(participant.avatarPath, participant.displayName)} alt={participant.displayName} />
+          <AvatarFallback><UserRound aria-hidden="true" className="size-1/2" /></AvatarFallback>
         </Avatar>
       ))}
     </div>
@@ -455,7 +456,8 @@ function ParticipantBadge({ participant }: { participant: AdminMessageParticipan
   return (
     <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-2.5 py-2">
       <Avatar size="sm">
-        <AvatarFallback>{getInitials(participant.displayName)}</AvatarFallback>
+        <AvatarImage src={getAvatarUrl(participant.avatarPath, participant.displayName)} alt={participant.displayName} />
+        <AvatarFallback><UserRound aria-hidden="true" className="size-1/2" /></AvatarFallback>
       </Avatar>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -479,7 +481,8 @@ function MessageRecord({ message }: { message: AdminMessageRecordItem }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <Avatar size="sm">
-            <AvatarFallback>{getInitials(message.senderName)}</AvatarFallback>
+            <AvatarImage src={getAvatarUrl(message.senderAvatarPath, message.senderName)} alt={message.senderName} />
+            <AvatarFallback><UserRound aria-hidden="true" className="size-1/2" /></AvatarFallback>
           </Avatar>
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">{message.senderName}</p>
@@ -509,10 +512,6 @@ function EmptyState({ title, description, href }: { title: string; description: 
       </Button>
     </div>
   )
-}
-
-function getInitials(name: string) {
-  return getAvatarFallback(name)
 }
 
 function getRoleLabel(role: string) {

@@ -1,11 +1,12 @@
 "use client"
 
 import Image from "next/image"
+import { UserRound } from "lucide-react"
 import { useState } from "react"
 
 import { Skeleton } from "@/components/ui/skeleton"
 import { AvatarVipBadge } from "@/components/vip/avatar-vip-badge"
-import { getAvatarColor, getAvatarFallback, getAvatarUrl } from "@/lib/avatar"
+import { getAvatarColor, getAvatarUrl } from "@/lib/avatar"
 import { cn } from "@/lib/utils"
 
 interface UserAvatarProps {
@@ -25,15 +26,6 @@ const sizeClasses = {
   "2xl": "size-28",
 }
 
-const fallbackSizeClasses = {
-  xs: "text-[11px]",
-  sm: "text-xs",
-  md: "text-sm",
-  lg: "text-lg",
-  xl: "text-xl",
-  "2xl": "text-2xl",
-}
-
 function AvatarImage({
   avatarUrl,
   name,
@@ -48,11 +40,6 @@ function AvatarImage({
   onError?: () => void
 }) {
   const [imageLoaded, setImageLoaded] = useState(false)
-  const [imageFailed, setImageFailed] = useState(false)
-
-  if (imageFailed) {
-    return null
-  }
 
   return (
     <>
@@ -71,7 +58,6 @@ function AvatarImage({
           onLoad?.()
         }}
         onError={() => {
-          setImageFailed(true)
           setImageLoaded(true)
           onError?.()
         }}
@@ -82,24 +68,20 @@ function AvatarImage({
 }
 
 export function UserAvatar({ name, avatarPath, size = "md", isVip = false, vipLevel }: UserAvatarProps) {
-  const hasCustomAvatar = Boolean(avatarPath?.trim())
   const avatarUrl = getAvatarUrl(avatarPath, name)
-  const fallback = getAvatarFallback(name)
   const colors = getAvatarColor(name)
   const showVipBadge = isVip && Boolean(vipLevel && vipLevel > 0)
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null)
-  const imageFailed = hasCustomAvatar && failedAvatarUrl === avatarUrl
-  const showTextFallback = !hasCustomAvatar || imageFailed
+  const imageFailed = failedAvatarUrl === avatarUrl
 
   return (
     <div className={cn("group/avatar relative aspect-square shrink-0", sizeClasses[size])}>
       <div className="relative h-full w-full overflow-hidden rounded-xl border border-border bg-card transition-[transform,box-shadow,border-color] duration-200 ease-out group-hover/avatar:-translate-y-0.5 group-hover/avatar:border-foreground/15 group-hover/avatar:shadow-[0_10px_24px_rgba(15,23,42,0.12)] dark:group-hover/avatar:shadow-[0_10px_28px_rgba(0,0,0,0.32)]" style={{ backgroundColor: colors.background, color: colors.foreground }}>
-        {showTextFallback ? (
-          <div className={cn("flex h-full w-full items-center justify-center font-semibold tracking-wide transition-transform duration-300 ease-out group-hover/avatar:scale-[1.03]", fallbackSizeClasses[size])}>
-            {fallback}
+        {imageFailed ? (
+          <div className="flex h-full w-full items-center justify-center">
+            <UserRound aria-hidden="true" className="size-1/2" />
           </div>
-        ) : null}
-        {hasCustomAvatar ? (
+        ) : (
           <AvatarImage
             key={avatarUrl}
             avatarUrl={avatarUrl}
@@ -107,7 +89,7 @@ export function UserAvatar({ name, avatarPath, size = "md", isVip = false, vipLe
             size={size}
             onError={() => setFailedAvatarUrl(avatarUrl)}
           />
-        ) : null}
+        )}
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.18),transparent_42%,rgba(15,23,42,0.08))] opacity-0 transition-opacity duration-200 group-hover/avatar:opacity-100 dark:bg-[linear-gradient(180deg,rgba(255,255,255,0.12),transparent_42%,rgba(15,23,42,0.18))]" />
       </div>
       {showVipBadge ? <AvatarVipBadge level={vipLevel} size={size} /> : null}
