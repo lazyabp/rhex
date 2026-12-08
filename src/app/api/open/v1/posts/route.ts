@@ -246,7 +246,7 @@ export const POST = createRouteHandler(async ({ request }) => {
 
   const author = await getRandomVirtualPublisher()
   if (!author) {
-    apiError(503, "当前没有可用的虚拟发布账号，请稍后重试")
+    apiError(503, "当前没有可用的发布会员，请稍后重试")
   }
 
   const remoteImages = REMOTE_CONTENT_KEYS.reduce((count, key) => {
@@ -270,7 +270,7 @@ export const POST = createRouteHandler(async ({ request }) => {
       apiError(403, "当前站点未开启附件上传功能")
     }
     if (!uploadPermission.canAddAttachments) {
-      apiError(403, "当前虚拟发布账号不满足附件上传等级要求")
+      apiError(403, "当前发布会员不满足附件上传等级要求")
     }
   }
 
@@ -375,7 +375,6 @@ export const POST = createRouteHandler(async ({ request }) => {
       id: result.author.id,
       username: result.author.username,
       nickname: result.author.nickname,
-      isVirtual: result.author.isVirtual,
     },
   }, result.shouldPending ? "帖子已提交审核" : "发布成功")
 }, {

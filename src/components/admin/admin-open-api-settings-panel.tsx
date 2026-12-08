@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 
 interface OpenApiOverview {
   apiKeyConfigured: boolean
-  virtualPublisherCount: number
+  poolMemberCount: number
 }
 
 interface ApiResponse<T> {
@@ -82,16 +82,22 @@ export function AdminOpenApiSettingsPanel({ initialOverview }: { initialOverview
       </section>
 
       <section className="rounded-2xl border bg-card p-5 shadow-sm">
-        <h2 className="text-lg font-semibold">虚拟发布账号池</h2>
+        <h2 className="text-lg font-semibold">会员池</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          当前可用账号：{overview.virtualPublisherCount}。批量账号带有数据库 <code>isVirtual</code> 标识，作者只会从该账号池随机选择。账号资料明确标记为系统虚拟账号。
+          当前可用会员：{overview.poolMemberCount}。发布接口会从会员池中随机选择作者；会员资料按正常注册用户填写，包含昵称、简介、签名和性别。站点启用并配置 AI 时优先由 AI 完善资料，否则使用本地拟真资料。
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("generate-publishers", 5)}>
+            生成 5 个会员
+          </Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("generate-publishers", 20)}>
+            生成 20 个会员
+          </Button>
           <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("generate-publishers", 50)}>
-            生成 50 个账号
+            生成 50 个会员
           </Button>
           <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("generate-publishers", 100)}>
-            生成 100 个账号
+            生成 100 个会员
           </Button>
         </div>
       </section>

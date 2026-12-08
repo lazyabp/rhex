@@ -9,12 +9,12 @@ export async function getOpenApiSettingsOverview() {
     select: { sensitiveStateJson: true },
   })
   const { apiKeyHash } = resolveOpenApiSensitiveConfig(settings?.sensitiveStateJson)
-  const virtualPublisherCount = await prisma.user.count({
+  const poolMemberCount = await prisma.user.count({
     where: { isVirtual: true, status: "ACTIVE" },
   })
 
   return {
     apiKeyConfigured: Boolean(apiKeyHash),
-    virtualPublisherCount,
+    poolMemberCount,
   }
 }

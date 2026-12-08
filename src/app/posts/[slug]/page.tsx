@@ -543,7 +543,7 @@ export default async function PostPage(props: PageProps<"/posts/[slug]">) {
           boards={boards}
           activeBoardSlug={displayPost.boardSlug}
           main={(
-            <article className="mt-6 mb-4 space-y-6">
+            <article className="mt-4 mb-4 space-y-6">
             {displayPost.status === "PENDING" ? (
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
                 当前帖子处于<strong>待审核</strong>状态，仅作者和管理员可查看。{displayPost.reviewNote ? `审核备注：${displayPost.reviewNote}` : "管理员审核通过后才会对其他用户可见。"}

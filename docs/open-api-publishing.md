@@ -34,15 +34,18 @@ does not prevent post creation. Uploaded images continue to use the site's
 size, WebP, watermark, and storage settings.
 
 The response contains the created post ID, slug, review status, and selected
-virtual publisher account. Posts continue through the existing board permission,
-content safety, moderation, and add-on hook checks.
+author. Posts continue through the existing board permission, content safety,
+moderation, and add-on hook checks.
 
-## Publisher pool
+## Member pool
 
-Publisher pool users have `User.isVirtual = true`, are excluded from password
-and phone-code login, and have profile text identifying them as system-managed
-virtual accounts. The admin page can generate batches of 50 or 100. If fewer
-than five active virtual accounts are available, a publishing request refills
-the pool to at least 50 before selecting a random author.
+Publishing accounts are ordinary-looking user profiles with realistic
+nicknames, bios, signatures, and gender. When the site's AI integration is
+enabled and configured, AI generates the profile details first; otherwise a
+local realistic-profile generator is used. Accounts carry the internal
+`User.isVirtual = true` flag and are excluded from password and phone-code
+login. The admin page can generate batches of 5, 20, 50, or 100. If fewer than
+five available accounts remain, a publishing request refills the pool to at
+least 50 before selecting a random author.
 
 Apply the Prisma migration for `User.isVirtual` before deploying this feature.

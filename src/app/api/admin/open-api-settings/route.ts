@@ -37,15 +37,15 @@ export const POST = createAdminRouteHandler(async ({ request }) => {
 
   if (action === "generate-publishers") {
     const count = typeof body.count === "number" ? body.count : Number(body.count)
-    if (!Number.isInteger(count) || count < 50 || count > 100) {
-      apiError(400, "每次生成数量必须在 50 到 100 之间")
+    if (!Number.isInteger(count) || count < 1 || count > 100) {
+      apiError(400, "每次生成数量必须在 1 到 100 之间")
     }
 
     const createdCount = await createVirtualPublisherAccounts(count)
     return apiSuccess({
       createdCount,
       ...(await getOpenApiSettingsOverview()),
-    }, `已生成 ${createdCount} 个虚拟发布账号`)
+    }, `已生成 ${createdCount} 个会员账号`)
   }
 
   apiError(400, "不支持的开放 API 设置操作")
