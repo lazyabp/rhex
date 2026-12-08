@@ -1,7 +1,7 @@
 import { XMLParser } from "fast-xml-parser"
 
 import type { CollectorRawItem } from "@/lib/collector/rules"
-import { safeOutboundFetch } from "@/lib/safe-outbound-http"
+import { collectorFetch } from "@/lib/collector/network"
 
 function recordOf(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null
@@ -125,11 +125,10 @@ export function parseSitemapXml(xml: string, baseUrl: string) {
     .filter((value): value is string => Boolean(value))
 }
 
-async function fetchText(url: string, timeoutMs: number) {
-  const response = await safeOutboundFetch(url, {
-    signal: AbortSignal.timeout(timeoutMs),
+async function fetchText(url: string, timeoutMs?: number) {
+  const response = await collectorFetch(url, {
     headers: { "user-agent": "Mozilla/5.0 (compatible; RhexCollector/1.0)" },
-  })
+  }, { timeoutMs })
   if (!response.ok) {
     throw new Error(`抓取失败：HTTP ${response.status}`)
   }
@@ -146,7 +145,7 @@ export async function collectWebsite(input: {
     throw new Error("网站 URL 必须以 http:// 或 https:// 开头")
   }
 
-  const timeoutMs = input.timeoutMs ?? 15_000
+  const timeoutMs = input.timeoutMs
   const home = await fetchText(baseUrl, timeoutMs)
   const limit = Math.max(1, input.limit)
 

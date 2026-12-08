@@ -7,6 +7,7 @@ import { CollectorAdminPage } from "@/components/admin/collector-admin-page"
 import { listCollectorItems, listCollectorSources } from "@/db/collector-queries"
 import { getAdminActorPermissionState } from "@/lib/admin-page-auth"
 import { getCollectorAiConfig } from "@/lib/collector-ai-config"
+import { getCollectorProxyConfig } from "@/lib/collector-proxy-config"
 import { getSiteSettings } from "@/lib/site-settings"
 import { prisma } from "@/db/client"
 
@@ -24,10 +25,11 @@ export default async function CollectorAdminRoute() {
     redirect("/admin")
   }
 
-  const [sources, items, config, boards] = await Promise.all([
+  const [sources, items, config, proxyConfig, boards] = await Promise.all([
     listCollectorSources(),
     listCollectorItems(undefined, 100),
     getCollectorAiConfig(),
+    getCollectorProxyConfig(),
     prisma.board.findMany({
       where: { status: "ACTIVE" },
       select: { id: true, slug: true, name: true },
@@ -64,6 +66,7 @@ export default async function CollectorAdminRoute() {
           createdAt: item.createdAt.toISOString(),
         }))}
         initialConfig={config}
+        initialProxyConfig={proxyConfig}
         boards={boards}
       />
     </AdminShell>

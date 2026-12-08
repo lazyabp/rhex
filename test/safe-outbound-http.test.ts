@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events"
 import https from "node:https"
 import test from "node:test"
 
-import { isPublicOutboundIp, resolveSafeOutboundTarget, safeOutboundFetch } from "../src/lib/safe-outbound-http"
+import { isPublicOutboundIp, normalizeProxyUrl, resolveSafeOutboundTarget, safeOutboundFetch } from "../src/lib/safe-outbound-http"
 
 test("public outbound IP filter rejects internal, link-local, mapped, and reserved targets", () => {
   for (const address of [
@@ -16,6 +16,13 @@ test("public outbound IP filter rejects internal, link-local, mapped, and reserv
 
   assert.equal(isPublicOutboundIp("8.8.8.8"), true)
   assert.equal(isPublicOutboundIp("2606:4700:4700::1111"), true)
+})
+
+test("proxy URL normalization accepts local and authenticated HTTP proxies only", () => {
+  assert.equal(normalizeProxyUrl("http://127.0.0.1:7890")?.hostname, "127.0.0.1")
+  assert.equal(normalizeProxyUrl("https://user:pass@proxy.example.com:443")?.protocol, "https:")
+  assert.equal(normalizeProxyUrl("socks5://proxy.example.com:1080"), null)
+  assert.equal(normalizeProxyUrl("not a url"), null)
 })
 
 test("safe outbound resolver rejects local URL targets before attempting a request", async () => {

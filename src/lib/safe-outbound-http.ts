@@ -5,6 +5,7 @@ import http from "node:http"
 import https from "node:https"
 import { isIP } from "node:net"
 import { Readable } from "node:stream"
+import tls from "node:tls"
 
 export type SafeOutboundTarget = {
   url: URL
@@ -15,6 +16,8 @@ export type SafeOutboundTarget = {
 type SafeOutboundFetchInit = Omit<RequestInit, "redirect"> & {
   /** Redirects are intentionally never followed automatically. */
   redirect?: "manual"
+  /** Optional HTTP/HTTPS proxy. Target validation still applies. */
+  proxy?: string | URL
 }
 
 function isBlockedIpv4(address: string) {
@@ -87,6 +90,20 @@ function parseOutboundUrl(input: string | URL) {
   return url
 }
 
+/** Parses an administrator-configured HTTP/HTTPS proxy URL. Local proxies are allowed. */
+export function normalizeProxyUrl(value: string | URL): URL | null {
+  try {
+    const url = value instanceof URL ? new URL(value.toString()) : new URL(value.trim())
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null
+    if (!url.hostname) return null
+    decodeURIComponent(url.username)
+    decodeURIComponent(url.password)
+    return url
+  } catch {
+    return null
+  }
+}
+
 /**
  * Resolves a public target once. The resulting address is used by safeOutboundFetch,
  * preventing a second DNS resolution from turning into a DNS-rebinding SSRF.
@@ -141,6 +158,137 @@ function toRequestBody(body: BodyInit | null | undefined) {
   throw new Error("安全出网请求仅支持字符串、Uint8Array 或 ArrayBuffer 请求体")
 }
 
+function toResponseHeaders(value: unknown): Headers {
+  const headers = new Headers()
+  if (value instanceof Headers) return new Headers(value)
+  if (!value || typeof value !== "object" || Array.isArray(value)) return headers
+
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof entry === "string") {
+      headers.set(key, entry)
+    } else if (Array.isArray(entry)) {
+      for (const item of entry) {
+        if (typeof item === "string") headers.append(key, item)
+      }
+    }
+  }
+  return headers
+}
+
+function withProxyAuthorization(headers: Record<string, string>, proxyUrl: URL) {
+  if (!proxyUrl.username && !proxyUrl.password) return headers
+  const username = decodeURIComponent(proxyUrl.username)
+  const password = decodeURIComponent(proxyUrl.password)
+  const token = Buffer.from(`${username}:${password}`).toString("base64")
+  return { ...headers, "proxy-authorization": `Basic ${token}` }
+}
+
+function toWebResponse(response: http.IncomingMessage) {
+  return new Response(Readable.toWeb(response) as unknown as ReadableStream<Uint8Array>, {
+    status: response.statusCode ?? 502,
+    statusText: response.statusMessage ?? "",
+    headers: toResponseHeaders(response.headers),
+  })
+}
+
+async function requestViaProxy(targetUrl: URL, proxyUrl: URL, init: SafeOutboundFetchInit) {
+  const signal = init.signal
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException("The operation was aborted", "AbortError")
+  }
+
+  const method = init.method ?? "GET"
+  const requestBody = toRequestBody(init.body)
+  const baseHeaders = headersToNodeHeaders(init.headers)
+  const targetPort = targetUrl.port || (targetUrl.protocol === "https:" ? "443" : "80")
+
+  return new Promise<Response>((resolve, reject) => {
+    let settled = false
+    let activeRequest: http.ClientRequest | null = null
+    let activeSocket: { destroy: (error?: Error) => void } | null = null
+
+    const cleanup = () => signal?.removeEventListener("abort", abort)
+    const settleReject = (error: Error) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      reject(error)
+    }
+    const settleResolve = (response: http.IncomingMessage) => {
+      if (settled) return
+      settled = true
+      resolve(toWebResponse(response))
+    }
+    const abort = () => {
+      const reason = signal?.reason instanceof Error
+        ? signal.reason
+        : new DOMException("The operation was aborted", "AbortError")
+      activeRequest?.destroy(reason)
+      activeSocket?.destroy(reason)
+    }
+
+    signal?.addEventListener("abort", abort, { once: true })
+
+    if (targetUrl.protocol === "http:") {
+      const proxyModule = proxyUrl.protocol === "https:" ? https : http
+      activeRequest = proxyModule.request({
+        protocol: proxyUrl.protocol,
+        hostname: proxyUrl.hostname,
+        port: proxyUrl.port || undefined,
+        method,
+        path: `${targetUrl.protocol}//${targetUrl.host}${targetUrl.pathname}${targetUrl.search}`,
+        headers: withProxyAuthorization(baseHeaders, proxyUrl),
+      }, settleResolve)
+      activeRequest.once("error", settleReject)
+      if (requestBody) activeRequest.end(requestBody)
+      else activeRequest.end()
+      return
+    }
+
+    const proxyModule = proxyUrl.protocol === "https:" ? https : http
+    const connectRequest = proxyModule.request({
+      protocol: proxyUrl.protocol,
+      hostname: proxyUrl.hostname,
+      port: proxyUrl.port || undefined,
+      method: "CONNECT",
+      path: `${targetUrl.hostname}:${targetPort}`,
+      headers: withProxyAuthorization({ host: `${targetUrl.hostname}:${targetPort}` }, proxyUrl),
+    })
+    activeRequest = connectRequest
+    connectRequest.once("error", settleReject)
+    connectRequest.once("connect", (connectResponse, socket, head) => {
+      activeSocket = socket
+      if ((connectResponse.statusCode ?? 502) !== 200) {
+        socket.destroy()
+        settleReject(new Error(`代理连接失败：HTTP ${connectResponse.statusCode}`))
+        return
+      }
+      if (head.length > 0) socket.unshift(head)
+
+      const secureSocket = tls.connect({ socket, servername: targetUrl.hostname })
+      activeSocket = secureSocket
+      secureSocket.once("error", settleReject)
+
+      const request = https.request({
+        protocol: "https:",
+        hostname: targetUrl.hostname,
+        port: targetUrl.port ? Number(targetUrl.port) : 443,
+        path: `${targetUrl.pathname}${targetUrl.search}`,
+        method,
+        headers: baseHeaders,
+        createConnection: () => secureSocket,
+        agent: false,
+        servername: targetUrl.hostname,
+      }, settleResolve)
+      activeRequest = request
+      request.once("error", settleReject)
+      if (requestBody) request.end(requestBody)
+      else request.end()
+    })
+    connectRequest.end()
+  })
+}
+
 /**
  * Performs one explicitly validated request. It never follows redirects. A custom
  * DNS lookup pins the TCP connection to the address verified above while keeping
@@ -148,6 +296,15 @@ function toRequestBody(body: BodyInit | null | undefined) {
  */
 export async function safeOutboundFetch(input: string | URL, init: SafeOutboundFetchInit = {}): Promise<Response> {
   const target = await resolveSafeOutboundTarget(input)
+
+  if (init.proxy !== undefined) {
+    const proxyUrl = normalizeProxyUrl(init.proxy)
+    if (!proxyUrl) {
+      throw new Error("代理地址不合法，仅支持 http/https 代理")
+    }
+    return requestViaProxy(target.url, proxyUrl, init)
+  }
+
   const requestModule = target.url.protocol === "https:" ? https : http
   const requestBody = toRequestBody(init.body)
   const signal = init.signal

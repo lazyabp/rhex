@@ -50,6 +50,10 @@ export interface CollectorAiSensitiveConfig {
   apiKey: string | null
 }
 
+export interface CollectorProxySensitiveConfig {
+  urls: string[]
+}
+
 export interface SmsSensitiveConfig {
   aliyunAccessKeyId: string | null
   aliyunAccessKeySecret: string | null
@@ -125,6 +129,29 @@ export function mergeCollectorAiSensitiveConfig(
   root[SITE_SETTINGS_SENSITIVE_KEY] = {
     ...state,
     collectorAiConfig: { apiKey: normalizeNullableString(input.apiKey) },
+  }
+  return JSON.stringify(root)
+}
+
+export function resolveCollectorProxySensitiveConfig(sensitiveStateJson?: string | null): CollectorProxySensitiveConfig {
+  const state = readSensitiveSiteSettingsState(sensitiveStateJson)
+  const config = isRecord(state.collectorProxyConfig) ? state.collectorProxyConfig : {}
+  return {
+    urls: Array.isArray(config.urls)
+      ? config.urls.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+      : [],
+  }
+}
+
+export function mergeCollectorProxySensitiveConfig(
+  sensitiveStateJson: string | null | undefined,
+  input: CollectorProxySensitiveConfig,
+) {
+  const root = parseSensitiveStateRoot(sensitiveStateJson)
+  const state = readSensitiveSiteSettingsState(sensitiveStateJson)
+  root[SITE_SETTINGS_SENSITIVE_KEY] = {
+    ...state,
+    collectorProxyConfig: { urls: input.urls },
   }
   return JSON.stringify(root)
 }

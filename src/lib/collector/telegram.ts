@@ -1,4 +1,4 @@
-import { safeOutboundFetch } from "@/lib/safe-outbound-http"
+import { collectorFetch } from "@/lib/collector/network"
 import type { CollectorRawItem } from "@/lib/collector/rules"
 
 const MESSAGE_SPLIT_PATTERN = /(<div class="tgme_widget_message_wrap[^"]*"[^>]*>)/i
@@ -70,10 +70,9 @@ export async function collectTelegram(input: {
     throw new Error("Telegram 频道 URL 不合法，请使用 https://t.me/频道名")
   }
 
-  const response = await safeOutboundFetch(normalizedUrl, {
-    signal: AbortSignal.timeout(input.timeoutMs ?? 15_000),
+  const response = await collectorFetch(normalizedUrl, {
     headers: { "user-agent": "Mozilla/5.0 (compatible; RhexCollector/1.0)" },
-  })
+  }, { timeoutMs: input.timeoutMs })
   if (!response.ok) {
     throw new Error(`Telegram 频道抓取失败：HTTP ${response.status}`)
   }
