@@ -212,6 +212,12 @@ export interface BackgroundJobPayloadMap {
     totalPoints?: number | null
   }
   "payment.crypto.scan": Record<string, never>
+  "collector.run": {
+    sourceId: string
+    trigger: "MANUAL" | "SCHEDULED"
+  }
+  "collector.schedule": Record<string, never>
+  "collector.cleanup": Record<string, never>
 }
 
 export type BackgroundJobName = keyof BackgroundJobPayloadMap

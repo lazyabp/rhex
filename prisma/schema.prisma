@@ -1057,6 +1057,7 @@ model Board {
   boardApplications               BoardApplication[]
   aiModerationSuggestionsAsTarget AiModerationSuggestion[]
   autoCategorizeTasksAsResult     AutoCategorizeTask[]     @relation("AutoCategorizeTaskResultBoard")
+  collectorSources                CollectorSource[]
 
   @@index([zoneId])
   @@index([status])
@@ -3014,4 +3015,128 @@ model AiModerationSuggestion {
   @@index([postId])
   @@index([status, createdAt])
   @@index([reviewerId])
+}
+
+enum CollectorSourceType {
+  TELEGRAM
+  WEBSITE
+}
+
+enum CollectorSourceStatus {
+  ACTIVE
+  PAUSED
+  ERROR
+}
+
+enum CollectorItemStatus {
+  COLLECTED
+  FILTERED
+  DUPLICATE
+  AI_BLOCKED
+  PENDING_REVIEW
+  PUBLISHED
+  FAILED
+}
+
+enum CollectorRunTrigger {
+  MANUAL
+  SCHEDULED
+}
+
+model CollectorSource {
+  id                String                @id @default(cuid())
+  type              CollectorSourceType
+  name              String
+  url               String
+  enabled           Boolean               @default(true)
+  intervalMinutes   Int                   @default(60)
+  nextRunAt         DateTime?             @db.Timestamptz(3)
+  lastRunAt         DateTime?             @db.Timestamptz(3)
+  lastError         String?
+  status            CollectorSourceStatus @default(ACTIVE)
+  targetBoardId     String?
+  publishMode       String?
+  mustKeywords      String?
+  excludeKeywords   String?
+  removeFragments   String?
+  minContentLength  Int                   @default(20)
+  maxItemsPerRun    Int                   @default(30)
+  filterContactInfo Boolean               @default(true)
+  filterEmojiOnly   Boolean               @default(true)
+  aiMarkdownEnabled Boolean               @default(true)
+  createdAt         DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime              @updatedAt
+
+  targetBoard Board?            @relation(fields: [targetBoardId], references: [id], onDelete: SetNull)
+  items       CollectorItem[]
+  dedupes     CollectorDedupe[]
+  runs        CollectorRunLog[]
+
+  @@index([enabled, nextRunAt])
+  @@index([type, status])
+  @@map("collector_source")
+}
+
+model CollectorItem {
+  id            String             @id @default(cuid())
+  sourceId      String
+  externalId    String?
+  canonicalUrl  String?
+  title         String
+  content       String
+  contentHtml   String?
+  imageUrls     String[]           @default([])
+  videoUrls     String[]           @default([])
+  rawJson       Json?
+  contentHash   String
+  status        CollectorItemStatus @default(COLLECTED)
+  postId        String?
+  boardId       String?
+  publishMode   String?
+  aiRiskLevel   String?
+  aiReason      String?
+  aiMarkdown    String?
+  filterReason  String?
+  createdAt     DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime           @updatedAt
+
+  source CollectorSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([sourceId, status])
+  @@index([sourceId, createdAt])
+  @@map("collector_item")
+}
+
+model CollectorDedupe {
+  id          String   @id @default(cuid())
+  sourceId    String
+  dedupeKey   String
+  contentHash String
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  source CollectorSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceId, dedupeKey])
+  @@index([sourceId, contentHash])
+  @@map("collector_dedupe")
+}
+
+model CollectorRunLog {
+  id               String            @id @default(cuid())
+  sourceId         String
+  trigger          CollectorRunTrigger
+  startedAt        DateTime          @default(now()) @db.Timestamptz(3)
+  finishedAt       DateTime?         @db.Timestamptz(3)
+  fetchedCount     Int               @default(0)
+  filteredCount    Int               @default(0)
+  duplicateCount   Int               @default(0)
+  aiBlockedCount   Int               @default(0)
+  publishedCount   Int               @default(0)
+  failedCount      Int               @default(0)
+  errorSummary     String?
+
+  source CollectorSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([sourceId, startedAt])
+  @@map("collector_run_log")
 }

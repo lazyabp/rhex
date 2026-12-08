@@ -2,6 +2,7 @@ import "dotenv/config"
 
 import { ensureBackgroundJobRuntimeReady } from "../src/lib/background-jobs"
 import { scheduleCryptoPaymentScan } from "../src/lib/payment-gateway-crypto-scanner"
+import { scheduleCollectorTasks } from "../src/lib/collector/scheduler"
 import { acquireRedisLease, type RedisLease } from "../src/lib/redis-lease"
 import { createRedisKey, hasRedisUrl } from "../src/lib/redis"
 import { acquireLeaseWithRetry, renewLeaseWithRecovery } from "../src/lib/worker-singleton"
@@ -114,6 +115,7 @@ async function main() {
   console.log("[worker] starting background jobs runtime")
   await ensureBackgroundJobRuntimeReady()
   await scheduleCryptoPaymentScan()
+  await scheduleCollectorTasks()
   startPostViewCountFlushLoop()
   console.log("[worker] background jobs runtime ready")
 }

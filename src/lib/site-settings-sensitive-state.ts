@@ -46,6 +46,10 @@ export interface OpenApiSensitiveConfig {
   apiKeyHash: string | null
 }
 
+export interface CollectorAiSensitiveConfig {
+  apiKey: string | null
+}
+
 export interface SmsSensitiveConfig {
   aliyunAccessKeyId: string | null
   aliyunAccessKeySecret: string | null
@@ -104,6 +108,25 @@ export function resolveOpenApiSensitiveConfig(sensitiveStateJson?: string | null
   return {
     apiKeyHash: normalizeNullableString(openApiConfig.apiKeyHash),
   }
+}
+
+export function resolveCollectorAiSensitiveConfig(sensitiveStateJson?: string | null): CollectorAiSensitiveConfig {
+  const state = readSensitiveSiteSettingsState(sensitiveStateJson)
+  const config = isRecord(state.collectorAiConfig) ? state.collectorAiConfig : {}
+  return { apiKey: normalizeNullableString(config.apiKey) }
+}
+
+export function mergeCollectorAiSensitiveConfig(
+  sensitiveStateJson: string | null | undefined,
+  input: CollectorAiSensitiveConfig,
+) {
+  const root = parseSensitiveStateRoot(sensitiveStateJson)
+  const state = readSensitiveSiteSettingsState(sensitiveStateJson)
+  root[SITE_SETTINGS_SENSITIVE_KEY] = {
+    ...state,
+    collectorAiConfig: { apiKey: normalizeNullableString(input.apiKey) },
+  }
+  return JSON.stringify(root)
 }
 
 export function resolveSmsSensitiveConfig(sensitiveStateJson?: string | null): SmsSensitiveConfig {

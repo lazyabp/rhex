@@ -29,6 +29,7 @@ const ADMIN_MODULE_SEARCH_ITEMS: AdminModuleSearchItem[] = [
   { href: "/admin?tab=levels", label: "等级系统", category: "模块", description: "配置等级、经验和升级规则。", keywords: ["等级", "经验", "升级", "level", "成长值", "等级规则"] },
   { href: "/admin?tab=badges", label: "勋章系统", category: "模块", description: "配置勋章、授予规则和展示。", keywords: ["勋章", "徽章", "badge", "成就", "佩戴勋章"] },
   { href: getAdminSettingsHref("vip", "tasks"), label: "任务系统", category: "模块", description: "配置任务条件、周期、状态和积分奖励。", keywords: ["任务", "任务系统", "任务中心", "每日任务", "新手任务", "挑战任务", "签到任务", "积分任务", "任务奖励", "task"] },
+  { href: "/admin/collector", label: "采集中心", category: "模块", description: "配置 Telegram 与网站采集，定时抓取并发布到社区节点。", keywords: ["采集", "采集中心", "TG采集", "Telegram", "网站采集", "RSS", "定时任务", "去重"] },
   { href: "/admin?tab=verifications", label: "认证系统", category: "模块", description: "审核认证类型和用户认证申请。", keywords: ["认证", "实名", "资质", "审核", "认证申请", "实名审核"] },
   { href: "/admin?tab=verifications&verificationSubTab=types", label: "认证类型", category: "模块子页", description: "配置认证类型、展示样式和申请字段。", keywords: ["认证类型", "认证配置", "实名类型", "资质类型", "新增认证类型", "编辑认证类型"] },
   { href: "/admin?tab=verifications&verificationSubTab=reviews", label: "认证审核", category: "模块子页", description: "独立处理用户认证申请、通过与驳回。", keywords: ["认证审核", "审核认证", "认证申请审核", "实名审核", "资质审核", "待审核认证"] },

@@ -12,6 +12,7 @@ import {
   Megaphone,
   MessageSquare,
   Plug2,
+  Rss,
   Settings,
   Settings2,
   ShieldAlert,
@@ -45,7 +46,7 @@ export type AdminTabKey =
   | "security"
   | "settings"
 
-export type AdminNavKey = AdminTabKey | "apps" | "addons" | "tasks"
+export type AdminNavKey = AdminTabKey | "apps" | "addons" | "tasks" | "collector"
 
 export type AdminSettingsSectionKey =
   | "profile"
@@ -366,6 +367,16 @@ export const adminNavigation: AdminNavigationItem[] = [
     label: "任务系统",
     description: "配置任务条件、周期和积分奖励。",
     icon: ListChecks,
+    group: "system",
+    adminOnly: true,
+    permission: "admin.operations.manage",
+  },
+  {
+    key: "collector",
+    href: "/admin/collector",
+    label: "采集中心",
+    description: "采集 Telegram 频道与网站内容，按规则发布到社区节点。",
+    icon: Rss,
     group: "system",
     adminOnly: true,
     permission: "admin.operations.manage",
