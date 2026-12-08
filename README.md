@@ -338,7 +338,30 @@ X-Open-Api-Key: <后台生成的全站密钥>
 
 不同帖子类型的专属字段会继续经过普通发帖校验；例如投票帖需要 2–8 个选项，悬赏帖需要有效的 `bountyPoints`，拍卖帖和抽奖帖需要相应配置。帖子仍会执行节点权限、内容安全、审核和插件 Hook 等现有流程。
 
-### 3. cURL 示例
+### 3. 获取节点列表
+
+发布前可先调用 `GET /api/open/v1/boards`（同样使用 `X-Open-Api-Key` 请求头）获取当前可发帖的节点：
+
+```bash
+curl --request GET 'https://forum.example/api/open/v1/boards' \
+  --header 'X-Open-Api-Key: <API_KEY>'
+```
+
+`data.boards` 中每个节点包含：
+
+| 字段 | 说明 |
+|------|------|
+| `slug` / `name` | 节点标识与名称；发帖时将 `slug` 作为 `boardSlug` |
+| `zone` | 所属分区的 `id`、`slug`、`name`，无分区时为 `null` |
+| `description` / `iconPath` / `postCount` | 节点简介、图标路径和公开帖子数 |
+| `canPost` / `canPostReason` | 会员池账号能否在该节点发帖，以及不能发帖的原因 |
+| `allowedPostTypes` | 该节点允许的帖子类型，对应发帖请求的 `postType` |
+| `minPostPoints` / `minPostLevel` / `minPostVipLevel` / `requirePostReview` | 发帖积分/等级/VIP 门槛与是否需要审核 |
+| `postPointDelta` / `postIntervalSeconds` | 发帖积分变动与发帖间隔 |
+
+`canPost` 按会员池账号画像（普通会员、Lv.1、0 积分、无 VIP/认证/勋章）计算；列表接口不会触发自动补充会员池。
+
+### 4. cURL 示例
 
 ```bash
 curl --request POST 'https://forum.example/api/open/v1/posts' \
@@ -360,14 +383,14 @@ curl --request POST 'https://forum.example/api/open/v1/posts' \
 
 `curl` 会自动生成 multipart 的 `Content-Type` 和 boundary；不要手动设置 `Content-Type: multipart/form-data`。
 
-### 4. 图片本地化与上传限制
+### 5. 图片本地化与上传限制
 
 - 正文及隐藏内容中的远程 Markdown 图片会尝试下载后存入本站；`post.coverPath` 中的远程封面也会尝试本地化。
 - 远程图片仅允许 HTTP(S)，每篇帖子最多处理 20 张远程图片；下载使用安全出网检查，并遵守站点上传格式、大小、WebP、图片水印和存储配置。
 - 正文图片下载失败时会移除图片标记并保留 alt 文本；没有 alt 文本时会留下简短提示。远程封面下载失败时会忽略封面。处理后的帖子仍须满足站点正常的发帖校验，例如正文长度和节点权限。
 - 单次最多上传 10 个附件，请求大小上限为 200 MB。附件上传还需满足站点的附件开关、文件扩展名、大小和发布账号上传等级设置。
 
-### 5. 成功响应与常见错误
+### 6. 成功响应与常见错误
 
 成功响应使用统一 API 包装格式，`data` 包含帖子 ID、slug、状态和随机分配的作者：
 

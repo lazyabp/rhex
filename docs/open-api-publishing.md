@@ -4,6 +4,17 @@ The publishing endpoint accepts one multipart request and does not use a forum
 session. Configure a shared key in **Admin → Settings → Components → Open API**.
 The key is returned only when generated; the database stores its SHA-256 hash.
 
+## Boards
+
+`GET /api/open/v1/boards` with the `X-Open-Api-Key` header lists active boards.
+Each item includes `slug`, `name`, `zone`, `description`, `postCount`, `canPost`,
+`canPostReason`, and effective posting requirements (`allowedPostTypes`,
+`minPostPoints`, `minPostLevel`, `minPostVipLevel`, `requirePostReview`,
+`postPointDelta`, `postIntervalSeconds`). Use `slug` as `boardSlug` when
+publishing. `canPost` is evaluated against a typical pool author (regular user,
+level 1, no points, no VIP, badges, or verifications); the listing endpoint never
+triggers automatic pool refills.
+
 ## Request
 
 `POST /api/open/v1/posts` with the `X-Open-Api-Key` header and
