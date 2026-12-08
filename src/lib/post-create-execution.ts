@@ -20,6 +20,7 @@ interface ExecutePostCreationOptions {
   request: Request
   author?: CurrentUserRecord | null
   statusMode?: PostCreateStatusMode
+  skipPostInterval?: boolean
   log?: {
     scope: string
     action: string
@@ -77,6 +78,7 @@ export async function executePostCreation(body: unknown, options: ExecutePostCre
     request: options.request,
     author,
     statusMode: options.statusMode,
+    skipPostInterval: options.skipPostInterval,
   })
 
   if (options.log) {

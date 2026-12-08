@@ -336,7 +336,7 @@ X-Open-Api-Key: <后台生成的全站密钥>
 | `auctionConfig` | object | 拍卖帖配置，`postType` 为 `AUCTION` 时使用 |
 | `lotteryConfig` | object | 抽奖帖配置，`postType` 为 `LOTTERY` 时使用 |
 
-不同帖子类型的专属字段会继续经过普通发帖校验；例如投票帖需要 2–8 个选项，悬赏帖需要有效的 `bountyPoints`，拍卖帖和抽奖帖需要相应配置。帖子仍会执行节点权限、内容安全、审核和插件 Hook 等现有流程。
+不同帖子类型的专属字段会继续经过普通发帖校验；例如投票帖需要 2–8 个选项，悬赏帖需要有效的 `bountyPoints`，拍卖帖和抽奖帖需要相应配置。帖子仍会执行节点权限、内容安全、审核和插件 Hook 等现有流程。开放 API 发帖不受节点发帖间隔（`postIntervalSeconds`）限制。
 
 ### 3. 获取节点列表
 
@@ -402,6 +402,7 @@ curl --request POST 'https://forum.example/api/open/v1/posts' \
     "id": "帖子 ID",
     "slug": "帖子 slug",
     "status": "NORMAL",
+    "coverPath": "/uploads/post-covers/post-covers-xxxx.webp",
     "author": {
       "id": 123,
       "username": "linjian2024",

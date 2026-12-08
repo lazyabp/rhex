@@ -44,9 +44,10 @@ is no alt text); a failed remote cover is omitted. Either failure
 does not prevent post creation. Uploaded images continue to use the site's
 size, WebP, watermark, and storage settings.
 
-The response contains the created post ID, slug, review status, and selected
-author. Posts continue through the existing board permission, content safety,
-moderation, and add-on hook checks.
+The response contains the created post ID, slug, review status, final `coverPath`,
+and selected author. Posts continue through the existing board permission,
+content safety, moderation, and add-on hook checks. The board post-interval
+cooldown (`postIntervalSeconds`) is not applied to this endpoint.
 
 ## Member pool
 

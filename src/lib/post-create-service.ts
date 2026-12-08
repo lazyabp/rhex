@@ -52,10 +52,28 @@ const MAX_POST_SLUG_RETRY_COUNT = 8
 
 export type PostCreateStatusMode = "AUTO" | "PUBLISHED" | "PENDING"
 
+export function getPostIntervalWaitSeconds(params: {
+  lastPostAt: Date | string | null | undefined
+  intervalSeconds: number
+  now?: number
+  skip?: boolean
+}) {
+  if (params.skip || params.intervalSeconds <= 0 || !params.lastPostAt) {
+    return 0
+  }
+
+  const waitSeconds = params.intervalSeconds - Math.floor(
+    ((params.now ?? Date.now()) - new Date(params.lastPostAt).getTime()) / 1000,
+  )
+  return waitSeconds > 0 ? waitSeconds : 0
+}
+
 interface CreatePostFlowOptions {
   request: Request
   author?: CurrentUserRecord | null
   statusMode?: PostCreateStatusMode
+  /** 开放 API 等受控入口可跳过节点发帖间隔，不影响普通发帖。 */
+  skipPostInterval?: boolean
 }
 
 function isPostSlugUniqueConstraintError(error: unknown) {
@@ -284,11 +302,13 @@ export async function createPostFlow(body: unknown, options: CreatePostFlowOptio
   })
 
   const lastPostAt = (author as { lastPostAt?: Date | null }).lastPostAt ?? null
-  if (boardContext.settings.postIntervalSeconds > 0 && lastPostAt) {
-    const waitSeconds = boardContext.settings.postIntervalSeconds - Math.floor((Date.now() - new Date(lastPostAt).getTime()) / 1000)
-    if (waitSeconds > 0) {
-      apiError(429, `发帖过于频繁，请 ${waitSeconds} 秒后再试`)
-    }
+  const postIntervalWaitSeconds = getPostIntervalWaitSeconds({
+    lastPostAt,
+    intervalSeconds: boardContext.settings.postIntervalSeconds,
+    skip: options.skipPostInterval,
+  })
+  if (postIntervalWaitSeconds > 0) {
+    apiError(429, `发帖过于频繁，请 ${postIntervalWaitSeconds} 秒后再试`)
   }
 
   const preparedPostDelta = await prepareScopedPointDelta({

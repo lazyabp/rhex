@@ -274,6 +274,7 @@ export const POST = createRouteHandler(async ({ request }) => {
     }
   }
 
+  let uploadedCoverPath: string | null = null
   if (coverFileValue instanceof File) {
     const maxSizeBytes = Math.max(1, settings.uploadMaxFileSizeMb) * 1024 * 1024
     if (coverFileValue.size <= 0 || coverFileValue.size > maxSizeBytes) {
@@ -298,7 +299,8 @@ export const POST = createRouteHandler(async ({ request }) => {
       folder: "post-covers",
       prepared,
     })
-    body.coverPath = upload.urlPath
+    uploadedCoverPath = upload.urlPath
+    body.coverPath = uploadedCoverPath
   }
 
   for (const key of REMOTE_CONTENT_KEYS) {
@@ -328,24 +330,28 @@ export const POST = createRouteHandler(async ({ request }) => {
     }
   }
 
-  const coverPath = typeof body.coverPath === "string" ? body.coverPath.trim() : ""
-  const remoteCoverUrl = normalizeMarkdownMediaUrl(coverPath)
-  if (remoteCoverUrl) {
-    try {
-      body.coverPath = await localizeRemoteImage({
-        url: remoteCoverUrl,
-        folder: "post-covers",
-        request,
-        userId: author.id,
-        username: author.username,
-        settings,
-      })
-    } catch {
-      body.coverPath = null
-      console.warn("[api/open/v1/posts] remote cover skipped", {
-        authorId: author.id,
-        host: remoteCoverUrl.hostname,
-      })
+  // 已通过 multipart 上传的封面不要再当成远程图片二次下载：S3/CDN 的
+  // urlPath 是绝对地址，重新抓取失败时会把刚上传成功的封面清空。
+  if (!uploadedCoverPath) {
+    const coverPath = typeof body.coverPath === "string" ? body.coverPath.trim() : ""
+    const remoteCoverUrl = normalizeMarkdownMediaUrl(coverPath)
+    if (remoteCoverUrl) {
+      try {
+        body.coverPath = await localizeRemoteImage({
+          url: remoteCoverUrl,
+          folder: "post-covers",
+          request,
+          userId: author.id,
+          username: author.username,
+          settings,
+        })
+      } catch {
+        body.coverPath = null
+        console.warn("[api/open/v1/posts] remote cover skipped", {
+          authorId: author.id,
+          host: remoteCoverUrl.hostname,
+        })
+      }
     }
   }
 
@@ -360,6 +366,7 @@ export const POST = createRouteHandler(async ({ request }) => {
   const result = await executePostCreation(body, {
     request,
     author,
+    skipPostInterval: true,
     log: {
       scope: "open-api-posts",
       action: "create-post",
@@ -371,6 +378,7 @@ export const POST = createRouteHandler(async ({ request }) => {
     id: result.post.id,
     slug: result.post.slug,
     status: result.post.status,
+    coverPath: result.post.coverPath,
     author: {
       id: result.author.id,
       username: result.author.username,
