@@ -201,6 +201,9 @@ export const defaultSiteSettingsCreateInput = {
       authPageShowcase: {
         enabled: true,
       },
+      resendProvider: {
+        enabled: false,
+      },
       smsProvider: {
         enabled: false,
         provider: "aliyun",

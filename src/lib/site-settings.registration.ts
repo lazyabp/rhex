@@ -65,4 +65,5 @@ export interface SiteSettingsRegistrationData extends UsernameSensitiveWordSetti
   smsTencentTemplateId: string
   smsTencentTemplateParamKeys: string[]
   smtpEnabled: boolean
+  resendEnabled: boolean
 }

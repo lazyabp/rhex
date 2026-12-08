@@ -67,7 +67,7 @@ export function ProfileSettingsSection({ data }: { data: SettingsPageData }) {
             initialPhone={dbUser?.phone ?? null}
             initialPhoneVerified={Boolean(dbUser?.phoneVerifiedAt)}
             passwordChangeRequireEmailVerification={settings.passwordChangeRequireEmailVerification}
-            emailDeliveryEnabled={settings.smtpEnabled}
+            emailDeliveryEnabled={settings.smtpEnabled || settings.resendEnabled}
             initialActivityVisibility={dbUser?.activityVisibility ?? "PUBLIC"}
             initialIntroductionVisibility={dbUser?.introductionVisibility ?? "PUBLIC"}
             nicknameChangePointCost={data.nicknameChangePointCost}
@@ -91,7 +91,7 @@ export function ProfileSettingsSection({ data }: { data: SettingsPageData }) {
             initialNotificationPreferences={dbUser?.notificationPreferences ?? createDefaultUserNotificationPreferences()}
             initialEmail={dbUser?.email ?? null}
             initialEmailVerified={Boolean(dbUser?.emailVerifiedAt)}
-            emailDeliveryEnabled={settings.smtpEnabled}
+            emailDeliveryEnabled={settings.smtpEnabled || settings.resendEnabled}
           />
         ) : null}
 

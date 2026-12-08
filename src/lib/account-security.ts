@@ -4,6 +4,7 @@ import { enqueueBackgroundJob, registerBackgroundJobHandler } from "@/lib/backgr
 import {
   canSendBusinessEmail,
   deliverLoginIpChangeAlertEmail,
+  hasConfiguredMailer,
   sendPasswordChangeVerificationEmail,
 } from "@/lib/mailer"
 import { isEmailBusinessSwitchEnabled } from "@/lib/email-business-switches"
@@ -16,10 +17,6 @@ const LOGIN_IP_CHANGE_ALERT_JOB_NAME = "security.login-ip-change-email-alert"
 
 function normalizeComparableIp(ip: string | null | undefined) {
   return typeof ip === "string" ? ip.trim() : ""
-}
-
-function hasMailerConfig(settings: Awaited<ReturnType<typeof getServerSiteSettings>>) {
-  return Boolean(settings.smtpEnabled && settings.smtpHost && settings.smtpPort && settings.smtpUser && settings.smtpPass && settings.smtpFrom)
 }
 
 function formatLoginAlertTime(value: string) {
@@ -167,7 +164,7 @@ registerBackgroundJobHandler(LOGIN_IP_CHANGE_ALERT_JOB_NAME, async (payload) => 
   if (
     !settings.loginIpChangeEmailAlertEnabled
     || !isEmailBusinessSwitchEnabled(settings.emailBusinessSwitches, "loginIpChangeAlert")
-    || !hasMailerConfig(settings)
+    || !hasConfiguredMailer(settings)
   ) {
     return
   }

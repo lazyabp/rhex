@@ -37,6 +37,7 @@ import type {
   RegisterPasswordPolicySettings,
   RegistrationEmailTemplateSettings,
   RegistrationRewardSettings,
+  ResendProviderSettings,
   SiteSecuritySettings,
   SiteEmailBusinessSwitchSettings,
   SmsBuiltinProvider,
@@ -671,6 +672,31 @@ export function mergeSmsProviderSettings(
       tencentTemplateId: input.tencentTemplateId.trim(),
       tencentTemplateParamKeys: normalizeStringList(input.tencentTemplateParamKeys, ["code"]),
     },
+  })
+}
+
+export function resolveResendProviderSettings(options: {
+  appStateJson?: string | null
+} = {}): ResendProviderSettings {
+  const siteSettingsState = readSiteSettingsState(options.appStateJson)
+  const resendProvider = isRecord(siteSettingsState.resendProvider)
+    ? siteSettingsState.resendProvider
+    : {}
+
+  return {
+    enabled: typeof resendProvider.enabled === "boolean" ? resendProvider.enabled : false,
+  }
+}
+
+export function mergeResendProviderSettings(
+  appStateJson: string | null | undefined,
+  input: ResendProviderSettings,
+) {
+  const siteSettingsState = readSiteSettingsState(appStateJson)
+
+  return writeSiteSettingsState(appStateJson, {
+    ...siteSettingsState,
+    resendProvider: { enabled: Boolean(input.enabled) },
   })
 }
 

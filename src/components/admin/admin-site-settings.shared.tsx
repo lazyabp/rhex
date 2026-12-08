@@ -173,6 +173,9 @@ export interface AdminBasicSettingsInitialSettings {
   smtpPass?: string | null
   smtpFrom?: string | null
   smtpSecure: boolean
+  resendEnabled: boolean
+  resendApiKey?: string | null
+  resendFrom?: string | null
 }
 
 export type AdminBasicSettingsMode = "profile" | "registration" | "interaction" | "board-applications"
@@ -366,6 +369,9 @@ export interface AdminBasicSettingsDraft {
   smtpPass: string
   smtpFrom: string
   smtpSecure: boolean
+  resendEnabled: boolean
+  resendApiKey: string
+  resendFrom: string
 }
 
 function getRegisteredMinutesConditionValue(settings: InteractionGateSettings, action: "POST_CREATE" | "COMMENT_CREATE") {
@@ -632,6 +638,9 @@ export function createAdminBasicSettingsDraft(initialSettings: AdminBasicSetting
     smtpPass: initialSettings.smtpPass ?? "",
     smtpFrom: initialSettings.smtpFrom ?? "",
     smtpSecure: coerceBoolean(initialSettings.smtpSecure, false),
+    resendEnabled: coerceBoolean(initialSettings.resendEnabled, false),
+    resendApiKey: initialSettings.resendApiKey ?? "",
+    resendFrom: initialSettings.resendFrom ?? "",
   }
 }
 
@@ -780,6 +789,9 @@ export function buildAdminBasicSettingsPayload(draft: AdminBasicSettingsDraft, m
       smtpPass: draft.smtpPass,
       smtpFrom: draft.smtpFrom,
       smtpSecure: draft.smtpSecure,
+      resendEnabled: draft.resendEnabled,
+      resendApiKey: draft.resendApiKey,
+      resendFrom: draft.resendFrom,
       section: "site-registration",
     }
   }

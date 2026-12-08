@@ -5,6 +5,8 @@ import { isEmailBusinessSwitchEnabled, type EmailBusinessSwitchKey } from "@/lib
 import { renderEmailTemplate } from "@/lib/email-template-settings"
 import { getServerSiteSettings } from "@/lib/site-settings"
 
+type MailerSettings = Awaited<ReturnType<typeof getServerSiteSettings>>
+
 export interface MailerTransportConfig {
   siteName?: string | null
   smtpHost?: string | null
@@ -13,17 +15,32 @@ export interface MailerTransportConfig {
   smtpPass?: string | null
   smtpFrom?: string | null
   smtpSecure?: boolean
+  resendEnabled?: boolean
+  resendApiKey?: string | null
+  resendFrom?: string | null
 }
 
-interface ResolvedMailerTransportConfig {
-  siteName?: string | null
-  smtpHost: string
-  smtpPort: number
-  smtpUser: string
-  smtpPass: string
-  smtpFrom: string
-  smtpSecure?: boolean
+interface ResendTransportConfig {
+  apiKey: string
+  from: string
 }
+
+interface MailerContext {
+  settings: MailerSettings
+  transporter: ReturnType<typeof nodemailer.createTransport> | null
+  smtpFrom: string | null
+  resend: ResendTransportConfig | null
+}
+
+interface OutboundEmailMessage {
+  to: string
+  subject: string
+  text: string
+  html: string
+}
+
+const RESEND_API_URL = "https://api.resend.com/emails"
+const RESEND_TIMEOUT_MS = 15_000
 
 function escapeHtml(value: string) {
   return value
@@ -34,64 +51,130 @@ function escapeHtml(value: string) {
     .replaceAll("'", "&#39;")
 }
 
-function hasMailerConfig(settings: Awaited<ReturnType<typeof getServerSiteSettings>>) {
-  return Boolean(settings.smtpEnabled && settings.smtpHost && settings.smtpPort && settings.smtpUser && settings.smtpPass && settings.smtpFrom)
+function hasSmtpTransportConfig(settings: MailerTransportConfig) {
+  return Boolean(settings.smtpHost && settings.smtpPort && settings.smtpUser && settings.smtpPass && settings.smtpFrom)
+}
+
+function hasResendTransportConfig(settings: MailerTransportConfig) {
+  return Boolean(settings.resendApiKey && settings.resendFrom)
+}
+
+export function hasConfiguredMailer(settings: MailerSettings) {
+  return hasResendTransportConfig(settings) && settings.resendEnabled
+    || hasSmtpTransportConfig(settings) && Boolean(settings.smtpEnabled)
 }
 
 export async function canSendEmail() {
   const settings = await getServerSiteSettings()
-  return hasMailerConfig(settings)
+  return hasConfiguredMailer(settings)
 }
 
 export async function canSendBusinessEmail(key: EmailBusinessSwitchKey) {
   const settings = await getServerSiteSettings()
-  return hasMailerConfig(settings) && isEmailBusinessSwitchEnabled(settings.emailBusinessSwitches, key)
+  return hasConfiguredMailer(settings) && isEmailBusinessSwitchEnabled(settings.emailBusinessSwitches, key)
 }
 
 async function shouldDeliverBusinessEmail(key: EmailBusinessSwitchKey) {
   return canSendBusinessEmail(key)
 }
 
-function assertMailerConfig(config: MailerTransportConfig): asserts config is ResolvedMailerTransportConfig {
-  if (!config.smtpHost || !config.smtpPort || !config.smtpUser || !config.smtpPass || !config.smtpFrom) {
-    throw new Error("请完整填写 SMTP 主机、端口、账号、密码和发件人地址")
-  }
-}
-
-async function createMailerContext(config?: MailerTransportConfig) {
+async function createMailerContext(config?: MailerTransportConfig): Promise<MailerContext> {
   const siteSettings = await getServerSiteSettings()
   const settings = config ?? siteSettings
 
-  if (!config && !siteSettings.smtpEnabled) {
-    throw new Error("当前未配置 SMTP 邮件发送，请先到后台基础设置中完成 SMTP 配置")
-  }
-  assertMailerConfig(settings)
-  const { smtpFrom, smtpHost, smtpPass, smtpPort, smtpSecure, smtpUser } = settings
+  const resendReady = hasResendTransportConfig(settings)
+    && (config ? config.resendEnabled !== false : Boolean(siteSettings.resendEnabled))
+  const smtpReady = hasSmtpTransportConfig(settings) && (config ? true : Boolean(siteSettings.smtpEnabled))
 
-  const transporter = nodemailer.createTransport({
-    host: smtpHost,
-    port: smtpPort,
-    secure: smtpSecure ?? false,
-    auth: {
-      user: smtpUser,
-      pass: smtpPass,
-    },
-  })
+  if (!resendReady && !smtpReady) {
+    throw new Error("当前未启用可用的邮件发送通道，请先到后台基础设置中启用并配置 RESEND 或 SMTP")
+  }
+
+  const smtpHost = settings.smtpHost
+  const smtpPort = settings.smtpPort
+  const smtpUser = settings.smtpUser
+  const smtpPass = settings.smtpPass
+  const smtpFrom = settings.smtpFrom
+  const transporter = smtpReady && smtpHost && smtpPort && smtpUser && smtpPass && smtpFrom
+    ? nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: settings.smtpSecure ?? false,
+      auth: { user: smtpUser, pass: smtpPass },
+    })
+    : null
 
   return {
     settings: {
       ...siteSettings,
       ...settings,
-      smtpFrom,
       siteName: settings.siteName || siteSettings.siteName,
-      smtpHost,
-      smtpPort,
-      smtpUser,
-      smtpPass,
-      smtpSecure: smtpSecure ?? false,
-    } as typeof siteSettings & { siteName: string; smtpFrom: string; smtpHost: string; smtpPort: number; smtpUser: string; smtpPass: string; smtpSecure: boolean },
+    } as MailerSettings,
     transporter,
+    smtpFrom: smtpFrom ?? null,
+    resend: resendReady && settings.resendApiKey && settings.resendFrom
+      ? { apiKey: settings.resendApiKey, from: settings.resendFrom }
+      : null,
   }
+}
+
+function describeError(error: unknown) {
+  return error instanceof Error ? error.message : String(error)
+}
+
+async function sendResendEmail(config: ResendTransportConfig, message: OutboundEmailMessage) {
+  let response: Response
+  try {
+    response = await fetch(RESEND_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${config.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: config.from,
+        to: [message.to],
+        subject: message.subject,
+        text: message.text,
+        html: message.html,
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
+    })
+  } catch (error) {
+    throw new Error(`RESEND 请求失败：${describeError(error)}`)
+  }
+
+  if (!response.ok) {
+    const detail = (await response.text().catch(() => "")).trim().slice(0, 300)
+    throw new Error(`RESEND 发送失败（HTTP ${response.status}）${detail ? `：${detail}` : ""}`)
+  }
+}
+
+async function deliverThroughConfiguredMailer(context: MailerContext, message: OutboundEmailMessage) {
+  if (context.resend) {
+    try {
+      await sendResendEmail(context.resend, message)
+      return
+    } catch (error) {
+      if (!context.transporter || !context.smtpFrom) {
+        throw error
+      }
+      console.warn(`[mailer] RESEND 发送失败，尝试 SMTP 发送：${describeError(error)}`)
+    }
+  }
+
+  if (!context.transporter || !context.smtpFrom) {
+    throw new Error("当前没有可用的邮件发送通道")
+  }
+
+  await context.transporter.sendMail({
+    from: context.smtpFrom,
+    to: message.to,
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+  })
 }
 
 
@@ -103,19 +186,18 @@ export async function deliverRegisterVerificationEmail(input: { to: string; code
   if (!(await shouldDeliverBusinessEmail("registerVerification"))) {
     return
   }
-  const { settings, transporter } = await createMailerContext()
+  const context = await createMailerContext()
   const variables = {
-    siteName: settings.siteName,
+    siteName: context.settings.siteName,
     code: input.code,
     username: "",
   }
 
-  await transporter.sendMail({
-    from: settings.smtpFrom,
+  await deliverThroughConfiguredMailer(context, {
     to: input.to,
-    subject: renderEmailTemplate(settings.registrationEmailTemplates.registerVerification.subject, variables),
-    text: renderEmailTemplate(settings.registrationEmailTemplates.registerVerification.text, variables),
-    html: renderEmailTemplate(settings.registrationEmailTemplates.registerVerification.html, variables),
+    subject: renderEmailTemplate(context.settings.registrationEmailTemplates.registerVerification.subject, variables),
+    text: renderEmailTemplate(context.settings.registrationEmailTemplates.registerVerification.text, variables),
+    html: renderEmailTemplate(context.settings.registrationEmailTemplates.registerVerification.html, variables),
   })
 }
 
@@ -127,19 +209,18 @@ export async function deliverResetPasswordVerificationEmail(input: { to: string;
   if (!(await shouldDeliverBusinessEmail("resetPasswordVerification"))) {
     return
   }
-  const { settings, transporter } = await createMailerContext()
+  const context = await createMailerContext()
   const variables = {
-    siteName: settings.siteName,
+    siteName: context.settings.siteName,
     code: input.code,
     username: input.username,
   }
 
-  await transporter.sendMail({
-    from: settings.smtpFrom,
+  await deliverThroughConfiguredMailer(context, {
     to: input.to,
-    subject: renderEmailTemplate(settings.registrationEmailTemplates.resetPasswordVerification.subject, variables),
-    text: renderEmailTemplate(settings.registrationEmailTemplates.resetPasswordVerification.text, variables),
-    html: renderEmailTemplate(settings.registrationEmailTemplates.resetPasswordVerification.html, variables),
+    subject: renderEmailTemplate(context.settings.registrationEmailTemplates.resetPasswordVerification.subject, variables),
+    text: renderEmailTemplate(context.settings.registrationEmailTemplates.resetPasswordVerification.text, variables),
+    html: renderEmailTemplate(context.settings.registrationEmailTemplates.resetPasswordVerification.html, variables),
   })
 }
 
@@ -151,19 +232,18 @@ export async function deliverPasswordChangeVerificationEmail(input: { to: string
   if (!(await shouldDeliverBusinessEmail("passwordChangeVerification"))) {
     return
   }
-  const { settings, transporter } = await createMailerContext()
+  const context = await createMailerContext()
   const variables = {
-    siteName: settings.siteName,
+    siteName: context.settings.siteName,
     code: input.code,
     username: input.username,
   }
 
-  await transporter.sendMail({
-    from: settings.smtpFrom,
+  await deliverThroughConfiguredMailer(context, {
     to: input.to,
-    subject: renderEmailTemplate(settings.registrationEmailTemplates.passwordChangeVerification.subject, variables),
-    text: renderEmailTemplate(settings.registrationEmailTemplates.passwordChangeVerification.text, variables),
-    html: renderEmailTemplate(settings.registrationEmailTemplates.passwordChangeVerification.html, variables),
+    subject: renderEmailTemplate(context.settings.registrationEmailTemplates.passwordChangeVerification.subject, variables),
+    text: renderEmailTemplate(context.settings.registrationEmailTemplates.passwordChangeVerification.text, variables),
+    html: renderEmailTemplate(context.settings.registrationEmailTemplates.passwordChangeVerification.html, variables),
   })
 }
 
@@ -191,7 +271,7 @@ export async function deliverLoginIpChangeAlertEmail(input: {
   if (!(await shouldDeliverBusinessEmail("loginIpChangeAlert"))) {
     return
   }
-  const { settings, transporter } = await createMailerContext()
+  const context = await createMailerContext()
   const accountName = input.displayName?.trim() || input.username
   const userAgent = input.userAgent?.trim() || "未知设备"
   const safeAccountName = escapeHtml(accountName)
@@ -201,7 +281,7 @@ export async function deliverLoginIpChangeAlertEmail(input: {
   const safeLoginAt = escapeHtml(input.loginAt)
   const safeUserAgent = escapeHtml(userAgent)
   const textVariables = {
-    siteName: settings.siteName,
+    siteName: context.settings.siteName,
     displayName: accountName,
     username: input.username,
     currentIp: input.currentIp,
@@ -210,7 +290,7 @@ export async function deliverLoginIpChangeAlertEmail(input: {
     userAgent,
   }
   const htmlVariables = {
-    siteName: escapeHtml(settings.siteName),
+    siteName: escapeHtml(context.settings.siteName),
     displayName: safeAccountName,
     username: safeUsername,
     currentIp: safeCurrentIp,
@@ -219,12 +299,11 @@ export async function deliverLoginIpChangeAlertEmail(input: {
     userAgent: safeUserAgent,
   }
 
-  await transporter.sendMail({
-    from: settings.smtpFrom,
+  await deliverThroughConfiguredMailer(context, {
     to: input.to,
-    subject: renderEmailTemplate(settings.registrationEmailTemplates.loginIpChangeAlert.subject, textVariables),
-    text: renderEmailTemplate(settings.registrationEmailTemplates.loginIpChangeAlert.text, textVariables),
-    html: renderEmailTemplate(settings.registrationEmailTemplates.loginIpChangeAlert.html, htmlVariables),
+    subject: renderEmailTemplate(context.settings.registrationEmailTemplates.loginIpChangeAlert.subject, textVariables),
+    text: renderEmailTemplate(context.settings.registrationEmailTemplates.loginIpChangeAlert.text, textVariables),
+    html: renderEmailTemplate(context.settings.registrationEmailTemplates.loginIpChangeAlert.html, htmlVariables),
   })
 }
 
@@ -266,9 +345,9 @@ export async function deliverPaymentGatewayOrderSuccessEmail(input: {
   if (!(await shouldDeliverBusinessEmail("paymentOrderSuccess"))) {
     return
   }
-  const { settings, transporter } = await createMailerContext()
+  const context = await createMailerContext()
   const variables = {
-    siteName: settings.siteName,
+    siteName: context.settings.siteName,
     merchantOrderNo: input.merchantOrderNo,
     bizScene: input.bizScene,
     orderSubject: input.orderSubject,
@@ -284,12 +363,11 @@ export async function deliverPaymentGatewayOrderSuccessEmail(input: {
     totalPoints: typeof input.totalPoints === "number" ? String(input.totalPoints) : "",
   }
 
-  await transporter.sendMail({
-    from: settings.smtpFrom,
+  await deliverThroughConfiguredMailer(context, {
     to: input.to,
-    subject: renderEmailTemplate(settings.registrationEmailTemplates.paymentOrderSuccessNotification.subject, variables),
-    text: renderEmailTemplate(settings.registrationEmailTemplates.paymentOrderSuccessNotification.text, variables),
-    html: renderEmailTemplate(settings.registrationEmailTemplates.paymentOrderSuccessNotification.html, variables),
+    subject: renderEmailTemplate(context.settings.registrationEmailTemplates.paymentOrderSuccessNotification.subject, variables),
+    text: renderEmailTemplate(context.settings.registrationEmailTemplates.paymentOrderSuccessNotification.text, variables),
+    html: renderEmailTemplate(context.settings.registrationEmailTemplates.paymentOrderSuccessNotification.html, variables),
   })
 }
 
@@ -313,10 +391,9 @@ export async function deliverUserNotificationEmail(input: {
   if (input.businessKey && !(await shouldDeliverBusinessEmail(input.businessKey))) {
     return
   }
-  const { settings, transporter } = await createMailerContext()
+  const context = await createMailerContext()
 
-  await transporter.sendMail({
-    from: settings.smtpFrom,
+  await deliverThroughConfiguredMailer(context, {
     to: input.to,
     subject: input.subject,
     text: input.text,
@@ -324,30 +401,12 @@ export async function deliverUserNotificationEmail(input: {
   })
 }
 
-export function sendSmtpTestEmail(input: {
-  to: string
-  siteName?: string | null
-  smtpHost?: string | null
-  smtpPort?: number | null
-  smtpUser?: string | null
-  smtpPass?: string | null
-  smtpFrom?: string | null
-  smtpSecure?: boolean
-}) {
+export function sendSmtpTestEmail(input: MailerTransportConfig & { to: string }) {
   return enqueueBackgroundJob("email.smtp-test", input)
 }
 
-export async function deliverSmtpTestEmail(input: {
-  to: string
-  siteName?: string | null
-  smtpHost?: string | null
-  smtpPort?: number | null
-  smtpUser?: string | null
-  smtpPass?: string | null
-  smtpFrom?: string | null
-  smtpSecure?: boolean
-}) {
-  const { settings, transporter } = await createMailerContext({
+export async function deliverSmtpTestEmail(input: MailerTransportConfig & { to: string }) {
+  const context = await createMailerContext({
     siteName: input.siteName,
     smtpHost: input.smtpHost,
     smtpPort: input.smtpPort,
@@ -355,14 +414,16 @@ export async function deliverSmtpTestEmail(input: {
     smtpPass: input.smtpPass,
     smtpFrom: input.smtpFrom,
     smtpSecure: input.smtpSecure,
+    resendEnabled: input.resendEnabled,
+    resendApiKey: input.resendApiKey,
+    resendFrom: input.resendFrom,
   })
 
-  await transporter.verify()
-  await transporter.sendMail({
-    from: settings.smtpFrom,
+  const siteName = context.settings.siteName
+  await deliverThroughConfiguredMailer(context, {
     to: input.to,
-    subject: `${settings.siteName} SMTP 测试邮件`,
-    text: `这是一封来自 ${settings.siteName} 的 SMTP 测试邮件。若你收到此邮件，说明当前 SMTP 配置可正常连接并发送。`,
-    html: `<div style="font-family:Arial,sans-serif;line-height:1.7;color:#111"><h2>${settings.siteName} SMTP 测试</h2><p>这是一封后台手动触发的测试邮件。</p><p>如果你收到这封邮件，说明当前 SMTP 主机、端口、账号、密码和发件人配置已经可以正常发送。</p></div>`,
+    subject: `${siteName} 邮件发送测试`,
+    text: `这是一封来自 ${siteName} 的测试邮件。若你收到此邮件，说明当前邮件发送通道可正常工作。`,
+    html: `<div style="font-family:Arial,sans-serif;line-height:1.7;color:#111"><h2>${escapeHtml(siteName)} 邮件发送测试</h2><p>这是一封后台手动触发的测试邮件。</p><p>如果你收到这封邮件，说明当前邮件发送通道可以正常发送。</p></div>`,
   })
 }

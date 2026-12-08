@@ -11,6 +11,7 @@ import {
   mergeRegisterPasswordPolicySettings,
   mergeRegistrationEmailTemplateSettings,
   mergeRegistrationRewardSettings,
+  mergeResendProviderSettings,
   mergeEmailBusinessSwitchSettings,
   mergeSiteSecuritySettings,
   mergeSmsProviderSettings,
@@ -23,12 +24,13 @@ import {
   resolveRegisterPasswordPolicySettings,
   resolveRegistrationRewardSettings,
   resolveEmailBusinessSwitchSettings,
+  resolveResendProviderSettings,
   resolveSiteSecuritySettings,
   resolveSmsProviderSettings,
   resolveUsernameSensitiveWordSettings,
 } from "@/lib/site-settings-app-state"
 import { normalizeEmailBusinessSwitchSettings } from "@/lib/email-business-switches"
-import { mergeAuthProviderSensitiveConfig, mergeCaptchaSensitiveConfig, mergeSmsSensitiveConfig, resolveSmsSensitiveConfig } from "@/lib/site-settings-sensitive-state"
+import { mergeAuthProviderSensitiveConfig, mergeCaptchaSensitiveConfig, mergeResendSensitiveConfig, mergeSmsSensitiveConfig, resolveResendSensitiveConfig, resolveSmsSensitiveConfig } from "@/lib/site-settings-sensitive-state"
 import { normalizeCaptchaMode } from "@/lib/shared/config-parsers"
 import { normalizeUsernameSensitiveWords } from "@/lib/username-sensitive-words"
 import { normalizePasswordMinLength, normalizePasswordStrength } from "@/lib/password-policy"
@@ -74,6 +76,10 @@ export async function updateRegistrationSiteSettingsSection(existing: SiteSettin
   const existingEmailBusinessSwitches = resolveEmailBusinessSwitchSettings({
     appStateJson: existing.appStateJson,
   })
+  const existingResendProviderSettings = resolveResendProviderSettings({
+    appStateJson: existing.appStateJson,
+  })
+  const existingResendSensitiveConfig = resolveResendSensitiveConfig(existing.sensitiveStateJson)
   const existingRegisterInviteCodeHelpSettings = resolveRegisterInviteCodeHelpSettings({
     appStateJson: existing.appStateJson,
   })
@@ -227,6 +233,9 @@ export async function updateRegistrationSiteSettingsSection(existing: SiteSettin
   const smtpPass = readOptionalStringField(body, "smtpPass") || null
   const smtpFrom = readOptionalStringField(body, "smtpFrom") || null
   const smtpSecure = Boolean(body.smtpSecure)
+  const resendEnabled = Boolean(body.resendEnabled)
+  const resendApiKey = readOptionalStringField(body, "resendApiKey") || null
+  const resendFrom = readOptionalStringField(body, "resendFrom") || null
   const registerVerificationEmailSubject = readOptionalStringField(body, "registerVerificationEmailSubject") || existingRegistrationEmailTemplateSettings.registerVerification.subject
   const registerVerificationEmailText = readOptionalStringField(body, "registerVerificationEmailText") || existingRegistrationEmailTemplateSettings.registerVerification.text
   const registerVerificationEmailHtml = readOptionalStringField(body, "registerVerificationEmailHtml") || existingRegistrationEmailTemplateSettings.registerVerification.html
@@ -280,6 +289,15 @@ export async function updateRegistrationSiteSettingsSection(existing: SiteSettin
 
   if (smtpEnabled && (!smtpHost || !smtpPort || !smtpUser || !smtpPass || !smtpFrom)) {
     apiError(400, "开启 SMTP 时请完整填写主机、端口、账号、密码和发件人地址")
+  }
+
+  if (resendEnabled && (!resendApiKey || !resendFrom)) {
+    apiError(400, "开启 RESEND 时请完整填写 API Key 和发件人地址")
+  }
+
+  const resendFromEmail = resendFrom?.match(/<([^<>@\s]+@[^<>@\s]+)>/)?.[1] || resendFrom?.trim() || ""
+  if (resendEnabled && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resendFromEmail)) {
+    apiError(400, "RESEND 发件人地址格式不正确")
   }
 
   if (smsEnabled && smsProvider === "aliyun" && (!smsAliyunAccessKeyId || !smsAliyunAccessKeySecret || !smsAliyunSignName || !smsAliyunTemplateCode)) {
@@ -381,7 +399,10 @@ export async function updateRegistrationSiteSettingsSection(existing: SiteSettin
     tencentTemplateId: smsTencentTemplateId ?? "",
     tencentTemplateParamKeys: smsTencentTemplateParamKeys,
   })
-  const appStateJson = mergeEmailBusinessSwitchSettings(appStateWithSmsProvider, emailBusinessSwitches)
+  const appStateWithEmailBusinessSwitches = mergeEmailBusinessSwitchSettings(appStateWithSmsProvider, emailBusinessSwitches)
+  const appStateJson = mergeResendProviderSettings(appStateWithEmailBusinessSwitches, {
+    enabled: resendEnabled || existingResendProviderSettings.enabled && !("resendEnabled" in body),
+  })
   const currentSensitiveStateJson = ("sensitiveStateJson" in existing ? existing.sensitiveStateJson : null) ?? null
   const sensitiveStateWithAuthProvider = mergeAuthProviderSensitiveConfig(currentSensitiveStateJson, {
     githubClientId,
@@ -398,11 +419,15 @@ export async function updateRegistrationSiteSettingsSection(existing: SiteSettin
       : null,
   })
   const existingSmsSensitiveConfig = resolveSmsSensitiveConfig(currentSensitiveStateJson)
-  const sensitiveStateJson = mergeSmsSensitiveConfig(sensitiveStateWithCaptcha, {
+  const sensitiveStateWithSms = mergeSmsSensitiveConfig(sensitiveStateWithCaptcha, {
     aliyunAccessKeyId: smsEnabled ? smsAliyunAccessKeyId : existingSmsSensitiveConfig.aliyunAccessKeyId,
     aliyunAccessKeySecret: smsEnabled ? smsAliyunAccessKeySecret : existingSmsSensitiveConfig.aliyunAccessKeySecret,
     tencentSecretId: smsEnabled ? smsTencentSecretId : existingSmsSensitiveConfig.tencentSecretId,
     tencentSecretKey: smsEnabled ? smsTencentSecretKey : existingSmsSensitiveConfig.tencentSecretKey,
+  })
+  const sensitiveStateJson = mergeResendSensitiveConfig(sensitiveStateWithSms, {
+    apiKey: resendEnabled ? resendApiKey : existingResendSensitiveConfig.apiKey,
+    from: resendFrom && resendFrom.trim() ? resendFrom.trim() : existingResendSensitiveConfig.from,
   })
 
   const settings = await updateSiteSettingsRecord(existing.id, {

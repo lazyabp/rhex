@@ -374,6 +374,10 @@ export interface SmsProviderSettings {
   tencentTemplateParamKeys: string[]
 }
 
+export interface ResendProviderSettings {
+  enabled: boolean
+}
+
 export interface AuthPageShowcaseSettings {
   enabled: boolean
   text: string

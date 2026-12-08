@@ -573,7 +573,7 @@ curl --request POST 'https://forum.example/api/open/v1/posts/post-1/comments' \
 - 注册与邀请
 - 验证码
 - GitHub / Google / Passkey
-- SMTP
+- RESEND / SMTP 邮件发送（RESEND 优先，失败自动回退 SMTP）
 - 节点申请
 - 评论与互动
 - 匿名发帖

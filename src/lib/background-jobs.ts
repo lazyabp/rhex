@@ -113,6 +113,9 @@ export interface BackgroundJobPayloadMap {
     smtpPass?: string | null
     smtpFrom?: string | null
     smtpSecure?: boolean
+    resendEnabled?: boolean
+    resendApiKey?: string | null
+    resendFrom?: string | null
   }
   "sms.send": {
     phone: string

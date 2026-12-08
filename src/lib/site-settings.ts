@@ -22,9 +22,9 @@ import { parseMarkdownEmojiMapJson } from "@/lib/markdown-emoji"
 import { normalizeCommentLoadMode } from "@/lib/comment-load-mode"
 import { normalizePostListLoadMode } from "@/lib/post-list-load-mode"
 import { normalizePostListDisplayMode } from "@/lib/post-list-display"
-import { resolveAnonymousPostSettings, resolveAttachmentFeatureSettings, resolveAuthProviderSettings, resolveAvatarChangePointCostSettings, resolveBoardApplicationSettings, resolveBoardTreasurySettings, resolveCheckInMakeUpPriceSettings, resolveCheckInRewardSettings, resolveCheckInStreakSettings, resolveCommentAccessSettings, resolveEmailBusinessSwitchSettings, resolveFooterCopyrightSettings, resolveForumAccessSettings, resolveHomeFeedPostListLoadSettings, resolveHomeHotFeedSettings, resolveHomeSidebarAnnouncementSettings, resolveImageWatermarkSettings, resolveInteractionGateSettings, resolveIntroductionChangePointCostSettings, resolveInviteCodePurchasePriceSettings, resolveLeftSidebarDisplaySettings, resolveLeftSidebarHomeSettings, resolveLeftSidebarNavigationSettings, resolveMarkdownImageUploadSettings, resolveMentionRecommendationSettings, resolveMessageMediaSettings, resolveNicknameChangePointCostSettings, resolvePostContentLengthSettings, resolvePostJackpotSettings, resolvePostPageSizeSettings, resolvePostRedPacketSettings, resolvePostSlugGenerationSettings, resolveRegisterEmailWhitelistSettings, resolveRegisterInviteCodeHelpSettings, resolveRegisterNicknameLengthSettings, resolveRegisterPasswordPolicySettings, resolveRegistrationEmailTemplateSettings, resolveRegistrationRewardSettings, resolveSiteBrandingSettings, resolveSiteChatSettings, resolveSiteSecuritySettings, resolveSmsProviderSettings, resolveThemeCustomizationSettingsFromAppState, resolveUploadImageProcessingSettings, resolveUploadObjectStorageSettings, resolveUserProfileDisplaySettings, resolveUsernameSensitiveWordSettings, resolveVipLevelIconSettings, resolveVipNameColorSettings } from "@/lib/site-settings-app-state"
+import { resolveAnonymousPostSettings, resolveAttachmentFeatureSettings, resolveAuthProviderSettings, resolveAvatarChangePointCostSettings, resolveBoardApplicationSettings, resolveBoardTreasurySettings, resolveCheckInMakeUpPriceSettings, resolveCheckInRewardSettings, resolveCheckInStreakSettings, resolveCommentAccessSettings, resolveEmailBusinessSwitchSettings, resolveFooterCopyrightSettings, resolveForumAccessSettings, resolveHomeFeedPostListLoadSettings, resolveHomeHotFeedSettings, resolveHomeSidebarAnnouncementSettings, resolveImageWatermarkSettings, resolveInteractionGateSettings, resolveIntroductionChangePointCostSettings, resolveInviteCodePurchasePriceSettings, resolveLeftSidebarDisplaySettings, resolveLeftSidebarHomeSettings, resolveLeftSidebarNavigationSettings, resolveMarkdownImageUploadSettings, resolveMentionRecommendationSettings, resolveMessageMediaSettings, resolveNicknameChangePointCostSettings, resolvePostContentLengthSettings, resolvePostJackpotSettings, resolvePostPageSizeSettings, resolvePostRedPacketSettings, resolvePostSlugGenerationSettings, resolveRegisterEmailWhitelistSettings, resolveResendProviderSettings, resolveRegisterInviteCodeHelpSettings, resolveRegisterNicknameLengthSettings, resolveRegisterPasswordPolicySettings, resolveRegistrationEmailTemplateSettings, resolveRegistrationRewardSettings, resolveSiteBrandingSettings, resolveSiteChatSettings, resolveSiteSecuritySettings, resolveSmsProviderSettings, resolveThemeCustomizationSettingsFromAppState, resolveUploadImageProcessingSettings, resolveUploadObjectStorageSettings, resolveUserProfileDisplaySettings, resolveUsernameSensitiveWordSettings, resolveVipLevelIconSettings, resolveVipNameColorSettings } from "@/lib/site-settings-app-state"
 import { resolveAuthPageShowcaseSettings } from "@/lib/site-settings-app-state"
-import { resolveAuthProviderSensitiveConfig, resolveCaptchaSensitiveConfig, resolveSmsSensitiveConfig, resolveUploadStorageSensitiveConfig } from "@/lib/site-settings-sensitive-state"
+import { resolveAuthProviderSensitiveConfig, resolveCaptchaSensitiveConfig, resolveResendSensitiveConfig, resolveSmsSensitiveConfig, resolveUploadStorageSensitiveConfig } from "@/lib/site-settings-sensitive-state"
 import { ensureAdminActorPermission } from "@/lib/admin-scope-permissions"
 import { requireSiteAdminActor } from "@/lib/moderator-permissions"
 import { resolveSiteSearchSettings } from "@/lib/site-search-settings"
@@ -381,6 +381,9 @@ function mapSiteSettings(record: SiteSettingsRecordData, tippingGifts: SiteTippi
   const emailBusinessSwitches = resolveEmailBusinessSwitchSettings({
     appStateJson: record.appStateJson,
   })
+  const resendProviderSettings = resolveResendProviderSettings({
+    appStateJson: record.appStateJson,
+  })
   const registerNicknameLengthSettings = resolveRegisterNicknameLengthSettings({
     appStateJson: record.appStateJson,
     minLengthFallback: 1,
@@ -454,6 +457,7 @@ function mapSiteSettings(record: SiteSettingsRecordData, tippingGifts: SiteTippi
   const authProviderSensitiveConfig = resolveAuthProviderSensitiveConfig(record.sensitiveStateJson)
   const captchaSensitiveConfig = resolveCaptchaSensitiveConfig(record.sensitiveStateJson)
   const smsSensitiveConfig = resolveSmsSensitiveConfig(record.sensitiveStateJson)
+  const resendSensitiveConfig = resolveResendSensitiveConfig(record.sensitiveStateJson)
   const uploadStorageSensitiveConfig = resolveUploadStorageSensitiveConfig(record.sensitiveStateJson)
 
   return {
@@ -665,6 +669,9 @@ function mapSiteSettings(record: SiteSettingsRecordData, tippingGifts: SiteTippi
     smtpPass: record.smtpPass,
     smtpFrom: record.smtpFrom,
     smtpSecure: record.smtpSecure,
+    resendEnabled: resendProviderSettings.enabled,
+    resendApiKey: resendSensitiveConfig.apiKey,
+    resendFrom: resendSensitiveConfig.from,
     vipMonthlyPrice: record.vipMonthlyPrice,
     vipQuarterlyPrice: record.vipQuarterlyPrice,
     vipYearlyPrice: record.vipYearlyPrice,
@@ -783,6 +790,8 @@ function toPublicSiteSettings(data: ServerSiteSettingsData): SiteSettingsData {
     smtpPass,
     smtpFrom,
     smtpSecure,
+    resendApiKey,
+    resendFrom,
     ...rest
   } = data
   void githubClientId
@@ -805,6 +814,8 @@ function toPublicSiteSettings(data: ServerSiteSettingsData): SiteSettingsData {
   void smtpPass
   void smtpFrom
   void smtpSecure
+  void resendApiKey
+  void resendFrom
   return rest
 }
 

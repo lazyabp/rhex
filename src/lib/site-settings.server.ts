@@ -19,4 +19,6 @@ export interface ServerSiteSettingsSensitiveData {
   smtpPass?: string | null
   smtpFrom?: string | null
   smtpSecure: boolean
+  resendApiKey?: string | null
+  resendFrom?: string | null
 }

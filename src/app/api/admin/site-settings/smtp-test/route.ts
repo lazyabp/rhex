@@ -5,6 +5,10 @@ function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 }
 
+function extractEmailAddress(value: string) {
+  return value.match(/<([^<>@\s]+@[^<>@\s]+)>/)?.[1] || value.trim()
+}
+
 export const POST = createAdminRouteHandler(async ({ request }) => {
   const body = await readJsonBody(request)
   const recipient = readOptionalStringField(body, "recipient")
@@ -15,6 +19,9 @@ export const POST = createAdminRouteHandler(async ({ request }) => {
   const smtpPass = readOptionalStringField(body, "smtpPass")
   const smtpFrom = readOptionalStringField(body, "smtpFrom")
   const smtpSecure = body.smtpSecure === true
+  const resendEnabled = body.resendEnabled === true
+  const resendApiKey = readOptionalStringField(body, "resendApiKey")
+  const resendFrom = readOptionalStringField(body, "resendFrom")
 
   if (!recipient) {
     apiError(400, "请填写测试收件邮箱")
@@ -24,8 +31,16 @@ export const POST = createAdminRouteHandler(async ({ request }) => {
     apiError(400, "测试收件邮箱格式不正确")
   }
 
-  if (!smtpHost || !smtpPort || !smtpUser || !smtpPass || !smtpFrom) {
-    apiError(400, "请先完整填写 SMTP 主机、端口、账号、密码和发件人地址")
+  const smtpReady = Boolean(smtpHost && smtpPort && smtpUser && smtpPass && smtpFrom)
+  const resendFromEmail = resendFrom ? extractEmailAddress(resendFrom) : ""
+  const resendReady = Boolean(resendEnabled && resendApiKey && isValidEmail(resendFromEmail))
+
+  if (!smtpReady && !resendReady) {
+    apiError(400, "请至少完整填写 RESEND 的 API Key 和发件人地址，或完整填写 SMTP 的主机、端口、账号、密码和发件人地址")
+  }
+
+  if (resendEnabled && resendApiKey && !resendReady) {
+    apiError(400, "RESEND 发件人地址格式不正确")
   }
 
   await sendSmtpTestEmail({
@@ -37,6 +52,9 @@ export const POST = createAdminRouteHandler(async ({ request }) => {
     smtpPass,
     smtpFrom,
     smtpSecure,
+    resendEnabled,
+    resendApiKey,
+    resendFrom,
   })
 
   return apiSuccess(undefined, `测试邮件已加入发送队列：${recipient}`)

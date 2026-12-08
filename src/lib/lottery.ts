@@ -14,7 +14,7 @@ import {
   upsertLotteryParticipantEligibility,
 } from "@/db/lottery-queries"
 import { apiError } from "@/lib/api-route"
-import { canSendBusinessEmail, sendUserNotificationEmail } from "@/lib/mailer"
+import { canSendBusinessEmail, hasConfiguredMailer, sendUserNotificationEmail } from "@/lib/mailer"
 import { isPublicReadablePostStatus } from "@/lib/post-types"
 
 
@@ -622,7 +622,7 @@ async function sendLotteryWinnerEmails(input: {
   }
 
   const settings = await getServerSiteSettings()
-  if (!settings.smtpEnabled || !settings.smtpHost || !settings.smtpPort || !settings.smtpUser || !settings.smtpPass || !settings.smtpFrom) {
+  if (!hasConfiguredMailer(settings)) {
     return
   }
 

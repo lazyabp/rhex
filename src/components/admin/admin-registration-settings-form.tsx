@@ -173,7 +173,7 @@ export function AdminRegistrationSettingsForm({
     () => window.location.origin,
     () => "https://your-domain.com",
   )
-  const [smtpTestRecipient, setSmtpTestRecipient] = useState(() => extractEmailAddress(draft.smtpFrom) || draft.smtpUser || "")
+  const [smtpTestRecipient, setSmtpTestRecipient] = useState(() => extractEmailAddress(draft.resendFrom) || extractEmailAddress(draft.smtpFrom) || draft.smtpUser || "")
   const [isSendingSmtpTest, setIsSendingSmtpTest] = useState(false)
 
   const siteHost = useMemo(() => siteOrigin.replace(/^https?:\/\//, "").replace(/\/.*$/, ""), [siteOrigin])
@@ -233,6 +233,9 @@ export function AdminRegistrationSettingsForm({
         smtpPass: draft.smtpPass,
         smtpFrom: draft.smtpFrom,
         smtpSecure: draft.smtpSecure,
+        resendEnabled: draft.resendEnabled,
+        resendApiKey: draft.resendApiKey,
+        resendFrom: draft.resendFrom,
       }, {
         defaultSuccessMessage: "测试邮件发送成功",
         defaultErrorMessage: "测试邮件发送失败",
@@ -410,9 +413,9 @@ export function AdminRegistrationSettingsForm({
               />
             </FieldGroup>
           </div>
-          {!draft.smtpEnabled ? (
+          {!draft.smtpEnabled && !draft.resendEnabled ? (
             <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-800">
-              当前尚未启用 SMTP。即使这里开启登录 IP 变化邮件提醒或改密邮箱验证，相关能力仍会自动跳过或提示“邮件能力未配置”；会话 IP 保护开关不受 SMTP 影响。
+              当前尚未启用 RESEND 或 SMTP。即使这里开启登录 IP 变化邮件提醒或改密邮箱验证，相关能力仍会自动跳过或提示“邮件能力未配置”；会话 IP 保护开关不受邮件通道影响。
             </div>
           ) : null}
         </div>
@@ -509,9 +512,9 @@ export function AdminRegistrationSettingsForm({
               />
             ))}
           </div>
-          {!draft.smtpEnabled ? (
+          {!draft.smtpEnabled && !draft.resendEnabled ? (
             <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-800">
-              当前尚未启用 SMTP。业务邮件开关会保存，但只有 SMTP 邮件发送配置完整并启用后，开启的业务邮件才会实际发出。
+              当前尚未启用 RESEND 或 SMTP。业务邮件开关会保存，但只有任一邮件发送通道配置完整并启用后，开启的业务邮件才会实际发出。
             </div>
           ) : null}
         </div>
@@ -665,19 +668,36 @@ Passkey Origin = ${resolvedPasskeyOrigin}`}</code></pre>
       ) : null}
 
       {activeSubTab === "smtp" ? (
-        <div className="rounded-xl border border-border p-5 space-y-4">
+        <div className="rounded-xl border border-border p-5 space-y-6">
           <div>
-            <h3 className="text-sm font-semibold">SMTP 邮件发送</h3>
-            <p className="mt-1 text-xs leading-6 text-muted-foreground">开启后，邮箱验证码会通过真实邮件发送。</p>
+            <h3 className="text-sm font-semibold">邮件发送</h3>
+            <p className="mt-1 text-xs leading-6 text-muted-foreground">RESEND 与 SMTP 可同时启用；两者都可用时优先通过 RESEND 发送，失败后自动回退到 SMTP。</p>
           </div>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            <AdminBooleanSelectField label="启用 SMTP" checked={draft.smtpEnabled} onChange={(value) => updateDraftField("smtpEnabled", value)} />
-            <AdminBooleanSelectField label="启用 SSL/TLS" checked={draft.smtpSecure} onChange={(value) => updateDraftField("smtpSecure", value)} />
-            <TextField label="SMTP 主机" value={draft.smtpHost} onChange={(value) => updateDraftField("smtpHost", value)} placeholder="如 smtp.qq.com" />
-            <TextField label="SMTP 端口" value={draft.smtpPort} onChange={(value) => updateDraftField("smtpPort", value)} placeholder="如 465 / 587" />
-            <TextField label="SMTP 账号" value={draft.smtpUser} onChange={(value) => updateDraftField("smtpUser", value)} placeholder="邮箱账号" />
-            <TextField label="SMTP 密码 / 授权码" type="password" value={draft.smtpPass} onChange={(value) => updateDraftField("smtpPass", value)} placeholder="请输入密码或授权码" />
-            <TextField label="发件人地址" value={draft.smtpFrom} onChange={(value) => updateDraftField("smtpFrom", value)} placeholder="如 Forum <no-reply@example.com>" />
+          <div className="space-y-3 rounded-xl border border-border bg-secondary/30 p-4">
+            <div>
+              <h4 className="text-sm font-semibold">RESEND（优先）</h4>
+              <p className="mt-1 text-xs leading-6 text-muted-foreground">API Key 与发件人地址会写入站点敏感配置，仅服务端读取。发件人域名需要在 RESEND 后台完成验证。</p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <AdminBooleanSelectField label="启用 RESEND" checked={draft.resendEnabled} onChange={(value) => updateDraftField("resendEnabled", value)} />
+              <TextField label="发件人地址" value={draft.resendFrom} onChange={(value) => updateDraftField("resendFrom", value)} placeholder="如 Forum <no-reply@example.com>" />
+              <TextField label="RESEND API Key" type="password" value={draft.resendApiKey} onChange={(value) => updateDraftField("resendApiKey", value)} placeholder="如 re_xxxxxxxx" />
+            </div>
+          </div>
+          <div className="space-y-3 rounded-xl border border-border bg-secondary/30 p-4">
+            <div>
+              <h4 className="text-sm font-semibold">SMTP（备用）</h4>
+              <p className="mt-1 text-xs leading-6 text-muted-foreground">只在 RESEND 未启用、未配置或发送失败时接管邮件投递。</p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <AdminBooleanSelectField label="启用 SMTP" checked={draft.smtpEnabled} onChange={(value) => updateDraftField("smtpEnabled", value)} />
+              <AdminBooleanSelectField label="启用 SSL/TLS" checked={draft.smtpSecure} onChange={(value) => updateDraftField("smtpSecure", value)} />
+              <TextField label="SMTP 主机" value={draft.smtpHost} onChange={(value) => updateDraftField("smtpHost", value)} placeholder="如 smtp.qq.com" />
+              <TextField label="SMTP 端口" value={draft.smtpPort} onChange={(value) => updateDraftField("smtpPort", value)} placeholder="如 465 / 587" />
+              <TextField label="SMTP 账号" value={draft.smtpUser} onChange={(value) => updateDraftField("smtpUser", value)} placeholder="邮箱账号" />
+              <TextField label="SMTP 密码 / 授权码" type="password" value={draft.smtpPass} onChange={(value) => updateDraftField("smtpPass", value)} placeholder="请输入密码或授权码" />
+              <TextField label="发件人地址" value={draft.smtpFrom} onChange={(value) => updateDraftField("smtpFrom", value)} placeholder="如 Forum <no-reply@example.com>" />
+            </div>
           </div>
           <div className="rounded-xl border border-border bg-secondary/20 p-4">
             <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
@@ -686,7 +706,7 @@ Passkey Origin = ${resolvedPasskeyOrigin}`}</code></pre>
                 {isSendingSmtpTest ? "发送中..." : "发送测试邮件"}
               </Button>
             </div>
-            <p className="mt-3 text-xs leading-6 text-muted-foreground">直接使用当前表单里的 SMTP 配置发送测试邮件，不需要先保存设置。</p>
+            <p className="mt-3 text-xs leading-6 text-muted-foreground">直接使用当前表单里的配置发送测试邮件，不需要先保存设置。优先使用已填写的 RESEND 配置，失败后回退到 SMTP。</p>
           </div>
         </div>
       ) : null}

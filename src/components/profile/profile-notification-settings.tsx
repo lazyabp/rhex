@@ -251,7 +251,7 @@ export function ProfileNotificationSettings({
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-medium">邮箱</p>
                   {hasVerifiedEmail ? <Badge variant="outline">发送到 {normalizedEmail}</Badge> : <Badge variant="secondary">需验证邮箱</Badge>}
-                  {!emailDeliveryEnabled ? <Badge variant="secondary">SMTP 未启用</Badge> : null}
+                  {!emailDeliveryEnabled ? <Badge variant="secondary">邮件通道未启用</Badge> : null}
                 </div>
                 <p className="mt-2 text-sm text-muted-foreground">
                   使用当前账号已验证邮箱接收通知。
@@ -264,7 +264,7 @@ export function ProfileNotificationSettings({
             </div>
 
             <div className="mt-4 rounded-xl border border-dashed border-border bg-background/60 p-4 text-xs leading-6 text-muted-foreground">
-              {!emailDeliveryEnabled ? <p>站点当前还没有启用 SMTP，邮箱通知配置可以提前保存，但实际邮件会在后台自动跳过。</p> : null}
+              {!emailDeliveryEnabled ? <p>站点当前还没有启用 RESEND 或 SMTP，邮箱通知配置可以提前保存，但实际邮件会在后台自动跳过。</p> : null}
               {emailDeliveryEnabled && !normalizedEmail ? <p>当前账号还没有绑定邮箱，启用邮件通知前请先到资料设置里补充邮箱。</p> : null}
               {emailDeliveryEnabled && normalizedEmail && !initialEmailVerified ? <p>当前邮箱尚未验证，邮件通知配置已保存时也不会实际投递，直到邮箱验证通过。</p> : null}
               {emailDeliveryEnabled && hasVerifiedEmail ? <p>邮件会发送到当前已验证邮箱：{normalizedEmail}</p> : null}

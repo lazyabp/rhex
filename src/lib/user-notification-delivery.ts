@@ -4,7 +4,7 @@ import { type RelatedType } from "@/db/types"
 import { findUserNotificationDeliveryRecipient } from "@/db/notification-write-queries"
 import { enqueueBackgroundJob, registerBackgroundJobHandler } from "@/lib/background-jobs"
 import { isEmailBusinessSwitchEnabled, type EmailBusinessSwitchKey } from "@/lib/email-business-switches"
-import { deliverUserNotificationEmail } from "@/lib/mailer"
+import { deliverUserNotificationEmail, hasConfiguredMailer } from "@/lib/mailer"
 import { getServerSiteSettings } from "@/lib/site-settings"
 import { getConfiguredSiteOrigin } from "@/lib/site-origin"
 import { getUserDisplayName } from "@/lib/user-display"
@@ -120,10 +120,6 @@ function formatOccurredAt(value: string) {
 function toSiteUrl(path: string) {
   const origin = getConfiguredSiteOrigin()
   return origin ? new URL(path, `${origin}/`).toString() : path
-}
-
-function hasMailerConfig(settings: Awaited<ReturnType<typeof getServerSiteSettings>>) {
-  return Boolean(settings.smtpEnabled && settings.smtpHost && settings.smtpPort && settings.smtpUser && settings.smtpPass && settings.smtpFrom)
 }
 
 function resolveEmailBusinessKey(event: UserNotificationDeliveryEvent): EmailBusinessSwitchKey {
@@ -292,7 +288,7 @@ async function deliverEmail(payload: UserNotificationDeliveryJobPayload) {
 
   const siteSettings = await getServerSiteSettings()
 
-  if (!isEmailBusinessSwitchEnabled(siteSettings.emailBusinessSwitches, resolveEmailBusinessKey(payload.event)) || !hasMailerConfig(siteSettings)) {
+  if (!isEmailBusinessSwitchEnabled(siteSettings.emailBusinessSwitches, resolveEmailBusinessKey(payload.event)) || !hasConfiguredMailer(siteSettings)) {
     return
   }
 

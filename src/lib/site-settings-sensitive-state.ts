@@ -61,6 +61,11 @@ export interface SmsSensitiveConfig {
   tencentSecretKey: string | null
 }
 
+export interface ResendSensitiveConfig {
+  apiKey: string | null
+  from: string | null
+}
+
 function normalizeNullableString(value: unknown) {
   return typeof value === "string" && value.trim() ? value.trim() : null
 }
@@ -168,6 +173,34 @@ export function resolveSmsSensitiveConfig(sensitiveStateJson?: string | null): S
     tencentSecretId: normalizeNullableString(smsConfig.tencentSecretId),
     tencentSecretKey: normalizeNullableString(smsConfig.tencentSecretKey),
   }
+}
+
+export function resolveResendSensitiveConfig(sensitiveStateJson?: string | null): ResendSensitiveConfig {
+  const state = readSensitiveSiteSettingsState(sensitiveStateJson)
+  const resendConfig = isRecord(state.resendConfig) ? state.resendConfig : {}
+
+  return {
+    apiKey: normalizeNullableString(resendConfig.apiKey),
+    from: normalizeNullableString(resendConfig.from),
+  }
+}
+
+export function mergeResendSensitiveConfig(
+  sensitiveStateJson: string | null | undefined,
+  input: ResendSensitiveConfig,
+) {
+  const root = parseSensitiveStateRoot(sensitiveStateJson)
+  const state = readSensitiveSiteSettingsState(sensitiveStateJson)
+
+  root[SITE_SETTINGS_SENSITIVE_KEY] = {
+    ...state,
+    resendConfig: {
+      apiKey: normalizeNullableString(input.apiKey),
+      from: normalizeNullableString(input.from),
+    },
+  }
+
+  return JSON.stringify(root)
 }
 
 export function mergeAuthProviderSensitiveConfig(

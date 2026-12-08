@@ -154,6 +154,8 @@ function redactBackgroundJobPayload(job: BackgroundJobEnvelope) {
         smtpUser: redactOptionalBackgroundJobValue(payload.smtpUser),
         smtpPass: redactOptionalBackgroundJobValue(payload.smtpPass),
         smtpFrom: redactOptionalBackgroundJobValue(payload.smtpFrom),
+        resendApiKey: redactOptionalBackgroundJobValue(payload.resendApiKey),
+        resendFrom: redactOptionalBackgroundJobValue(payload.resendFrom),
       }
     case "sms.send":
       return {
