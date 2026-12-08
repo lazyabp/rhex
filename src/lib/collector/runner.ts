@@ -11,6 +11,7 @@ import {
   updateCollectorItem,
   updateCollectorSource,
 } from "@/db/collector-queries"
+import { getCollectorProxyConfig } from "@/lib/collector-proxy-config"
 import { enforceSensitiveText } from "@/lib/content-safety"
 import { runCollectorAi, type CollectorAiBoardOption } from "@/lib/collector/ai"
 import { localizeCollectorMedia } from "@/lib/collector/media"
@@ -252,7 +253,11 @@ export async function runCollectorSource(sourceId: string, trigger: "MANUAL" | "
       }
     }
   } catch (error) {
-    errorSummary = errorText(error)
+    const proxy = await getCollectorProxyConfig().catch(() => null)
+    const proxyState = proxy
+      ? `；代理${proxy.enabled ? `已启用（${proxy.proxyCount} 个）` : "未启用"}`
+      : ""
+    errorSummary = `${errorText(error)}${proxyState}`
   }
 
   await finishCollectorRunLog(logId, { ...stats, errorSummary })

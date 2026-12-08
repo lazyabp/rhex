@@ -9,10 +9,11 @@ test("collector proxy URLs deduplicate and reject unsupported protocols", () => 
       " http://proxy-a:8080 ",
       "ftp://proxy-b:21",
       "http://proxy-a:8080",
+      "socks5://127.0.0.1:10808",
       "https://user:pass@proxy-c:443",
       "not a url",
     ]),
-    ["http://proxy-a:8080", "https://user:pass@proxy-c:443"],
+    ["http://proxy-a:8080", "socks5://127.0.0.1:10808", "https://user:pass@proxy-c:443"],
   )
 })
 

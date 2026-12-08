@@ -7,13 +7,17 @@ type CollectorFetchInit = Omit<RequestInit, "redirect"> & {
   redirect?: "manual"
 }
 
+const PROXY_BATCH_SIZE = 5
+
 let proxyCursor = 0
 
-function combineSignals(signal: AbortSignal | null | undefined, timeoutMs: number) {
+function withTimeout(signals: Array<AbortSignal | null | undefined>, timeoutMs: number) {
   const timeoutSignal = AbortSignal.timeout(timeoutMs)
-  if (!signal) return timeoutSignal
-  if (signal.aborted) return signal
-  return AbortSignal.any([signal, timeoutSignal])
+  const active = signals.filter((signal): signal is AbortSignal => Boolean(signal))
+  const aborted = [timeoutSignal, ...active].find((signal) => signal.aborted)
+  if (aborted) return aborted
+  if (active.length === 0) return timeoutSignal
+  return AbortSignal.any([timeoutSignal, ...active])
 }
 
 function isRetryableStatus(status: number) {
@@ -40,7 +44,7 @@ export async function collectorFetch(
   if (proxies.length === 0) {
     return safeOutboundFetch(input, {
       ...init,
-      signal: combineSignals(init.signal, timeoutMs),
+      signal: withTimeout([init.signal], timeoutMs),
     })
   }
 
@@ -50,20 +54,27 @@ export async function collectorFetch(
 
   let lastError: unknown = null
 
-  for (const proxy of ordered) {
-    try {
+  for (let offset = 0; offset < ordered.length; offset += PROXY_BATCH_SIZE) {
+    if (init.signal?.aborted) {
+      throw init.signal.reason ?? new DOMException("The operation was aborted", "AbortError")
+    }
+
+    const batch = ordered.slice(offset, offset + PROXY_BATCH_SIZE)
+    const attempts = batch.map(async (proxy) => {
       const response = await safeOutboundFetch(input, {
         ...init,
         proxy,
-        signal: combineSignals(init.signal, timeoutMs),
+        signal: withTimeout([init.signal], timeoutMs),
       })
-
-      if (!isRetryableStatus(response.status)) {
-        return response
+      if (isRetryableStatus(response.status)) {
+        await drainResponse(response)
+        throw new Error(`采集请求失败：HTTP ${response.status}`)
       }
+      return response
+    })
 
-      await drainResponse(response)
-      lastError = new Error(`采集请求失败：HTTP ${response.status}`)
+    try {
+      return await Promise.any(attempts)
     } catch (error) {
       lastError = error
     }

@@ -120,7 +120,7 @@ export async function updateCollectorProxyConfigFromAdminInput(body: JsonObject)
     if (hasInput) {
       const parsed = normalizeCollectorProxyUrls(raw)
       if (parsed.length === 0) {
-        apiError(400, "代理地址无效，仅支持 http/https 代理")
+        apiError(400, "代理地址无效，仅支持 http/https/socks5 代理")
       }
       urls = parsed
       proxyUrlsChanged = true

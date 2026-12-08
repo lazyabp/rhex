@@ -19,8 +19,26 @@ interface SourceView {
   publishMode: string | null
   mustKeywords: string | null
   excludeKeywords: string | null
+  removeFragments: string | null
   minContentLength: number
   maxItemsPerRun: number
+  filterContactInfo: boolean
+  filterEmojiOnly: boolean
+  aiMarkdownEnabled: boolean
+}
+
+interface PreviewItemView {
+  title: string
+  canonicalUrl: string | null
+  content: string
+}
+
+interface PreviewResultView {
+  fetchedCount: number
+  items: PreviewItemView[]
+  proxyEnabled: boolean
+  proxyCount: number
+  durationMs: number
 }
 
 interface ItemView {
@@ -94,6 +112,26 @@ const emptyForm = {
   aiMarkdownEnabled: true,
 }
 
+type SourceForm = typeof emptyForm
+
+function formFromSource(source: SourceView): SourceForm {
+  return {
+    name: source.name,
+    url: source.url,
+    targetBoardId: source.targetBoardId ?? "",
+    publishMode: source.publishMode ?? "",
+    mustKeywords: source.mustKeywords ?? "",
+    excludeKeywords: source.excludeKeywords ?? "",
+    removeFragments: source.removeFragments ?? "",
+    minContentLength: String(source.minContentLength),
+    maxItemsPerRun: String(source.maxItemsPerRun),
+    intervalMinutes: String(source.intervalMinutes),
+    filterContactInfo: source.filterContactInfo,
+    filterEmojiOnly: source.filterEmojiOnly,
+    aiMarkdownEnabled: source.aiMarkdownEnabled,
+  }
+}
+
 export function CollectorAdminPage({ initialSources, initialItems, initialConfig, initialProxyConfig, boards }: {
   initialSources: SourceView[]
   initialItems: ItemView[]
@@ -111,6 +149,8 @@ export function CollectorAdminPage({ initialSources, initialItems, initialConfig
   const [clearProxyUrls, setClearProxyUrls] = useState(false)
   const [proxyTest, setProxyTest] = useState("")
   const [form, setForm] = useState({ ...emptyForm })
+  const [editingSourceId, setEditingSourceId] = useState<string | null>(null)
+  const [preview, setPreview] = useState<PreviewResultView | null>(null)
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
@@ -128,21 +168,77 @@ export function CollectorAdminPage({ initialSources, initialItems, initialConfig
     setForm((current) => ({ ...current, [key]: value }))
   }
 
-  async function createSource(type: "TELEGRAM" | "WEBSITE") {
+  function resetSourceForm() {
+    setEditingSourceId(null)
+    setForm({ ...emptyForm })
+    setPreview(null)
+  }
+
+  function startEditSource(source: SourceView) {
+    setError("")
+    setMessage("")
+    setPreview(null)
+    setEditingSourceId(source.id)
+    setForm(formFromSource(source))
+    setTab(source.type === "TELEGRAM" ? "telegram" : "website")
+  }
+
+  async function saveSource(type: "TELEGRAM" | "WEBSITE") {
     setBusy(true)
     setError("")
     setMessage("")
     try {
-      await readJson(fetch("/api/admin/collector/sources", {
-        method: "POST",
+      const endpoint = editingSourceId
+        ? `/api/admin/collector/sources/${editingSourceId}`
+        : "/api/admin/collector/sources"
+      await readJson(fetch(endpoint, {
+        method: editingSourceId ? "PATCH" : "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...form, type }),
-      }).then((promise) => promise))
+      }))
       await refresh()
-      setMessage("采集来源已创建，可先手动测试")
-      setForm({ ...emptyForm })
+      setMessage(editingSourceId ? "采集来源已更新" : "采集来源已创建，可先测试采集")
+      resetSourceForm()
+      setTab("tasks")
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "创建失败")
+      setError(cause instanceof Error ? cause.message : "保存失败")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function testSource(type: "TELEGRAM" | "WEBSITE") {
+    setBusy(true)
+    setError("")
+    setMessage("")
+    setPreview(null)
+    try {
+      const data = await readJson<{ preview: PreviewResultView }>(fetch("/api/admin/collector/sources/test", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...form, type, limit: form.maxItemsPerRun }),
+      }))
+      setPreview(data.preview)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "测试失败")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function testExistingSource(source: SourceView) {
+    setBusy(true)
+    setError("")
+    setMessage("")
+    setPreview(null)
+    try {
+      const data = await readJson<{ preview: PreviewResultView }>(
+        fetch(`/api/admin/collector/sources/${source.id}/test`, { method: "POST" }),
+      )
+      setPreview(data.preview)
+      setTab(source.type === "TELEGRAM" ? "telegram" : "website")
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "测试失败")
     } finally {
       setBusy(false)
     }
@@ -153,9 +249,14 @@ export function CollectorAdminPage({ initialSources, initialItems, initialConfig
     setError("")
     setMessage("")
     try {
-      await readJson(fetch(`/api/admin/collector/sources/${id}/run`, { method: "POST" }))
+      const data = await readJson<{ network: { proxyEnabled: boolean; proxyCount: number } }>(
+        fetch(`/api/admin/collector/sources/${id}/run`, { method: "POST" }),
+      )
       await refresh()
-      setMessage("手动采集已完成")
+      const proxyState = data.network.proxyEnabled
+        ? `代理已启用（${data.network.proxyCount} 个）`
+        : "代理未启用"
+      setMessage(`手动采集已完成 · ${proxyState}`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "采集失败")
     } finally {
@@ -304,11 +405,37 @@ export function CollectorAdminPage({ initialSources, initialItems, initialConfig
           </label>
         ))}
       </div>
-      <div className="md:col-span-2">
-        <Button type="button" disabled={busy || !form.url.trim()} onClick={() => void createSource(tab === "telegram" ? "TELEGRAM" : "WEBSITE")}>
-          保存并创建采集来源
+      <div className="flex flex-wrap gap-3 md:col-span-2">
+        <Button type="button" disabled={busy || !form.url.trim()} onClick={() => void saveSource(tab === "telegram" ? "TELEGRAM" : "WEBSITE")}>
+          {editingSourceId ? "保存修改" : "保存并创建采集来源"}
         </Button>
+        <Button type="button" variant="outline" disabled={busy || !form.url.trim()} onClick={() => void testSource(tab === "telegram" ? "TELEGRAM" : "WEBSITE")}>
+          测试采集（不入库）
+        </Button>
+        {editingSourceId ? (
+          <Button type="button" variant="outline" disabled={busy} onClick={() => {
+            resetSourceForm()
+            setTab("tasks")
+          }}>
+            取消编辑
+          </Button>
+        ) : null}
       </div>
+      {preview ? (
+        <div className="rounded-xl border p-4 md:col-span-2">
+          <p className="text-sm font-medium">
+            测试成功：抓取 {preview.fetchedCount} 条 · 耗时 {preview.durationMs}ms ·
+            代理{preview.proxyEnabled ? `已启用（${preview.proxyCount} 个）` : "未启用"}
+          </p>
+          {preview.items.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">未解析到可采集内容。</p> : null}
+          {preview.items.map((item, index) => (
+            <div key={`${item.canonicalUrl ?? index}-${index}`} className="mt-2 text-sm">
+              <p className="font-medium">{item.title}</p>
+              <p className="text-muted-foreground">{item.content}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   )
 
@@ -329,7 +456,11 @@ export function CollectorAdminPage({ initialSources, initialItems, initialConfig
 
       {tab === "tasks" || tab === "telegram" || tab === "website" ? (
         <section className="rounded-2xl border bg-card p-5 shadow-sm">
-          <h2 className="text-lg font-semibold">{tab === "tasks" ? "采集任务列表" : `新增${tab === "telegram" ? " Telegram" : "网站"}采集来源`}</h2>
+          <h2 className="text-lg font-semibold">
+            {tab === "tasks"
+              ? "采集任务列表"
+              : `${editingSourceId ? "编辑" : "新增"}${tab === "telegram" ? " Telegram" : "网站"}采集来源`}
+          </h2>
           {tab === "tasks" ? (
             <div className="mt-4 space-y-3">
               {sources.length === 0 ? <p className="text-sm text-muted-foreground">暂无采集来源，请先到 TG 采集或网站采集页创建。</p> : null}
@@ -342,7 +473,9 @@ export function CollectorAdminPage({ initialSources, initialItems, initialConfig
                       {source.lastError ? ` · 最近错误：${source.lastError}` : ""}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => startEditSource(source)}>编辑</Button>
+                    <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void testExistingSource(source)}>测试采集</Button>
                     <Button type="button" size="sm" disabled={busy} onClick={() => void runSource(source.id)}>立即采集</Button>
                     <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void toggleSource(source)}>
                       {source.enabled ? "暂停" : "启用"}
@@ -381,7 +514,7 @@ export function CollectorAdminPage({ initialSources, initialItems, initialConfig
         <section className="rounded-2xl border bg-card p-5 shadow-sm">
           <h2 className="text-lg font-semibold">采集代理</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            支持 HTTP/HTTPS 代理；多个地址每行一个，按顺序轮换，并在超时、403、429 或 5xx 时自动切换。代理地址含账号密码时会加密保存，不再回显。
+            支持 HTTP/HTTPS/SOCKS5 代理；多个地址每行一个，按顺序分批探测，并在超时、403、429 或 5xx 时自动切换。代理地址含账号密码时会保存到敏感配置，不再回显。
           </p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="space-y-1">
@@ -407,13 +540,16 @@ export function CollectorAdminPage({ initialSources, initialItems, initialConfig
               <span className="text-sm text-muted-foreground">
                 当前已保存 {proxyConfig.proxyCount} 个代理 · {proxyConfig.enabled ? "启用中" : "已停用"}
               </span>
+              {proxyConfig.proxyConfigured && !proxyConfig.enabled ? (
+                <span className="text-sm text-amber-600">代理已保存但未启用，采集仍会直连。</span>
+              ) : null}
             </div>
             <label className="space-y-1 md:col-span-2">
               <span className="text-sm font-medium">代理地址（每行一个，留空表示保留当前配置）</span>
               <textarea
                 className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
                 rows={4}
-                placeholder={"http://user:pass@proxy.example.com:8080\nhttps://proxy.example.com:443"}
+                placeholder={"socks5://127.0.0.1:10808\nhttp://user:pass@proxy.example.com:8080\nhttps://proxy.example.com:443"}
                 value={proxyUrls}
                 onChange={(event) => setProxyUrls(event.target.value)}
               />

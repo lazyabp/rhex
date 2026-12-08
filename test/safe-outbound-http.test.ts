@@ -21,7 +21,8 @@ test("public outbound IP filter rejects internal, link-local, mapped, and reserv
 test("proxy URL normalization accepts local and authenticated HTTP proxies only", () => {
   assert.equal(normalizeProxyUrl("http://127.0.0.1:7890")?.hostname, "127.0.0.1")
   assert.equal(normalizeProxyUrl("https://user:pass@proxy.example.com:443")?.protocol, "https:")
-  assert.equal(normalizeProxyUrl("socks5://proxy.example.com:1080"), null)
+  assert.equal(normalizeProxyUrl("socks5://127.0.0.1:10808")?.hostname, "127.0.0.1")
+  assert.equal(normalizeProxyUrl("socks4://proxy.example.com:1080"), null)
   assert.equal(normalizeProxyUrl("not a url"), null)
 })
 

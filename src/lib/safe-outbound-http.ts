@@ -3,9 +3,9 @@ import "server-only"
 import { lookup as dnsLookup } from "node:dns/promises"
 import http from "node:http"
 import https from "node:https"
-import { isIP } from "node:net"
+import { connect as connectSocket, isIP, type Socket } from "node:net"
 import { Readable } from "node:stream"
-import tls from "node:tls"
+import tls, { type TLSSocket } from "node:tls"
 
 export type SafeOutboundTarget = {
   url: URL
@@ -94,7 +94,7 @@ function parseOutboundUrl(input: string | URL) {
 export function normalizeProxyUrl(value: string | URL): URL | null {
   try {
     const url = value instanceof URL ? new URL(value.toString()) : new URL(value.trim())
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null
+    if (!["http:", "https:", "socks5:", "socks5h:"].includes(url.protocol)) return null
     if (!url.hostname) return null
     decodeURIComponent(url.username)
     decodeURIComponent(url.password)
@@ -175,6 +175,142 @@ function toResponseHeaders(value: unknown): Headers {
   return headers
 }
 
+function socks5Connect(proxyUrl: URL, targetHost: string, targetPort: number, signal?: AbortSignal | null) {
+  return new Promise<Socket>((resolve, reject) => {
+    const username = proxyUrl.username ? decodeURIComponent(proxyUrl.username) : ""
+    const password = proxyUrl.password ? decodeURIComponent(proxyUrl.password) : ""
+    const useAuth = Boolean(username || password)
+    const socket = connectSocket({
+      host: proxyUrl.hostname,
+      port: proxyUrl.port ? Number(proxyUrl.port) : 1080,
+    })
+
+    let stage: "greeting" | "auth" | "reply" = "greeting"
+    let buffer = Buffer.alloc(0)
+    let settled = false
+    let onData: (chunk: Buffer) => void = () => {}
+
+    const cleanup = () => {
+      signal?.removeEventListener("abort", abort)
+      socket.removeListener("data", onData)
+    }
+    const fail = (message: string) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      socket.destroy()
+      reject(new Error(message))
+    }
+    const abort = () => {
+      const reason = signal?.reason instanceof Error
+        ? signal.reason
+        : new DOMException("The operation was aborted", "AbortError")
+      if (settled) return
+      settled = true
+      cleanup()
+      socket.destroy(reason)
+      reject(reason)
+    }
+
+    const sendConnect = () => {
+      const host = Buffer.from(targetHost, "ascii")
+      if (host.length === 0 || host.length > 255) {
+        fail("SOCKS5 代理目标域名不合法")
+        return
+      }
+      const request = Buffer.alloc(4 + 1 + host.length + 2)
+      request[0] = 5
+      request[1] = 1
+      request[2] = 0
+      request[3] = 3
+      request[4] = host.length
+      host.copy(request, 5)
+      request.writeUInt16BE(targetPort, 5 + host.length)
+      socket.write(request)
+    }
+
+    signal?.addEventListener("abort", abort, { once: true })
+    socket.once("error", (error) => fail(error.message))
+    socket.once("connect", () => {
+      socket.write(Buffer.from(useAuth ? [5, 2, 0, 2] : [5, 1, 0]))
+    })
+    onData = (chunk: Buffer) => {
+      buffer = Buffer.concat([buffer, chunk])
+
+      if (stage === "greeting") {
+        if (buffer.length < 2) return
+        if (buffer[0] !== 5) {
+          fail("SOCKS5 代理协议错误")
+          return
+        }
+        const method = buffer[1]
+        buffer = buffer.subarray(2)
+        if (method === 255) {
+          fail("SOCKS5 代理无可用认证方式")
+          return
+        }
+        if (method === 2) {
+          if (!useAuth) {
+            fail("SOCKS5 代理要求认证")
+            return
+          }
+          const user = Buffer.from(username, "utf8")
+          const pass = Buffer.from(password, "utf8")
+          const auth = Buffer.alloc(3 + user.length + pass.length)
+          auth[0] = 1
+          auth[1] = user.length
+          user.copy(auth, 2)
+          auth[2 + user.length] = pass.length
+          pass.copy(auth, 3 + user.length)
+          stage = "auth"
+          socket.write(auth)
+          return
+        }
+        if (method !== 0) {
+          fail(`不支持的 SOCKS5 认证方式：${method}`)
+          return
+        }
+        stage = "reply"
+        sendConnect()
+        return
+      }
+
+      if (stage === "auth") {
+        if (buffer.length < 2) return
+        if (buffer[0] !== 1 || buffer[1] !== 0) {
+          fail("SOCKS5 代理认证失败")
+          return
+        }
+        buffer = buffer.subarray(2)
+        stage = "reply"
+        sendConnect()
+        return
+      }
+
+      if (buffer.length < 4) return
+      const addressType = buffer[3]
+      let replyLength = 4
+      if (addressType === 1) replyLength += 4
+      else if (addressType === 3) replyLength += 1 + buffer[4]
+      else if (addressType === 4) replyLength += 16
+      else {
+        fail("SOCKS5 代理返回格式错误")
+        return
+      }
+      if (buffer.length < replyLength) return
+      if (buffer[1] !== 0) {
+        fail(`SOCKS5 连接失败：reply ${buffer[1]}`)
+        return
+      }
+      settled = true
+      cleanup()
+      resolve(socket)
+    }
+
+    socket.on("data", onData)
+  })
+}
+
 function withProxyAuthorization(headers: Record<string, string>, proxyUrl: URL) {
   if (!proxyUrl.username && !proxyUrl.password) return headers
   const username = decodeURIComponent(proxyUrl.username)
@@ -229,6 +365,49 @@ async function requestViaProxy(targetUrl: URL, proxyUrl: URL, init: SafeOutbound
 
     signal?.addEventListener("abort", abort, { once: true })
 
+    const issueRequest = (transport: Socket | TLSSocket, secure: boolean) => {
+      const agent = secure ? new https.Agent({ keepAlive: false }) : new http.Agent({ keepAlive: false })
+      agent.createConnection = () => transport
+      const requestOptions = {
+        protocol: secure ? "https:" : "http:",
+        hostname: targetUrl.hostname,
+        port: targetUrl.port ? Number(targetUrl.port) : secure ? 443 : 80,
+        path: `${targetUrl.pathname}${targetUrl.search}`,
+        method,
+        headers: baseHeaders,
+        agent,
+        ...(secure ? { servername: targetUrl.hostname } : {}),
+      }
+      const request = secure
+        ? https.request(requestOptions, settleResolve)
+        : http.request(requestOptions, settleResolve)
+      activeRequest = request
+      request.once("error", settleReject)
+      if (requestBody) request.end(requestBody)
+      else request.end()
+    }
+
+    if (proxyUrl.protocol === "socks5:" || proxyUrl.protocol === "socks5h:") {
+      void socks5Connect(proxyUrl, targetUrl.hostname, Number(targetPort), signal)
+        .then((socket) => {
+          if (settled) {
+            socket.destroy()
+            return
+          }
+          activeSocket = socket
+          if (targetUrl.protocol !== "https:") {
+            issueRequest(socket, false)
+            return
+          }
+          const secureSocket = tls.connect({ socket, servername: targetUrl.hostname })
+          activeSocket = secureSocket
+          secureSocket.once("error", settleReject)
+          issueRequest(secureSocket, true)
+        })
+        .catch(settleReject)
+      return
+    }
+
     if (targetUrl.protocol === "http:") {
       const proxyModule = proxyUrl.protocol === "https:" ? https : http
       activeRequest = proxyModule.request({
@@ -268,22 +447,7 @@ async function requestViaProxy(targetUrl: URL, proxyUrl: URL, init: SafeOutbound
       const secureSocket = tls.connect({ socket, servername: targetUrl.hostname })
       activeSocket = secureSocket
       secureSocket.once("error", settleReject)
-
-      const request = https.request({
-        protocol: "https:",
-        hostname: targetUrl.hostname,
-        port: targetUrl.port ? Number(targetUrl.port) : 443,
-        path: `${targetUrl.pathname}${targetUrl.search}`,
-        method,
-        headers: baseHeaders,
-        createConnection: () => secureSocket,
-        agent: false,
-        servername: targetUrl.hostname,
-      }, settleResolve)
-      activeRequest = request
-      request.once("error", settleReject)
-      if (requestBody) request.end(requestBody)
-      else request.end()
+      issueRequest(secureSocket, true)
     })
     connectRequest.end()
   })
@@ -300,7 +464,7 @@ export async function safeOutboundFetch(input: string | URL, init: SafeOutboundF
   if (init.proxy !== undefined) {
     const proxyUrl = normalizeProxyUrl(init.proxy)
     if (!proxyUrl) {
-      throw new Error("代理地址不合法，仅支持 http/https 代理")
+      throw new Error("代理地址不合法，仅支持 http/https/socks5 代理")
     }
     return requestViaProxy(target.url, proxyUrl, init)
   }
