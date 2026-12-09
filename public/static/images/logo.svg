@@ -9,18 +9,18 @@
   <!-- Logo Icon: rounded square with gradient -->
   <rect x="0" y="4" width="40" height="40" rx="10" fill="url(#lg)"/>
 
-  <!-- Stylized "华" character in white -->
+  <!-- Stylized "華" character in white -->
   <text x="20" y="22" font-family="STKaiti, KaiTi, STSong, SimSun, serif"
         font-size="26" font-weight="bold" fill="#FFFFFF"
-        text-anchor="middle" dominant-baseline="hanging">华</text>
+        text-anchor="middle" dominant-baseline="hanging">華</text>
 
   <!-- Small decorative dot -->
   <circle cx="34" cy="12" r="3" fill="#F5B041" opacity="0.9"/>
 
-  <!-- Site name: 澳洲华人网 -->
+  <!-- Site name: 華人商訊網 -->
   <text x="52" y="24" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif"
         font-size="19" font-weight="700" fill="#C0392B"
-        letter-spacing="1" dominant-baseline="middle">澳洲华人网</text>
+        letter-spacing="1" dominant-baseline="middle">華人商訊網</text>
 
   <!-- English subtitle -->
   <text x="52" y="40" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif"

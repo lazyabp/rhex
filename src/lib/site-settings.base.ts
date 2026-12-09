@@ -4,7 +4,7 @@ import type { CommentLoadMode } from "@/lib/comment-load-mode"
 import type { FooterLinkItem } from "@/lib/shared/config-parsers"
 import type { LeftSidebarDisplayMode, LeftSidebarHomeSettings, LeftSidebarNavigationMode, PostSlugGenerationMode } from "@/lib/site-settings-app-state"
 import type { SiteSearchSettings } from "@/lib/site-search-settings"
-import type { SiteHeaderAppLinkItem } from "@/lib/site-header-app-links"
+import type { SiteHeaderAppLinkItem, TelegramContactSettings } from "@/lib/site-header-app-links"
 import type { ThemeRuntimeSettings } from "@/lib/theme"
 
 export type PostLinkDisplayMode = "SLUG" | "ID"
@@ -52,6 +52,7 @@ export interface SiteSettingsBaseData {
   headerAppLinks: SiteHeaderAppLinkItem[]
   headerAppIconName: string
   topHeaderAppLinks: SiteHeaderAppLinkItem[]
+  telegramContact: TelegramContactSettings
   messageEnabled: boolean
   theme: ThemeRuntimeSettings
   search: SiteSearchSettings

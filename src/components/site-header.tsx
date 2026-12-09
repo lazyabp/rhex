@@ -3,6 +3,7 @@ import Link from "next/link"
 import { Suspense } from "react"
 
 import { HeaderUserActions } from "@/components/header-user-actions"
+import { HeaderTelegramContact } from "@/components/header-telegram-contact"
 import { HeaderTopAppNavigation } from "@/components/header-top-app-navigation"
 import { MobileHeaderQuickActions } from "@/components/mobile-header-quick-actions"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -98,6 +99,7 @@ export async function SiteHeader() {
                 <Suspense fallback={null}>
                   <HeaderUserActions messageEnabled={settings.messageEnabled} />
                 </Suspense>
+                <HeaderTelegramContact contact={settings.telegramContact} />
               </div>
             </div>
           </div>

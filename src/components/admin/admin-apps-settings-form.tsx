@@ -11,10 +11,16 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { saveAdminSiteSettings } from "@/lib/admin-site-settings-client"
-import { HEADER_APP_ICON_OPTIONS, type SiteHeaderAppLinkItem } from "@/lib/site-header-app-links"
+import {
+  HEADER_APP_ICON_OPTIONS,
+  normalizeTelegramContact,
+  normalizeTelegramContactUrl,
+  type SiteHeaderAppLinkItem,
+  type TelegramContactSettings,
+} from "@/lib/site-header-app-links"
 
 
-type AppNavigationSettingsTab = "search" | "top"
+type AppNavigationSettingsTab = "search" | "top" | "telegram"
 type AppLinkEditableKey =
   | "name"
   | "href"
@@ -30,6 +36,7 @@ interface AdminAppsSettingsFormProps {
   initialLinks: SiteHeaderAppLinkItem[]
   initialIconName: string
   initialTopLinks: SiteHeaderAppLinkItem[]
+  initialTelegramContact: TelegramContactSettings
 }
 
 const TOP_NAV_COLOR_PRESETS = ["#111827", "#374151", "#6b7280", "#ef4444", "#f97316", "#eab308", "#22c55e", "#06b6d4", "#3b82f6", "#8b5cf6", "#ec4899"]
@@ -45,12 +52,13 @@ function createEmptyAppLink(index: number, prefix = "app-link"): SiteHeaderAppLi
 }
 
 
-export function AdminAppsSettingsForm({ initialLinks, initialIconName, initialTopLinks }: AdminAppsSettingsFormProps) {
+export function AdminAppsSettingsForm({ initialLinks, initialIconName, initialTopLinks, initialTelegramContact }: AdminAppsSettingsFormProps) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<AppNavigationSettingsTab>("search")
   const [headerAppIconName, setHeaderAppIconName] = useState(initialIconName)
   const [searchLinks, setSearchLinks] = useState<SiteHeaderAppLinkItem[]>(initialLinks.length > 0 ? initialLinks : [createEmptyAppLink(0, "search-app-link")])
   const [topLinks, setTopLinks] = useState<SiteHeaderAppLinkItem[]>(initialTopLinks.length > 0 ? initialTopLinks : [createEmptyAppLink(0, "top-app-link")])
+  const [telegramContact, setTelegramContact] = useState<TelegramContactSettings>(() => normalizeTelegramContact(initialTelegramContact))
   const [feedback, setFeedback] = useState("")
   const [isPending, startTransition] = useTransition()
 
@@ -217,6 +225,7 @@ export function AdminAppsSettingsForm({ initialLinks, initialIconName, initialTo
             headerAppIconName,
             headerAppLinks: searchLinks,
             topHeaderAppLinks: topLinks,
+            telegramContact,
           })
           setFeedback(result.message)
           if (result.ok) {
@@ -233,6 +242,7 @@ export function AdminAppsSettingsForm({ initialLinks, initialIconName, initialTo
         <TabsList className="self-start">
           <TabsTrigger value="search">PC 搜索框应用入口</TabsTrigger>
           <TabsTrigger value="top">顶部应用导航</TabsTrigger>
+          <TabsTrigger value="telegram">TG 联系方式</TabsTrigger>
         </TabsList>
 
         <TabsContent value="search" className="mt-4">
@@ -280,6 +290,41 @@ export function AdminAppsSettingsForm({ initialLinks, initialIconName, initialTo
             </div>
 
             {renderPreview(normalizedTopPreview)}
+          </SettingsSection>
+        </TabsContent>
+
+        <TabsContent value="telegram" className="mt-4">
+          <SettingsSection
+            title="TG 联系方式"
+            description="配置论坛顶部导航最右侧展示的 Telegram 联系方式。关闭开关或留空链接时前台不显示。"
+          >
+            <div className="grid gap-4 md:grid-cols-2">
+              <SettingsToggleField
+                label="在顶部导航显示"
+                checked={telegramContact.enabled}
+                onChange={(checked) => setTelegramContact((current) => ({ ...current, enabled: checked }))}
+              />
+              <SettingsInputField
+                label="按钮文字"
+                value={telegramContact.label}
+                onChange={(value) => setTelegramContact((current) => ({ ...current, label: value }))}
+                placeholder="TG"
+                description="最多 24 个字符，移动端仅显示图标。"
+              />
+            </div>
+            <SettingsInputField
+              label="TG 链接或用户名"
+              value={telegramContact.url}
+              onChange={(value) => setTelegramContact((current) => ({ ...current, url: value }))}
+              placeholder="https://t.me/channel、@channel 或 tg://resolve?domain=channel"
+              description="支持 t.me / telegram.me 链接、@用户名及 tg:// 协议；其他地址会被拒绝。"
+            />
+            <div className="rounded-xl bg-muted/40 p-4">
+              <p className="text-xs font-medium text-foreground">链接预览</p>
+              <p className="mt-2 truncate text-sm text-muted-foreground">
+                {normalizeTelegramContactUrl(telegramContact.url) || "未配置有效链接"}
+              </p>
+            </div>
           </SettingsSection>
         </TabsContent>
       </Tabs>

@@ -10,7 +10,7 @@ import { normalizeMarkdownEmojiItems, serializeMarkdownEmojiItems } from "@/lib/
 import { normalizePostListLoadMode } from "@/lib/post-list-load-mode"
 import { normalizePostListDisplayMode } from "@/lib/post-list-display"
 import { mergeFooterCopyrightSettings, mergeHomeFeedPostListLoadSettings, mergeHomeSidebarAnnouncementSettings, mergeLeftSidebarDisplaySettings, mergeLeftSidebarHomeSettings, mergeLeftSidebarNavigationSettings, mergePostPageSizeSettings, mergePostSlugGenerationSettings, mergeSiteBrandingSettings, mergeThemeCustomizationSettings, mergeUserProfileDisplaySettings, normalizeLeftSidebarDisplayMode, normalizeLeftSidebarHomeSettings, normalizeLeftSidebarNavigationMode, normalizePostSlugGenerationMode, resolveFooterCopyrightSettings, resolveHomeFeedPostListLoadSettings, resolveHomeSidebarAnnouncementSettings, resolveLeftSidebarDisplaySettings, resolveLeftSidebarHomeSettings, resolveLeftSidebarNavigationSettings, resolvePostPageSizeSettings, resolvePostSlugGenerationSettings, resolveSiteBrandingSettings, resolveThemeCustomizationSettingsFromAppState, resolveUserProfileDisplaySettings } from "@/lib/site-settings-app-state"
-import { mergeTopHeaderAppLinks, normalizeHeaderAppIconName, normalizeSiteHeaderAppLinks } from "@/lib/site-header-app-links"
+import { mergeTelegramContact, mergeTopHeaderAppLinks, normalizeHeaderAppIconName, normalizeSiteHeaderAppLinks, normalizeTelegramContactUrl } from "@/lib/site-header-app-links"
 import { mergeSiteSearchSettings, resolveSiteSearchSettings } from "@/lib/site-search-settings"
 import { normalizeFooterLinks } from "@/lib/shared/config-parsers"
 import { resolveThemeCustomizationSettings } from "@/lib/theme"
@@ -194,7 +194,17 @@ export async function updateProfileSiteSettingsSection(existing: SiteSettingsRec
   if (section === "site-apps") {
     const headerAppLinks = normalizeSiteHeaderAppLinks(body.headerAppLinks)
     const headerAppIconName = normalizeHeaderAppIconName(body.headerAppIconName)
-    const appStateJson = mergeTopHeaderAppLinks(existing.appStateJson, body.topHeaderAppLinks)
+    const telegramInput = body.telegramContact && typeof body.telegramContact === "object" && !Array.isArray(body.telegramContact)
+      ? body.telegramContact as Record<string, unknown>
+      : {}
+    const rawTelegramUrl = typeof telegramInput.url === "string" ? telegramInput.url.trim() : ""
+    if (rawTelegramUrl && !normalizeTelegramContactUrl(rawTelegramUrl)) {
+      apiError(400, "TG 联系方式链接不合法，请填写 t.me 链接、用户名或 tg:// 链接")
+    }
+    const appStateJson = mergeTelegramContact(
+      mergeTopHeaderAppLinks(existing.appStateJson, body.topHeaderAppLinks),
+      telegramInput,
+    )
 
     await updateSiteSettingsHeaderApps(existing.id, JSON.stringify(headerAppLinks), headerAppIconName, appStateJson)
 

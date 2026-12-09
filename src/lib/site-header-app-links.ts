@@ -201,6 +201,64 @@ export function mergeTopHeaderAppLinks(appStateJson: string | null | undefined, 
   })
 }
 
+export interface TelegramContactSettings {
+  enabled: boolean
+  label: string
+  url: string
+}
+
+export const DEFAULT_TELEGRAM_CONTACT: TelegramContactSettings = {
+  enabled: false,
+  label: "TG",
+  url: "",
+}
+
+const TELEGRAM_CONTACT_STATE_KEY = "telegramContact"
+
+export function normalizeTelegramContactUrl(raw: unknown): string {
+  const value = String(raw ?? "").trim()
+  if (!value || value.length > 300) return ""
+
+  if (/^tg:\/\/\S+$/i.test(value)) return value
+
+  const bareUsername = value.match(/^@?([A-Za-z0-9_]{4,32})$/)
+  const username = bareUsername?.[1]
+  if (username) return `https://t.me/${username}`
+
+  if (/^https?:\/\/(?:www\.)?(?:t\.me|telegram\.me)\/\S+$/i.test(value)) {
+    return value
+  }
+
+  return ""
+}
+
+export function normalizeTelegramContact(raw: unknown): TelegramContactSettings {
+  if (!isRecord(raw)) {
+    return { ...DEFAULT_TELEGRAM_CONTACT }
+  }
+
+  const url = normalizeTelegramContactUrl(raw.url)
+  const label = String(raw.label ?? "").trim().slice(0, 24) || DEFAULT_TELEGRAM_CONTACT.label
+
+  return {
+    enabled: raw.enabled === true && Boolean(url),
+    label,
+    url,
+  }
+}
+
+export function resolveTelegramContact(appStateJson: string | null | undefined): TelegramContactSettings {
+  return normalizeTelegramContact(readSiteSettingsState(appStateJson)[TELEGRAM_CONTACT_STATE_KEY])
+}
+
+export function mergeTelegramContact(appStateJson: string | null | undefined, input: unknown): string {
+  const state = readSiteSettingsState(appStateJson)
+  return writeSiteSettingsState(appStateJson, {
+    ...state,
+    [TELEGRAM_CONTACT_STATE_KEY]: normalizeTelegramContact(input),
+  })
+}
+
 export function normalizeHeaderAppIconName(raw: unknown): HeaderAppIconName {
   const normalized = String(raw ?? "grid").trim().toLowerCase()
   return normalized in HEADER_APP_ICON_MAP ? (normalized as HeaderAppIconName) : "grid"

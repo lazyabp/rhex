@@ -36,7 +36,7 @@ import { normalizeUploadProvider } from "@/lib/upload-provider"
 import { DEFAULT_GOD_COMMENT_AUTO_LIKE_THRESHOLD } from "@/lib/god-comment-settings"
 import { normalizePostEditableMinutes } from "@/lib/post-edit-window"
 import type { ServerSiteSettingsData, SiteSettingsData } from "@/lib/site-settings.types"
-import { normalizeHeaderAppIconName, parseSiteHeaderAppLinks, resolveTopHeaderAppLinks } from "./site-header-app-links"
+import { normalizeHeaderAppIconName, parseSiteHeaderAppLinks, resolveTelegramContact, resolveTopHeaderAppLinks } from "./site-header-app-links"
 import { DEFAULT_MESSAGE_PROMPT_AUDIO_PATH } from "@/lib/message-prompt-audio"
 import { resolveEditorToolbarSettings } from "@/lib/editor-toolbar-settings"
 
@@ -99,6 +99,7 @@ function normalizeLegacyServerSiteSettings(data: ServerSiteSettingsData): Server
     topHeaderAppLinks: Array.isArray(data.topHeaderAppLinks)
       ? data.topHeaderAppLinks
       : defaults.topHeaderAppLinks,
+    telegramContact: data.telegramContact ?? defaults.telegramContact,
     registerEmailWhitelistDomains: Array.isArray(data.registerEmailWhitelistDomains)
       ? data.registerEmailWhitelistDomains.filter((item): item is string => typeof item === "string")
       : defaults.registerEmailWhitelistDomains,
@@ -505,6 +506,7 @@ function mapSiteSettings(record: SiteSettingsRecordData, tippingGifts: SiteTippi
     headerAppLinks: filterMessageNavigationLinks(parseSiteHeaderAppLinks(record.headerAppLinksJson), messageMediaSettings.enabled),
     headerAppIconName: normalizeHeaderAppIconName(record.headerAppIconName),
     topHeaderAppLinks: filterMessageNavigationLinks(resolveTopHeaderAppLinks(record.appStateJson), messageMediaSettings.enabled),
+    telegramContact: resolveTelegramContact(record.appStateJson),
     messageEnabled: messageMediaSettings.enabled,
     theme: themeSettings,
     search: searchSettings,

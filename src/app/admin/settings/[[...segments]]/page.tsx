@@ -217,6 +217,7 @@ export default async function AdminSettingsPage(
             initialLinks={siteSettings!.headerAppLinks}
             initialIconName={siteSettings!.headerAppIconName}
             initialTopLinks={siteSettings!.topHeaderAppLinks}
+            initialTelegramContact={siteSettings!.telegramContact}
           />
         ) : null}
 
