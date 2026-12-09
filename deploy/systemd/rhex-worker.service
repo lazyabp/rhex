@@ -1,0 +1,35 @@
+[Unit]
+Description=Rhex background worker
+Documentation=https://github.com/lovedevpanda/Rhex
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=rhex
+Group=rhex
+WorkingDirectory=/opt/rhex
+
+Environment=NODE_ENV=production
+Environment=PNPM_HOME=/usr/local/share/pnpm
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/share/pnpm:%h/.local/share/pnpm
+EnvironmentFile=-/opt/rhex/.env
+# Set this to the public web origin when the worker needs to call back into the app.
+# Environment=INTERNAL_REVALIDATION_ORIGIN=http://127.0.0.1:3000
+
+ExecStart=/usr/bin/env pnpm run worker
+
+Restart=always
+RestartSec=5s
+TimeoutStopSec=45s
+KillMode=mixed
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=rhex-worker
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
