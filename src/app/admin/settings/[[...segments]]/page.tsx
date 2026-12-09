@@ -10,6 +10,7 @@ import { AdminFriendLinksSettingsForm } from "@/components/admin/admin-friend-li
 import { AdminMarkdownEmojiSettingsForm } from "@/components/admin/admin-markdown-emoji-settings-form"
 import { AdminMessageSettingsForm } from "@/components/admin/admin-message-settings-form"
 import { AdminModuleSearch } from "@/components/admin/admin-module-search"
+import { AdminNetworkProxySettingsForm } from "@/components/admin/admin-network-proxy-settings-form"
 import { AdminOAuthSettingsPage } from "@/components/admin/admin-oauth-settings-page"
 import { AdminOpenApiSettingsPanel } from "@/components/admin/admin-open-api-settings-panel"
 import { AdminSettingsWorkspace } from "@/components/admin/admin-settings-workspace"
@@ -40,6 +41,7 @@ import {
 import { resolveAdminPermissionState } from "@/lib/admin-permission-overrides"
 import { getAdminFriendLinkPageData } from "@/lib/friend-links"
 import { getServerSiteSettings } from "@/lib/site-settings"
+import { getNetworkProxyConfig } from "@/lib/network-proxy-config"
 import { getTelegramSyncOverview } from "@/lib/telegram-post-sync-admin"
 import { requireAdminActor } from "@/lib/moderator-permissions"
 
@@ -115,6 +117,7 @@ export default async function AdminSettingsPage(
     paymentApplications,
     openApiOverview,
     telegramSyncOverview,
+    networkProxyConfig,
   ] = await Promise.all([
     sectionsRequiringSiteSettings.has(resolved.section)
       ? getServerSiteSettings()
@@ -163,6 +166,9 @@ export default async function AdminSettingsPage(
     resolved.section === "telegram-sync"
       ? getTelegramSyncOverview()
       : Promise.resolve<Awaited<ReturnType<typeof getTelegramSyncOverview>> | null>(null),
+    resolved.section === "network-proxy"
+      ? getNetworkProxyConfig()
+      : Promise.resolve<Awaited<ReturnType<typeof getNetworkProxyConfig>> | null>(null),
   ])
 
   const uploadLevelOptions = buildUserLevelThresholdOptions(levelDefinitions)
@@ -367,6 +373,10 @@ export default async function AdminSettingsPage(
 
         {resolved.section === "telegram-sync" ? (
           <AdminTelegramSyncSettingsForm initialOverview={telegramSyncOverview!} />
+        ) : null}
+
+        {resolved.section === "network-proxy" ? (
+          <AdminNetworkProxySettingsForm initialConfig={networkProxyConfig!} />
         ) : null}
       </AdminSettingsWorkspace>
     </AdminShell>

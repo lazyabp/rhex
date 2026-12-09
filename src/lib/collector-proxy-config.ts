@@ -3,7 +3,6 @@ import "server-only"
 import { apiError, type JsonObject } from "@/lib/api-route"
 import { getAiAppConfig, isRecord, updateAiAppConfig } from "@/lib/ai/config"
 import { normalizeProxyUrl } from "@/lib/safe-outbound-http"
-import { resolveCollectorProxySensitiveConfig } from "@/lib/site-settings-sensitive-state"
 
 const COLLECTOR_PROXY_APP_KEY = "app.collector.proxy"
 const COLLECTOR_PROXY_SENSITIVE_KEY = "collectorProxyConfig"
@@ -27,6 +26,7 @@ export interface CollectorProxyConfigData {
   timeoutMs: number
   proxyConfigured: boolean
   proxyCount: number
+  proxyUrls: string[]
 }
 
 function normalizeBoolean(value: unknown, fallback: boolean) {
@@ -67,6 +67,17 @@ export function normalizeCollectorProxyUrls(value: unknown): string[] {
   return urls
 }
 
+function resolveProxyUrls(
+  appStateEntry: Record<string, unknown> | null,
+  sensitiveEntry: Record<string, unknown>,
+): string[] {
+  const appStateUrls = normalizeCollectorProxyUrls(appStateEntry?.urls)
+  if (appStateUrls.length > 0) {
+    return appStateUrls
+  }
+  return normalizeCollectorProxyUrls(sensitiveEntry.urls)
+}
+
 function normalizeConfig(entry: Record<string, unknown> | null, urls: string[]): ServerCollectorProxyConfigData {
   const cfg = entry ?? {}
   return {
@@ -77,10 +88,11 @@ function normalizeConfig(entry: Record<string, unknown> | null, urls: string[]):
 }
 
 export async function getServerCollectorProxyConfig(): Promise<ServerCollectorProxyConfigData> {
-  const { appStateEntry, record } = await getAiAppConfig(COLLECTOR_PROXY_APP_KEY, {
+  const snapshot = await getAiAppConfig(COLLECTOR_PROXY_APP_KEY, {
     sensitiveKey: COLLECTOR_PROXY_SENSITIVE_KEY,
   })
-  const { urls } = resolveCollectorProxySensitiveConfig(record.sensitiveStateJson)
+  const { appStateEntry } = snapshot
+  const urls = resolveProxyUrls(appStateEntry, snapshot.sensitiveEntry)
   return normalizeConfig(appStateEntry, urls)
 }
 
@@ -91,6 +103,7 @@ export async function getCollectorProxyConfig(): Promise<CollectorProxyConfigDat
     timeoutMs,
     proxyConfigured: urls.length > 0,
     proxyCount: urls.length,
+    proxyUrls: urls,
   }
 }
 
@@ -98,16 +111,19 @@ export async function updateCollectorProxyConfigFromAdminInput(body: JsonObject)
   const snapshot = await getAiAppConfig(COLLECTOR_PROXY_APP_KEY, {
     sensitiveKey: COLLECTOR_PROXY_SENSITIVE_KEY,
   })
-  const input = isRecord(body.collectorProxyConfig) ? body.collectorProxyConfig : body
+  const input = isRecord(body.networkProxyConfig)
+    ? body.networkProxyConfig
+    : isRecord(body.collectorProxyConfig)
+      ? body.collectorProxyConfig
+      : body
   const secretInput = isRecord(body.secret) ? body.secret : {}
   const current = normalizeConfig(
     snapshot.appStateEntry,
-    resolveCollectorProxySensitiveConfig(snapshot.record.sensitiveStateJson).urls,
+    resolveProxyUrls(snapshot.appStateEntry, snapshot.sensitiveEntry),
   )
 
   const clearProxyUrls = body.clearProxyUrls === true || secretInput.clearProxyUrls === true
   let urls = current.urls
-  let proxyUrlsChanged = clearProxyUrls
 
   if (clearProxyUrls) {
     urls = []
@@ -120,10 +136,9 @@ export async function updateCollectorProxyConfigFromAdminInput(body: JsonObject)
     if (hasInput) {
       const parsed = normalizeCollectorProxyUrls(raw)
       if (parsed.length === 0) {
-        apiError(400, "代理地址无效，仅支持 http/https/socks5 代理")
+        apiError(400, "网络代理地址无效，仅支持 http/https/socks5 代理")
       }
       urls = parsed
-      proxyUrlsChanged = true
     }
   }
 
@@ -133,7 +148,7 @@ export async function updateCollectorProxyConfigFromAdminInput(body: JsonObject)
   }, urls)
 
   if (next.enabled && next.urls.length === 0) {
-    apiError(400, "启用代理前请先配置至少一个代理地址")
+    apiError(400, "启用网络代理前请先配置至少一个代理地址")
   }
 
   await updateAiAppConfig(COLLECTOR_PROXY_APP_KEY, {
@@ -143,16 +158,17 @@ export async function updateCollectorProxyConfigFromAdminInput(body: JsonObject)
       ...(snapshot.appStateEntry ?? {}),
       enabled: next.enabled,
       timeoutMs: next.timeoutMs,
+      urls: next.urls,
     },
   })
 
-  if (proxyUrlsChanged) {
-    await updateAiAppConfig(COLLECTOR_PROXY_APP_KEY, {
-      record: snapshot.record,
-      sensitiveKey: COLLECTOR_PROXY_SENSITIVE_KEY,
-      sensitiveEntry: { urls: next.urls },
-    })
-  }
+  // Proxy URLs are intentionally stored in plain app state so administrators can
+  // review and edit them. Clear any legacy copy from sensitive state.
+  await updateAiAppConfig(COLLECTOR_PROXY_APP_KEY, {
+    record: snapshot.record,
+    sensitiveKey: COLLECTOR_PROXY_SENSITIVE_KEY,
+    sensitiveEntry: null,
+  })
 
   return getCollectorProxyConfig()
 }

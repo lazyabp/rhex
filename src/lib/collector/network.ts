@@ -80,5 +80,11 @@ export async function collectorFetch(
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error("采集请求失败")
+  const reason = lastError instanceof AggregateError
+    ? Array.from(new Set(lastError.errors.map((error) => error instanceof Error ? error.message : String(error)))).join("；")
+    : lastError instanceof Error
+      ? lastError.message
+      : "未知错误"
+
+  throw new Error(`网络请求失败：${reason}`)
 }

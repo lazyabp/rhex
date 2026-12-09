@@ -5,7 +5,7 @@ import { getCollectorProxyConfig, updateCollectorProxyConfigFromAdminInput } fro
 export const GET = createAdminRouteHandler(async () => {
   return apiSuccess({ config: await getCollectorProxyConfig() })
 }, {
-  errorMessage: "读取采集代理配置失败",
+  errorMessage: "读取网络代理配置失败",
   logPrefix: "[api/admin/collector/proxy-config:GET] unexpected error",
   unauthorizedMessage: "无权访问采集中心",
   permission: "admin.operations.manage",
@@ -14,9 +14,9 @@ export const GET = createAdminRouteHandler(async () => {
 export const POST = createAdminRouteHandler(async ({ request }) => {
   const config = await updateCollectorProxyConfigFromAdminInput(await readJsonBody(request))
   revalidateSiteSettingsCache()
-  return apiSuccess({ config }, "采集代理配置已保存")
+  return apiSuccess({ config }, "网络代理配置已保存")
 }, {
-  errorMessage: "保存采集代理配置失败",
+  errorMessage: "保存网络代理配置失败",
   logPrefix: "[api/admin/collector/proxy-config:POST] unexpected error",
   unauthorizedMessage: "无权操作采集中心",
   permission: "admin.operations.manage",

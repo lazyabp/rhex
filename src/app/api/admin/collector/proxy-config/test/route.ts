@@ -15,9 +15,9 @@ export const POST = createAdminRouteHandler(async () => {
     status: response.status,
     durationMs: Date.now() - startedAt,
     bytes: text.length,
-  }, "采集网络测试完成")
+  }, "网络代理测试完成")
 }, {
-  errorMessage: "采集网络测试失败",
+  errorMessage: "网络代理测试失败",
   logPrefix: "[api/admin/collector/proxy-config/test:POST] unexpected error",
   unauthorizedMessage: "无权操作采集中心",
   permission: "admin.operations.manage",

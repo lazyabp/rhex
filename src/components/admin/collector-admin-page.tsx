@@ -63,27 +63,19 @@ interface AiConfigView {
   apiKeyConfigured: boolean
 }
 
-interface ProxyConfigView {
-  enabled: boolean
-  timeoutMs: number
-  proxyConfigured: boolean
-  proxyCount: number
-}
-
 interface BoardOption {
   id: string
   slug: string
   name: string
 }
 
-type Tab = "tasks" | "telegram" | "website" | "ai" | "proxy" | "items"
+type Tab = "tasks" | "telegram" | "website" | "ai" | "items"
 
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: "tasks", label: "定时任务" },
   { key: "telegram", label: "TG 采集" },
   { key: "website", label: "网站采集" },
   { key: "ai", label: "采集 AI" },
-  { key: "proxy", label: "采集代理" },
   { key: "items", label: "采集记录" },
 ]
 
@@ -132,11 +124,10 @@ function formFromSource(source: SourceView): SourceForm {
   }
 }
 
-export function CollectorAdminPage({ initialSources, initialItems, initialConfig, initialProxyConfig, boards }: {
+export function CollectorAdminPage({ initialSources, initialItems, initialConfig, boards }: {
   initialSources: SourceView[]
   initialItems: ItemView[]
   initialConfig: AiConfigView
-  initialProxyConfig: ProxyConfigView
   boards: BoardOption[]
 }) {
   const [tab, setTab] = useState<Tab>("tasks")
@@ -144,10 +135,6 @@ export function CollectorAdminPage({ initialSources, initialItems, initialConfig
   const [items, setItems] = useState(initialItems)
   const [config, setConfig] = useState(initialConfig)
   const [apiKey, setApiKey] = useState("")
-  const [proxyConfig, setProxyConfig] = useState(initialProxyConfig)
-  const [proxyUrls, setProxyUrls] = useState("")
-  const [clearProxyUrls, setClearProxyUrls] = useState(false)
-  const [proxyTest, setProxyTest] = useState("")
   const [form, setForm] = useState({ ...emptyForm })
   const [editingSourceId, setEditingSourceId] = useState<string | null>(null)
   const [preview, setPreview] = useState<PreviewResultView | null>(null)
@@ -296,49 +283,6 @@ export function CollectorAdminPage({ initialSources, initialItems, initialConfig
       setMessage("采集 AI 配置已保存")
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "保存失败")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function saveProxyConfig() {
-    setBusy(true)
-    setError("")
-    setMessage("")
-    setProxyTest("")
-    try {
-      const data = await readJson<{ config: ProxyConfigView }>(fetch("/api/admin/collector/proxy-config", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          collectorProxyConfig: proxyConfig,
-          secret: { proxyUrls },
-          clearProxyUrls,
-        }),
-      }))
-      setProxyConfig(data.config)
-      setProxyUrls("")
-      setClearProxyUrls(false)
-      setMessage("采集代理配置已保存")
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "保存失败")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function testProxyConfig() {
-    setBusy(true)
-    setError("")
-    setMessage("")
-    setProxyTest("")
-    try {
-      const data = await readJson<{ ok: boolean; status: number; durationMs: number; bytes: number }>(
-        fetch("/api/admin/collector/proxy-config/test", { method: "POST" }),
-      )
-      setProxyTest(`HTTP ${data.status} · ${data.durationMs}ms · ${data.bytes} 字节`)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "测试失败")
     } finally {
       setBusy(false)
     }
@@ -506,74 +450,6 @@ export function CollectorAdminPage({ initialSources, initialItems, initialConfig
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={config.autoPublishModeEnabled} onChange={(event) => setConfig({ ...config, autoPublishModeEnabled: event.target.checked })} />允许 AI 判断发布状态</label>
             </div>
             <div className="md:col-span-2"><Button type="button" disabled={busy} onClick={() => void saveAiConfig()}>保存采集 AI 配置</Button></div>
-          </div>
-        </section>
-      ) : null}
-
-      {tab === "proxy" ? (
-        <section className="rounded-2xl border bg-card p-5 shadow-sm">
-          <h2 className="text-lg font-semibold">采集代理</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            支持 HTTP/HTTPS/SOCKS5 代理；多个地址每行一个，按顺序分批探测，并在超时、403、429 或 5xx 时自动切换。代理地址含账号密码时会保存到敏感配置，不再回显。
-          </p>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <label className="space-y-1">
-              <span className="text-sm font-medium">请求超时（毫秒）</span>
-              <input
-                type="number"
-                min={5000}
-                max={120000}
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
-                value={proxyConfig.timeoutMs}
-                onChange={(event) => setProxyConfig({ ...proxyConfig, timeoutMs: Number(event.target.value) })}
-              />
-            </label>
-            <div className="flex flex-wrap items-center gap-4 md:col-span-2">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={proxyConfig.enabled}
-                  onChange={(event) => setProxyConfig({ ...proxyConfig, enabled: event.target.checked })}
-                />
-                启用代理
-              </label>
-              <span className="text-sm text-muted-foreground">
-                当前已保存 {proxyConfig.proxyCount} 个代理 · {proxyConfig.enabled ? "启用中" : "已停用"}
-              </span>
-              {proxyConfig.proxyConfigured && !proxyConfig.enabled ? (
-                <span className="text-sm text-amber-600">代理已保存但未启用，采集仍会直连。</span>
-              ) : null}
-            </div>
-            <label className="space-y-1 md:col-span-2">
-              <span className="text-sm font-medium">代理地址（每行一个，留空表示保留当前配置）</span>
-              <textarea
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
-                rows={4}
-                placeholder={"socks5://127.0.0.1:10808\nhttp://user:pass@proxy.example.com:8080\nhttps://proxy.example.com:443"}
-                value={proxyUrls}
-                onChange={(event) => setProxyUrls(event.target.value)}
-              />
-            </label>
-            <div className="flex flex-wrap gap-3 md:col-span-2">
-              <Button type="button" disabled={busy} onClick={() => void saveProxyConfig()}>保存代理配置</Button>
-              <Button type="button" variant="outline" disabled={busy} onClick={() => void testProxyConfig()}>测试当前网络</Button>
-              {proxyConfig.proxyConfigured ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => {
-                    setProxyUrls("")
-                    setClearProxyUrls(true)
-                    setMessage("已标记清空代理，保存后生效")
-                  }}
-                >
-                  清空已保存代理
-                </Button>
-              ) : null}
-            </div>
-            {clearProxyUrls ? <p className="text-sm text-amber-600 md:col-span-2">保存后将删除已保存代理并恢复直连。</p> : null}
-            {proxyTest ? <p role="status" className="text-sm text-emerald-600 md:col-span-2">测试结果：{proxyTest}</p> : null}
           </div>
         </section>
       ) : null}

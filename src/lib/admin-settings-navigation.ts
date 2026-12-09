@@ -129,6 +129,10 @@ const adminSettingsSectionDetails: Record<
     label: "TG Bot 推送",
     subTabs: [],
   },
+  "network-proxy": {
+    label: "网络代理",
+    subTabs: [],
+  },
 }
 
 const legacySectionAliases: Partial<Record<AdminSettingsSectionKey, { section: keyof typeof adminSettingsSectionDetails; subTab?: string }>> = {
