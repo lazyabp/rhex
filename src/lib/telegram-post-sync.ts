@@ -3,6 +3,7 @@ import "server-only"
 import { findSiteSettingsRecordForUpdate } from "@/db/site-settings-write-queries"
 import { prisma } from "@/db/client"
 import { getServerCollectorProxyConfig } from "@/lib/collector-proxy-config"
+import { logInfo } from "@/lib/logger"
 import {
   BackgroundJobPermanentError,
   enqueueBackgroundJob,
@@ -25,6 +26,7 @@ import {
   type TelegramPostSyncSource,
 } from "@/lib/telegram-post-sync-settings"
 
+const TELEGRAM_SYNC_JOB_NAME = "telegram.sync-post"
 const TELEGRAM_API_ORIGIN = "https://api.telegram.org"
 const TELEGRAM_MESSAGE_LIMIT = 4096
 const TELEGRAM_REQUEST_TIMEOUT_MS = 20_000
@@ -47,6 +49,19 @@ function sleep(ms: number) {
 
 function sanitizeTelegramError(message: string, token: string) {
   return message.split(token).join("[redacted]").slice(0, 500)
+}
+
+function logTelegramSync(
+  postId: string,
+  action: string,
+  metadata: Record<string, unknown> = {},
+) {
+  logInfo({
+    scope: "background-job",
+    action,
+    targetId: postId,
+    metadata: { jobName: TELEGRAM_SYNC_JOB_NAME, source: "telegram-sync", ...metadata },
+  })
 }
 
 function validateBotToken(token: string | null | undefined) {
@@ -251,22 +266,27 @@ export async function sendTelegramTestMessage(input: {
 async function syncPostToTelegramInternal(input: {
   postId: string
   source?: TelegramPostSyncSource
+  force?: boolean
 }) {
   const record = await findSiteSettingsRecordForUpdate()
   if (!record) {
+    logTelegramSync(input.postId, "skip", { reason: "site-settings-missing" })
     return { sent: false, reason: "site-settings-missing" as const }
   }
 
   const settings = resolveTelegramPostSyncSettings(record.appStateJson)
   const { botToken } = resolveTelegramBotSensitiveConfig(record.sensitiveStateJson)
 
-  if (!settings.enabled) {
+  if (!settings.enabled && !input.force) {
+    logTelegramSync(input.postId, "skip", { reason: "disabled" })
     return { sent: false, reason: "disabled" as const }
   }
   if (!settings.chatId) {
+    logTelegramSync(input.postId, "skip", { reason: "chat-id-missing" })
     return { sent: false, reason: "chat-id-missing" as const }
   }
   if (!botToken) {
+    logTelegramSync(input.postId, "skip", { reason: "token-missing" })
     return { sent: false, reason: "token-missing" as const }
   }
 
@@ -291,6 +311,7 @@ async function syncPostToTelegramInternal(input: {
   })
 
   if (!post || (post.status !== "NORMAL" && post.status !== "LOCKED")) {
+    logTelegramSync(input.postId, "skip", { reason: "post-not-public" })
     return { sent: false, reason: "post-not-public" as const }
   }
 
@@ -304,17 +325,22 @@ async function syncPostToTelegramInternal(input: {
   }
 
   if (!isTelegramPostSyncSourceAllowed(settings, source)) {
+    logTelegramSync(input.postId, "skip", { reason: "source-blocked", source })
     return { sent: false, reason: "source-blocked" as const, source }
   }
 
   const publicContent = getPublicPostContentText(post.content)
   if (!matchesTelegramPostSyncKeywords(settings, `${post.title}\n${publicContent}`)) {
+    logTelegramSync(input.postId, "skip", { reason: "keywords-filtered", source })
     return { sent: false, reason: "keywords-filtered" as const, source }
   }
 
   const canonicalPath = getCanonicalPostPath(post, record.postLinkDisplayMode === "ID" ? "ID" : "SLUG")
   const origin = getConfiguredSiteOrigin()
-  const postUrl = origin ? `${origin}${canonicalPath}` : canonicalPath
+  if (!origin) {
+    throw new BackgroundJobPermanentError("未配置 SITE_URL / APP_URL，无法生成 TG 原帖完整链接")
+  }
+  const postUrl = new URL(canonicalPath, `${origin}/`).toString()
   const coverUrl = resolveAbsoluteImageUrl(resolvePostCoverImage(post.content, post.coverPath))
   const authorName = post.isAnonymous
     ? "匿名会员"
@@ -338,11 +364,19 @@ async function syncPostToTelegramInternal(input: {
         text,
       }, settings.chatId)
 
+  const messageId = result.result?.message_id ?? null
+  logTelegramSync(input.postId, "sent", {
+    source,
+    usedCover: Boolean(coverUrl),
+    messageId,
+    forced: Boolean(input.force),
+  })
+
   return {
     sent: true,
     source,
     usedCover: Boolean(coverUrl),
-    messageId: result.result?.message_id ?? null,
+    messageId,
   }
 }
 
@@ -355,12 +389,16 @@ export function registerTelegramPostSyncBackgroundJob() {
 export function enqueueTelegramPostSync(
   postId: string,
   source?: TelegramPostSyncSource,
+  options?: { force?: boolean },
 ) {
   return enqueueBackgroundJob("telegram.sync-post", {
     postId,
     ...(source ? { source } : {}),
+    ...(options?.force ? { force: true } : {}),
   }, {
-    idempotencyKey: `telegram-post-sync:${postId}`,
+    idempotencyKey: options?.force
+      ? `telegram-post-sync:manual:${postId}:${Date.now()}`
+      : `telegram-post-sync:${postId}`,
   }).catch((error) => {
     console.warn("[telegram-post-sync] failed to enqueue post", error)
     return null

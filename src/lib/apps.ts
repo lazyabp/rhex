@@ -54,6 +54,15 @@ export const HOST_APPS = [
     category: "系统",
   },
   {
+    id: "telegram-push",
+    slug: "telegram-push",
+    name: "TG 推送中心",
+    description: "查看帖子推送到 Telegram 的队列状态、执行日志、失败原因，并支持手动补推。",
+    href: "/admin/apps/telegram-push",
+    adminHref: "/admin/apps/telegram-push",
+    category: "系统",
+  },
+  {
     id: "email-queue",
     slug: "email-queue",
     name: "邮件队列",

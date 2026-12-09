@@ -1,6 +1,7 @@
 import "dotenv/config"
 
 import { ensureBackgroundJobRuntimeReady } from "../src/lib/background-jobs"
+import { backfillEmptySiteUrlEnv } from "./worker-env"
 import { scheduleCryptoPaymentScan } from "../src/lib/payment-gateway-crypto-scanner"
 import { scheduleCollectorTasks } from "../src/lib/collector/scheduler"
 import { acquireRedisLease, type RedisLease } from "../src/lib/redis-lease"
@@ -19,6 +20,8 @@ let singletonLease: RedisLease | null = null
 let leaseRenewTimer: ReturnType<typeof setInterval> | null = null
 let leaseRenewInFlight = false
 let shuttingDown = false
+
+backfillEmptySiteUrlEnv()
 
 async function releaseSingletonLease() {
   if (leaseRenewTimer) {

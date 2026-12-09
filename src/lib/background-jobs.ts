@@ -225,6 +225,7 @@ export interface BackgroundJobPayloadMap {
   "telegram.sync-post": {
     postId: string
     source?: "MEMBER" | "API" | "COLLECTOR"
+    force?: boolean
   }
 }
 
