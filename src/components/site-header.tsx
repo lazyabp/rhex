@@ -4,6 +4,7 @@ import { Suspense } from "react"
 
 import { HeaderUserActions } from "@/components/header-user-actions"
 import { HeaderTelegramContact } from "@/components/header-telegram-contact"
+import { ChineseVariantToggle } from "@/components/chinese-variant-toggle"
 import { HeaderTopAppNavigation } from "@/components/header-top-app-navigation"
 import { MobileHeaderQuickActions } from "@/components/mobile-header-quick-actions"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -95,6 +96,7 @@ export async function SiteHeader() {
                 <Suspense fallback={null}>
                   <HeaderTopAppNavigation links={settings.topHeaderAppLinks} />
                 </Suspense>
+                <ChineseVariantToggle />
                 <ThemeToggle />
                 <Suspense fallback={null}>
                   <HeaderUserActions messageEnabled={settings.messageEnabled} />
