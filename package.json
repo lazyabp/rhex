@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build --webpack",
+    "build:prod": "next build",
     "test": "cross-env NODE_OPTIONS=--conditions=react-server tsx --experimental-test-module-mocks --test test/*.test.ts",
     "start": "next start",
-    "start:prod": "cross-env NODE_ENV=production next build --webpack && cross-env NODE_ENV=production next start",
+    "start:prod": "cross-env NODE_ENV=production next build && cross-env NODE_ENV=production next start",
     "setup": "tsx scripts/setup.ts",
     "setup:prod": "cross-env NODE_ENV=production pnpm run setup",
     "lint": "eslint .",
