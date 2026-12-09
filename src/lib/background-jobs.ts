@@ -222,6 +222,10 @@ export interface BackgroundJobPayloadMap {
   }
   "collector.schedule": Record<string, never>
   "collector.cleanup": Record<string, never>
+  "telegram.sync-post": {
+    postId: string
+    source?: "MEMBER" | "API" | "COLLECTOR"
+  }
 }
 
 export type BackgroundJobName = keyof BackgroundJobPayloadMap
@@ -284,6 +288,7 @@ export interface BackgroundJobTransport {
 export interface EnqueueBackgroundJobOptions {
   delayMs?: number
   maxAttempts?: number
+  idempotencyKey?: string
 }
 
 export interface BackgroundJobRunFailure {
@@ -779,5 +784,6 @@ export function enqueueBackgroundJob<Name extends BackgroundJobName>(
     enqueuedAt: new Date().toISOString(),
     maxAttempts: options?.maxAttempts,
     ...(availableAt ? { availableAt } : {}),
+    ...(options?.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
   })))
 }

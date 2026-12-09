@@ -230,6 +230,7 @@ export async function runCollectorSource(sourceId: string, trigger: "MANUAL" | "
           author,
           statusMode: publishMode === "PUBLISHED" ? "PUBLISHED" : "PENDING",
           skipPostInterval: true,
+          telegramSource: "COLLECTOR",
           log: {
             scope: "collector",
             action: "publish",

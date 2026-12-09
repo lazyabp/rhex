@@ -431,6 +431,7 @@ export const POST = createRouteHandler(async ({ request }) => {
     request,
     author,
     skipPostInterval: true,
+    telegramSource: "API",
     log: {
       scope: "open-api-posts",
       action: "create-post",

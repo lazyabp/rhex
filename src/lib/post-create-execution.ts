@@ -14,6 +14,8 @@ import { logRouteWriteSuccess } from "@/lib/route-metadata"
 import { recordApprovedPostTaskEvent } from "@/lib/task-center-service"
 import { createPostFlow, type PostCreateStatusMode } from "@/lib/post-create-service"
 import { revalidateUserSurfaceCache } from "@/lib/user-surface"
+import { enqueueTelegramPostSync } from "@/lib/telegram-post-sync"
+import type { TelegramPostSyncSource } from "@/lib/telegram-post-sync-settings"
 import { getCurrentUserRecord } from "@/db/current-user"
 
 interface ExecutePostCreationOptions {
@@ -21,6 +23,7 @@ interface ExecutePostCreationOptions {
   author?: CurrentUserRecord | null
   statusMode?: PostCreateStatusMode
   skipPostInterval?: boolean
+  telegramSource?: TelegramPostSyncSource
   log?: {
     scope: string
     action: string
@@ -125,6 +128,7 @@ export async function executePostCreation(body: unknown, options: ExecutePostCre
 
   if (!result.shouldPending) {
     void enqueueNewPostFollowNotifications(result.post.id)
+    void enqueueTelegramPostSync(result.post.id, options.telegramSource ?? "MEMBER")
     void triggerAiMention({
       kind: "post",
       postId: result.post.id,

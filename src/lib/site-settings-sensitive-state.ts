@@ -66,6 +66,10 @@ export interface ResendSensitiveConfig {
   from: string | null
 }
 
+export interface TelegramBotSensitiveConfig {
+  botToken: string | null
+}
+
 function normalizeNullableString(value: unknown) {
   return typeof value === "string" && value.trim() ? value.trim() : null
 }
@@ -198,6 +202,40 @@ export function mergeResendSensitiveConfig(
       apiKey: normalizeNullableString(input.apiKey),
       from: normalizeNullableString(input.from),
     },
+  }
+
+  return JSON.stringify(root)
+}
+
+export function resolveTelegramBotSensitiveConfig(sensitiveStateJson?: string | null): TelegramBotSensitiveConfig {
+  const state = readSensitiveSiteSettingsState(sensitiveStateJson)
+  const config = isRecord(state.telegramBotConfig) ? state.telegramBotConfig : {}
+
+  return {
+    botToken: normalizeNullableString(config.botToken),
+  }
+}
+
+/**
+ * `undefined` keeps the currently stored token, an empty string clears it,
+ * and any non-empty string replaces it. The token is never returned to the UI.
+ */
+export function mergeTelegramBotSensitiveConfig(
+  sensitiveStateJson: string | null | undefined,
+  botToken: string | undefined | null,
+) {
+  const root = parseSensitiveStateRoot(sensitiveStateJson)
+  const state = readSensitiveSiteSettingsState(sensitiveStateJson)
+  const current = normalizeNullableString(
+    isRecord(state.telegramBotConfig) ? state.telegramBotConfig.botToken : null,
+  )
+  const next = botToken === undefined || botToken === null
+    ? current
+    : normalizeNullableString(botToken)
+
+  root[SITE_SETTINGS_SENSITIVE_KEY] = {
+    ...state,
+    telegramBotConfig: { botToken: next },
   }
 
   return JSON.stringify(root)

@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto"
 
 import type { CollectorSourceRecord } from "@/db/collector-queries"
+import { parseKeywordList } from "@/lib/shared/keyword-list"
+
+export { parseKeywordList } from "@/lib/shared/keyword-list"
 
 export interface CollectorRawItem {
   externalId: string | null
@@ -19,16 +22,6 @@ export interface RuleEvaluation {
   title: string
   content: string
   contentHash: string
-}
-
-export function parseKeywordList(value: string | null | undefined): string[] {
-  if (!value) return []
-  return Array.from(new Set(
-    value
-      .split(/[,，\n\r]+/)
-      .map((item) => item.trim().toLowerCase())
-      .filter(Boolean),
-  ))
 }
 
 export function splitRemoveFragments(value: string | null | undefined): string[] {

@@ -13,6 +13,7 @@ import { AdminModuleSearch } from "@/components/admin/admin-module-search"
 import { AdminOAuthSettingsPage } from "@/components/admin/admin-oauth-settings-page"
 import { AdminOpenApiSettingsPanel } from "@/components/admin/admin-open-api-settings-panel"
 import { AdminSettingsWorkspace } from "@/components/admin/admin-settings-workspace"
+import { AdminTelegramSyncSettingsForm } from "@/components/admin/admin-telegram-sync-settings-form"
 import { AdminShell } from "@/components/admin/admin-shell"
 import { AdminUploadSettingsForm } from "@/components/admin/admin-upload-settings-form"
 import { AdminVipSettingsForm } from "@/components/admin/admin-vip-settings-form"
@@ -39,6 +40,7 @@ import {
 import { resolveAdminPermissionState } from "@/lib/admin-permission-overrides"
 import { getAdminFriendLinkPageData } from "@/lib/friend-links"
 import { getServerSiteSettings } from "@/lib/site-settings"
+import { getTelegramSyncOverview } from "@/lib/telegram-post-sync-admin"
 import { requireAdminActor } from "@/lib/moderator-permissions"
 
 interface AdminSettingsPageProps {
@@ -112,6 +114,7 @@ export default async function AdminSettingsPage(
     oauthClients,
     paymentApplications,
     openApiOverview,
+    telegramSyncOverview,
   ] = await Promise.all([
     sectionsRequiringSiteSettings.has(resolved.section)
       ? getServerSiteSettings()
@@ -157,6 +160,9 @@ export default async function AdminSettingsPage(
     resolved.section === "open-api"
       ? getOpenApiSettingsOverview()
       : Promise.resolve<Awaited<ReturnType<typeof getOpenApiSettingsOverview>> | null>(null),
+    resolved.section === "telegram-sync"
+      ? getTelegramSyncOverview()
+      : Promise.resolve<Awaited<ReturnType<typeof getTelegramSyncOverview>> | null>(null),
   ])
 
   const uploadLevelOptions = buildUserLevelThresholdOptions(levelDefinitions)
@@ -358,6 +364,10 @@ export default async function AdminSettingsPage(
         ) : null}
 
         {resolved.section === "open-api" ? <AdminOpenApiSettingsPanel initialOverview={openApiOverview!} /> : null}
+
+        {resolved.section === "telegram-sync" ? (
+          <AdminTelegramSyncSettingsForm initialOverview={telegramSyncOverview!} />
+        ) : null}
       </AdminSettingsWorkspace>
     </AdminShell>
   )

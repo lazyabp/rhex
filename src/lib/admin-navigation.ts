@@ -65,6 +65,7 @@ export type AdminSettingsSectionKey =
   | "upload"
   | "oauth"
   | "open-api"
+  | "telegram-sync"
 
 export type AdminVerificationSubTabKey = "types" | "reviews"
 
@@ -129,6 +130,7 @@ export const adminSettingsSections: AdminSettingsSectionKey[] = [
   "upload",
   "oauth",
   "open-api",
+  "telegram-sync",
 ]
 
 export const sectionsRequiringSiteSettings = new Set<AdminSettingsSectionKey>([
@@ -210,6 +212,7 @@ export const adminSettingsGroups = [
       { key: "upload", label: "上传" },
       { key: "oauth", label: "OAuth" },
       { key: "open-api", label: "开放 API" },
+      { key: "telegram-sync", label: "TG Bot 推送" },
     ],
   },
 ] as const satisfies ReadonlyArray<{
@@ -247,6 +250,7 @@ const adminSettingsSectionsByTier: Record<AdminManagementTier, ReadonlySet<Admin
     "vip",
     "oauth",
     "open-api",
+    "telegram-sync",
   ]),
   SUPER_MODERATOR: new Set([]),
   MODERATOR: new Set([]),
@@ -271,6 +275,7 @@ const adminSettingsSectionPermissions: Record<AdminSettingsSectionKey, AdminPerm
   upload: "admin.operations.manage",
   oauth: "admin.operations.manage",
   "open-api": "admin.siteSettings.manage",
+  "telegram-sync": "admin.siteSettings.manage",
 }
 
 export const adminNavigation: AdminNavigationItem[] = [

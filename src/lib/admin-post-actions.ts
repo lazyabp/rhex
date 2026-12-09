@@ -26,6 +26,7 @@ import { createSystemNotification } from "@/lib/notification-writes"
 import { activatePostAuctionForPost } from "@/lib/post-auctions"
 import { recordApprovedPostTaskEvent } from "@/lib/task-center-service"
 import { revalidateUpdatedPostMutation } from "@/lib/content-mutation-revalidation"
+import { enqueueTelegramPostSync } from "@/lib/telegram-post-sync"
 
 type ManagedPostForRevalidation = Awaited<ReturnType<typeof ensureCanManagePost>>
 
@@ -148,6 +149,7 @@ export const adminPostActionHandlers: Record<string, AdminActionDefinition> = {
       previousStatus,
       nextStatus: "NORMAL",
     })
+    void enqueueTelegramPostSync(post.id)
 
     await writeAdminActionLog(context, adminPostActionHandlers["post.show"].metadata)
     return { message: "帖子已上线" }
@@ -184,6 +186,7 @@ export const adminPostActionHandlers: Record<string, AdminActionDefinition> = {
       previousStatus,
       nextStatus: "NORMAL",
     })
+    void enqueueTelegramPostSync(post.id)
     await writeAdminActionLog(context, adminPostActionHandlers["post.unlock"].metadata)
     return { message: "帖子已开放回复" }
   }),
@@ -231,6 +234,7 @@ export const adminPostActionHandlers: Record<string, AdminActionDefinition> = {
       previousStatus,
       nextStatus: "NORMAL",
     })
+    void enqueueTelegramPostSync(post.id)
 
     if (post.authorId !== context.adminUserId) {
       void createSystemNotification({
