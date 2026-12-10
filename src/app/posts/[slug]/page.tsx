@@ -2,7 +2,6 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { MessageCircle } from "lucide-react"
 import { cookies } from "next/headers"
-import Script from "next/script"
 import { notFound } from "next/navigation"
 
 
@@ -57,7 +56,7 @@ import { isPostOpenForReplies, isPublicReadablePostStatus } from "@/lib/post-typ
 
 import { getPurchasedPostBlockBuyerCounts, getPurchasedPostBlockIds } from "@/lib/post-unlock"
 
-import { buildArticleJsonLd, buildMetadataKeywords } from "@/lib/seo"
+import { buildDiscussionForumPostingJsonLd, buildMetadataKeywords, serializeJsonLd } from "@/lib/seo"
 import { readSearchParam } from "@/lib/search-params"
 import { getSiteSettings } from "@/lib/site-settings"
 import { BROWSING_PREFERENCES_COOKIE_NAME, resolveBrowsingPreferencesSnapshot } from "@/lib/browsing-preferences"
@@ -221,6 +220,16 @@ export default async function PostPage(props: PageProps<"/posts/[slug]">) {
   const canReplyToPost = isPostOpenForReplies(basePost.status)
   const canViewRestrictedPost = canViewPublicPost && (mergedViewPermission.allowed || isOwnerOrManager)
   const canViewPostContent = canViewRestrictedPost || canViewModeratedPost
+
+  // Crawlers see the page as an anonymous visitor, so evaluate permissions
+  // without the current user (or admin overrides) before emitting structured data.
+  const anonymousViewPermission = boardAccessContext
+    ? checkBoardPermission(null, boardAccessContext.settings, "view", settings.pointName)
+    : { allowed: true, message: "" }
+  const anonymousPostViewPermission = checkPostAccessPermission(null, resolvePostAccessRequirements(basePost))
+  const canEmitPostJsonLd = canViewPublicPost
+    && mergeAccessPermissions(anonymousViewPermission, anonymousPostViewPermission).allowed
+    && !basePost.isAnonymous
 
   if (!canViewPublicPost && !canViewModeratedPost) {
     notFound()
@@ -463,14 +472,28 @@ export default async function PostPage(props: PageProps<"/posts/[slug]">) {
     ),
   )
 
-  const jsonLd = await buildArticleJsonLd({
-
-    title: displayPost.title,
-    description: displayPost.description,
-    publishedAt: displayPost.publishedAt,
-    author: displayPost.author,
-    url: canonicalUrl,
-  })
+  const jsonLd = canEmitPostJsonLd
+    ? await buildDiscussionForumPostingJsonLd({
+        title: displayPost.title,
+        description: displayPost.description,
+        text: (displayPost.contentBlocks ?? [])
+          .filter((block) => block.type === "PUBLIC")
+          .map((block) => block.text)
+          .join("\n\n")
+          .trim(),
+        publishedAt: displayPost.publishedAt,
+        dateModified: displayPost.lastAppendedAt,
+        authorName: displayPost.author,
+        authorUrl: await toAbsoluteSiteUrl(`/users/${encodeURIComponent(displayPost.authorUsername ?? displayPost.author)}`),
+        url: canonicalUrl,
+        siteName: settings.siteName,
+        siteUrl: await toAbsoluteSiteUrl("/"),
+        logoUrl: settings.siteLogoPath ? await toAbsoluteSiteUrl(settings.siteLogoPath) : null,
+        boardName: boards.find((board) => board.slug === displayPost.boardSlug)?.name,
+        boardUrl: displayPost.boardSlug ? await toAbsoluteSiteUrl(`/boards/${encodeURIComponent(displayPost.boardSlug)}`) : null,
+        coverImageUrl: displayPost.coverImage ? await toAbsoluteSiteUrl(displayPost.coverImage) : null,
+      })
+    : null
   const [renderedContentBlockHtmlById, renderedAppendices] = await Promise.all([
     Promise.all(
       (displayPost.contentBlocks ?? []).map(async (block) => {
@@ -533,9 +556,13 @@ export default async function PostPage(props: PageProps<"/posts/[slug]">) {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <Script id={`post-jsonld-${displayPost.id}`} type="application/ld+json">
-        {JSON.stringify(jsonLd)}
-      </Script>
+      {jsonLd ? (
+        <script
+          id={`post-jsonld-${displayPost.id}`}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+        />
+      ) : null}
 
       <main className="mx-auto max-w-[1200px] px-1">
         <ForumPageShell

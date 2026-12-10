@@ -22,6 +22,7 @@ let switcher: LanguageSwitcher | null = null
 let currentLanguage = SIMPLIFIED_LANGUAGE
 let traditionalActive = false
 let observerStarted = false
+let initializationTimer: ReturnType<typeof setTimeout> | null = null
 const listeners = new Set<() => void>()
 
 function isExcluded(element: Element): boolean {
@@ -251,9 +252,31 @@ export async function toggleChineseVariant(): Promise<void> {
 
 export function subscribeChineseVariant(listener: () => void): () => void {
   listeners.add(listener)
-  initializeChineseVariant()
+  // useSyncExternalStore subscribes while React is still hydrating. Applying
+  // OpenCC to the DOM at that point changes attributes React is comparing,
+  // which produces hydration mismatches (e.g. SearchForm placeholder/aria-label).
+  scheduleVariantInitialization()
   return () => {
     listeners.delete(listener)
+  }
+}
+
+function scheduleVariantInitialization(): void {
+  if (typeof window === "undefined" || switcher || initializationTimer) return
+
+  const startTimer = () => {
+    // App Router hydrates segments after `load` (and slowly in dev); applying
+    // OpenCC before that finishes still mutates attributes React is comparing.
+    initializationTimer = setTimeout(() => {
+      initializationTimer = null
+      initializeChineseVariant()
+    }, 1500)
+  }
+
+  if (document.readyState === "complete") {
+    startTimer()
+  } else {
+    window.addEventListener("load", startTimer, { once: true })
   }
 }
 
