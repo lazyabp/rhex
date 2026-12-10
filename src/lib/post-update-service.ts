@@ -21,6 +21,7 @@ import { validatePostPayload } from "@/lib/validators"
 import { resolveAdminActorFromSessionUser } from "@/lib/moderator-permissions"
 import { queryAddonPosts } from "@/addons-host/runtime/posts"
 import { executeAddonActionHook, executeAddonWaterfallHook } from "@/addons-host/runtime/hooks"
+import { enqueueIndexNowPostSubmit } from "@/lib/indexnow"
 
 const APPEND_INTERVAL_MS = 60 * 60 * 1000
 
@@ -290,6 +291,10 @@ export async function updatePostFlow(input: {
       ...(updatedPost ? { post: updatedPost } : {}),
     }, hookContext)
 
+    void enqueueIndexNowPostSubmit(post, "update", {
+      version: new Date().toISOString(),
+    })
+
     return {
       post,
       mode: "edit" as const,
@@ -395,6 +400,10 @@ export async function updatePostFlow(input: {
     changes: { appendedContent: appendedContentWithCards, mode: "append" },
     ...(updatedPost ? { post: updatedPost } : {}),
   }, hookContext)
+
+  void enqueueIndexNowPostSubmit(post, "update", {
+    version: new Date().toISOString(),
+  })
 
   return {
     post,

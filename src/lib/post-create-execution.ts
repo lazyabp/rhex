@@ -16,6 +16,7 @@ import { createPostFlow, type PostCreateStatusMode } from "@/lib/post-create-ser
 import { revalidateUserSurfaceCache } from "@/lib/user-surface"
 import { enqueueTelegramPostSync } from "@/lib/telegram-post-sync"
 import type { TelegramPostSyncSource } from "@/lib/telegram-post-sync-settings"
+import { enqueueIndexNowPostSubmit } from "@/lib/indexnow"
 import { getCurrentUserRecord } from "@/db/current-user"
 
 interface ExecutePostCreationOptions {
@@ -129,6 +130,9 @@ export async function executePostCreation(body: unknown, options: ExecutePostCre
   if (!result.shouldPending) {
     void enqueueNewPostFollowNotifications(result.post.id)
     void enqueueTelegramPostSync(result.post.id, options.telegramSource ?? "MEMBER")
+    void enqueueIndexNowPostSubmit(result.post, "create", {
+      version: result.post.createdAt,
+    })
     void triggerAiMention({
       kind: "post",
       postId: result.post.id,

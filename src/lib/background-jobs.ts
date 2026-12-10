@@ -18,6 +18,7 @@ import {
 } from "@/lib/background-job-helpers"
 import type { NotificationType, RelatedType } from "@/db/types"
 import type { EmailBusinessSwitchKey } from "@/lib/email-business-switches"
+import type { IndexNowSubmitReason } from "@/lib/indexnow-core"
 import type { UserNotificationDeliveryJobPayload } from "@/lib/user-notification-delivery"
 import { logError, logInfo } from "@/lib/logger"
 
@@ -226,6 +227,10 @@ export interface BackgroundJobPayloadMap {
     postId: string
     source?: "MEMBER" | "API" | "COLLECTOR"
     force?: boolean
+  }
+  "indexnow.submit": {
+    urls: string[]
+    reason: IndexNowSubmitReason
   }
 }
 

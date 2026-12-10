@@ -27,6 +27,7 @@ import { activatePostAuctionForPost } from "@/lib/post-auctions"
 import { recordApprovedPostTaskEvent } from "@/lib/task-center-service"
 import { revalidateUpdatedPostMutation } from "@/lib/content-mutation-revalidation"
 import { enqueueTelegramPostSync } from "@/lib/telegram-post-sync"
+import { enqueueIndexNowPostSubmit } from "@/lib/indexnow"
 
 type ManagedPostForRevalidation = Awaited<ReturnType<typeof ensureCanManagePost>>
 
@@ -86,6 +87,9 @@ export const adminPostActionHandlers: Record<string, AdminActionDefinition> = {
     const previousStatus = post.status as AddonReadablePostStatus
     const reason = context.message || "管理员下线帖子"
     await updatePostStatus(context.targetId, PostStatus.OFFLINE, reason)
+    void enqueueIndexNowPostSubmit(post, "delete", {
+      version: new Date().toISOString(),
+    })
     revalidateHomeSidebarStatsCache()
     revalidateAdminPostMutation(post)
     await executeAddonActionHook("post.status.changed.after", {
@@ -122,6 +126,9 @@ export const adminPostActionHandlers: Record<string, AdminActionDefinition> = {
     }, {
       throwOnError: true,
     })
+    void enqueueIndexNowPostSubmit(post, "delete", {
+      version: `deleted:${Date.now()}`,
+    })
     await deletePostPermanently(context.targetId)
     revalidateHomeSidebarStatsCache()
     revalidateAdminPostMutation(post)
@@ -150,6 +157,9 @@ export const adminPostActionHandlers: Record<string, AdminActionDefinition> = {
       nextStatus: "NORMAL",
     })
     void enqueueTelegramPostSync(post.id)
+    void enqueueIndexNowPostSubmit(post, "create", {
+      version: new Date().toISOString(),
+    })
 
     await writeAdminActionLog(context, adminPostActionHandlers["post.show"].metadata)
     return { message: "帖子已上线" }
@@ -187,6 +197,9 @@ export const adminPostActionHandlers: Record<string, AdminActionDefinition> = {
       nextStatus: "NORMAL",
     })
     void enqueueTelegramPostSync(post.id)
+    void enqueueIndexNowPostSubmit(post, "update", {
+      version: new Date().toISOString(),
+    })
     await writeAdminActionLog(context, adminPostActionHandlers["post.unlock"].metadata)
     return { message: "帖子已开放回复" }
   }),
@@ -235,6 +248,9 @@ export const adminPostActionHandlers: Record<string, AdminActionDefinition> = {
       nextStatus: "NORMAL",
     })
     void enqueueTelegramPostSync(post.id)
+    void enqueueIndexNowPostSubmit(post, "create", {
+      version: new Date().toISOString(),
+    })
 
     if (post.authorId !== context.adminUserId) {
       void createSystemNotification({

@@ -31,6 +31,7 @@ export async function registerDefaultBackgroundJobHandlers() {
     import("@/lib/payment-gateway-crypto-scanner"),
     import("@/lib/collector/scheduler"),
     import("@/lib/telegram-post-sync"),
+    import("@/lib/indexnow"),
   ])
 
   globalForBackgroundJobHandlers.__bbsBackgroundJobHandlersRegistered = true
