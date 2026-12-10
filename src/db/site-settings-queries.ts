@@ -11,6 +11,7 @@ export const siteSettingsSelect = {
   siteLogoText: true,
   siteLogoPath: true,
   siteSeoKeywords: true,
+  homeSeoTitle: true,
   pointName: true,
   analyticsCode: true,
   postLinkDisplayMode: true,

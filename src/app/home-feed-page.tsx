@@ -86,15 +86,19 @@ interface HomeFeedPageProps {
 
 export async function generateHomeFeedMetadata(
   sort: HomeFeedSort,
+  isHome = false,
 ): Promise<Metadata> {
   const settings = await getSiteSettings()
   const pageTitle = HOME_FEED_LABELS[sort]
+  const title = isHome && settings.homeSeoTitle
+    ? settings.homeSeoTitle
+    : `${settings.siteName} - ${pageTitle}`
 
   return {
-    title: `${settings.siteName} - ${pageTitle}`,
+    title,
     description: settings.siteDescription,
     openGraph: {
-      title: `${settings.siteName} - ${pageTitle}`,
+      title,
       description: settings.siteDescription,
       type: "website",
     },
@@ -104,6 +108,7 @@ export async function generateHomeFeedMetadata(
 export async function generateAddonHomeFeedMetadata(
   slug: string,
   pathname = `/feed/${slug}`,
+  isHome = false,
 ): Promise<Metadata> {
   const [settings, addonTabs, metadata] = await Promise.all([
     getSiteSettings(),
@@ -117,12 +122,15 @@ export async function generateAddonHomeFeedMetadata(
   const pageTitle = metadata?.title?.trim() || tab?.label || "首页"
   const pageDescription =
     metadata?.description?.trim() || tab?.description || settings.siteDescription
+  const title = isHome && settings.homeSeoTitle
+    ? settings.homeSeoTitle
+    : `${settings.siteName} - ${pageTitle}`
 
   return {
-    title: `${settings.siteName} - ${pageTitle}`,
+    title,
     description: pageDescription,
     openGraph: {
-      title: `${settings.siteName} - ${pageTitle}`,
+      title,
       description: pageDescription,
       type: "website",
     },

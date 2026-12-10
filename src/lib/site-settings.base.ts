@@ -17,6 +17,7 @@ export interface SiteSettingsBaseData {
   siteLogoPath?: string | null
   siteIconPath?: string | null
   siteSeoKeywords: string[]
+  homeSeoTitle: string
   pointName: string
   redeemCodeHelpEnabled: boolean
   redeemCodeHelpTitle: string

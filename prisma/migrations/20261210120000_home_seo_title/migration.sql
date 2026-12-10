@@ -1,0 +1,2 @@
+ALTER TABLE "SiteSetting"
+  ADD COLUMN IF NOT EXISTS "homeSeoTitle" TEXT NOT NULL DEFAULT '';

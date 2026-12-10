@@ -81,6 +81,7 @@ function normalizeLegacyServerSiteSettings(data: ServerSiteSettingsData): Server
 
   return {
     ...data,
+    homeSeoTitle: typeof data.homeSeoTitle === "string" ? data.homeSeoTitle : defaults.homeSeoTitle,
     checkInMakeUpEnabled: typeof data.checkInMakeUpEnabled === "boolean"
       ? data.checkInMakeUpEnabled
       : defaults.checkInMakeUpEnabled,
@@ -469,6 +470,7 @@ function mapSiteSettings(record: SiteSettingsRecordData, tippingGifts: SiteTippi
     siteLogoPath: record.siteLogoPath,
     siteIconPath: siteBrandingSettings.iconPath || null,
     siteSeoKeywords: String(record.siteSeoKeywords || "").split(/[，,\n]+/).map((item) => item.trim()).filter(Boolean),
+    homeSeoTitle: String(record.homeSeoTitle ?? "").trim(),
     pointName: record.pointName.trim() || "积分",
     redeemCodeHelpEnabled: redeemCodeHelpSettings.enabled,
     redeemCodeHelpTitle: redeemCodeHelpSettings.title,

@@ -646,6 +646,13 @@ export function AdminProfileSettingsForm({
               action={<Badge variant="outline">Metadata</Badge>}
               className="h-full"
             >
+              <TextField
+                label="首页 SEO 标题"
+                value={draft.homeSeoTitle}
+                onChange={(value) => updateDraftField("homeSeoTitle", value)}
+                placeholder="留空则使用「站点名称 - 首页」"
+                description="仅作用于首页的 <title> 和分享标题；填写后将完全替换首页标题，不影响其它页面。"
+              />
               <SettingsTextareaField
                 label="站点描述"
                 value={draft.siteDescription}

@@ -25,6 +25,7 @@ export interface AdminBasicSettingsInitialSettings {
   siteLogoPath?: string | null
   siteIconPath?: string | null
   siteSeoKeywords?: string[]
+  homeSeoTitle?: string | null
   postLinkDisplayMode: "SLUG" | "ID"
   homeFeedPostListDisplayMode: PostListDisplayMode
   homeFeedPostListLoadMode: PostListLoadMode
@@ -188,6 +189,7 @@ export interface AdminBasicSettingsDraft {
   siteLogoPath: string
   siteIconPath: string
   siteSeoKeywords: string
+  homeSeoTitle: string
   postLinkDisplayMode: "SLUG" | "ID"
   homeFeedPostListDisplayMode: PostListDisplayMode
   homeFeedPostListLoadMode: PostListLoadMode
@@ -453,6 +455,7 @@ export function createAdminBasicSettingsDraft(initialSettings: AdminBasicSetting
     siteLogoPath: initialSettings.siteLogoPath ?? "",
     siteIconPath: initialSettings.siteIconPath ?? "",
     siteSeoKeywords: (initialSettings.siteSeoKeywords ?? []).join(","),
+    homeSeoTitle: coerceString(initialSettings.homeSeoTitle),
     postLinkDisplayMode: initialSettings.postLinkDisplayMode === "ID" ? "ID" : "SLUG",
     homeFeedPostListDisplayMode: normalizePostListDisplayMode(initialSettings.homeFeedPostListDisplayMode),
     homeFeedPostListLoadMode: initialSettings.homeFeedPostListLoadMode === POST_LIST_LOAD_MODE_INFINITE ? POST_LIST_LOAD_MODE_INFINITE : POST_LIST_LOAD_MODE_PAGINATION,
@@ -654,6 +657,7 @@ export function buildAdminBasicSettingsPayload(draft: AdminBasicSettingsDraft, m
       siteLogoPath: draft.siteLogoPath,
       siteIconPath: draft.siteIconPath,
       siteSeoKeywords: draft.siteSeoKeywords,
+      homeSeoTitle: draft.homeSeoTitle,
       postLinkDisplayMode: draft.postLinkDisplayMode,
       homeFeedPostListDisplayMode: draft.homeFeedPostListDisplayMode,
       homeFeedPostListLoadMode: draft.homeFeedPostListLoadMode ?? POST_LIST_LOAD_MODE_PAGINATION,

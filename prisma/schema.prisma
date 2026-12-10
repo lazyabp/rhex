@@ -2305,6 +2305,7 @@ model SiteSetting {
   siteLogoText                  String
   siteLogoPath                  String?
   siteSeoKeywords               String?  @default("")
+  homeSeoTitle                  String?  @default("")
   pointName                     String   @default("积分")
   analyticsCode                 String?
   postLinkDisplayMode           String   @default("SLUG")

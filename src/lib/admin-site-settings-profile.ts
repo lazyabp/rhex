@@ -25,6 +25,7 @@ export async function updateProfileSiteSettingsSection(existing: SiteSettingsRec
     const siteLogoPath = readOptionalStringField(body, "siteLogoPath")
     const siteIconPath = readOptionalStringField(body, "siteIconPath")
     const siteSeoKeywords = readOptionalStringField(body, "siteSeoKeywords").split(/[，,\n]+/).map((item) => item.trim()).filter(Boolean).join(",")
+    const homeSeoTitle = readOptionalStringField(body, "homeSeoTitle")
     const analyticsCode = readOptionalStringField(body, "analyticsCode")
     const footerCopyrightText = readOptionalStringField(body, "footerCopyrightText")
     const postLinkDisplayMode = readOptionalStringField(body, "postLinkDisplayMode") === "ID" ? "ID" : "SLUG"
@@ -175,6 +176,7 @@ export async function updateProfileSiteSettingsSection(existing: SiteSettingsRec
       siteLogoText,
       siteLogoPath: siteLogoPath || null,
       siteSeoKeywords,
+      homeSeoTitle,
       analyticsCode: analyticsCode || null,
       postLinkDisplayMode,
       homeFeedPostListDisplayMode,

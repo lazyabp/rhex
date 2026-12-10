@@ -13,10 +13,10 @@ export const revalidate = 30
 export async function generateMetadata(): Promise<Metadata> {
   const defaultAddonTab = resolveDefaultAddonHomeFeedTab(await listAddonHomeFeedTabs())
   if (defaultAddonTab) {
-    return generateAddonHomeFeedMetadata(defaultAddonTab.slug, "/")
+    return generateAddonHomeFeedMetadata(defaultAddonTab.slug, "/", true)
   }
 
-  return generateHomeFeedMetadata("latest")
+  return generateHomeFeedMetadata("latest", true)
 }
 
 export default async function HomePage() {
