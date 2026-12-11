@@ -19,9 +19,10 @@ import {
   type IndexNowSubmitReason,
 } from "@/lib/indexnow-core"
 import { logError, logInfo } from "@/lib/logger"
-import { getCanonicalPostPath } from "@/lib/post-links"
+import { getPostPath } from "@/lib/post-links"
 import { safeOutboundFetch } from "@/lib/safe-outbound-http"
 import { getConfiguredSiteOrigin } from "@/lib/site-origin-config"
+import { getSiteSettings } from "@/lib/site-settings"
 
 const INDEXNOW_JOB_NAME = "indexnow.submit"
 const INDEXNOW_REQUEST_TIMEOUT_MS = 20_000
@@ -158,19 +159,26 @@ export function registerIndexNowBackgroundJob() {
   })
 }
 
-export function enqueueIndexNowPostSubmit(
+export async function enqueueIndexNowPostSubmit(
   post: { id: string; slug: string },
   reason: IndexNowSubmitReason,
   options?: {
-    postLinkMode?: "SLUG" | "ID"
     version?: string | Date | null
     force?: boolean
   },
-): Promise<unknown> | null {
+): Promise<unknown> {
   const config = resolveIndexNowConfig()
   if (!config) return null
 
-  const path = getCanonicalPostPath(post, options?.postLinkMode ?? "SLUG")
+  let path: string
+  try {
+    const settings = await getSiteSettings()
+    path = getPostPath(post, { mode: settings.postLinkDisplayMode })
+  } catch (error) {
+    console.warn("[indexnow] failed to resolve post link mode", error)
+    return null
+  }
+
   const urls = buildIndexNowUrls(getConfiguredSiteOrigin(), [path])
   if (!urls) return null
 
