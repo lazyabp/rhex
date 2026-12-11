@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server"
 
+import { findPostRouteIdentityBySlug } from "@/db/post-queries"
 import { buildUnauthorizedResponse, getSessionFromRequest, isProtectedPath } from "@/lib/auth-guards"
 import { isForumContentPath } from "@/lib/forum-access-guard"
 import { buildHomeFeedHref, normalizeHomeFeedSort, parseHomeFeedPage, type HomeFeedSort } from "@/lib/home-feed-route"
+import { parsePostDetailRoute, resolvePostCanonicalRedirect } from "@/lib/post-links"
 import { RHEX_PATHNAME_HEADER } from "@/lib/request-context-headers"
 import { getSessionClearedCookieOptions, getSessionCookieName } from "@/lib/session"
 import { getServerSiteSettings } from "@/lib/site-settings"
@@ -36,6 +38,42 @@ function redirectLegacyHomeFeedPageQuery(request: NextRequest) {
   return NextResponse.redirect(url)
 }
 
+async function redirectNonCanonicalPostUrl(request: NextRequest) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return null
+  }
+
+  const requestedSegment = parsePostDetailRoute(request.nextUrl.pathname)
+  if (!requestedSegment) {
+    return null
+  }
+
+  try {
+    const [post, settings] = await Promise.all([
+      findPostRouteIdentityBySlug(requestedSegment),
+      getServerSiteSettings(),
+    ])
+
+    if (!post) {
+      return null
+    }
+
+    const target = resolvePostCanonicalRedirect(
+      requestedSegment,
+      request.nextUrl.search,
+      post,
+      settings.postLinkDisplayMode,
+    )
+    if (!target) {
+      return null
+    }
+
+    return NextResponse.redirect(new URL(target, request.url), 301)
+  } catch {
+    return null
+  }
+}
+
 function nextWithRequestContext(request: NextRequest) {
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set(RHEX_PATHNAME_HEADER, request.nextUrl.pathname)
@@ -64,6 +102,11 @@ export async function proxy(request: NextRequest) {
   const legacyHomeFeedRedirect = redirectLegacyHomeFeedPageQuery(request)
   if (legacyHomeFeedRedirect) {
     return legacyHomeFeedRedirect
+  }
+
+  const canonicalPostRedirect = await redirectNonCanonicalPostUrl(request)
+  if (canonicalPostRedirect) {
+    return canonicalPostRedirect
   }
 
   const token = request.cookies.get(getSessionCookieName())?.value

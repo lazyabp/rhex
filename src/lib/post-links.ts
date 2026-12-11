@@ -9,6 +9,33 @@ interface PostCommentPathOptions {
 }
 
 
+const POST_DETAIL_PATH_PATTERN = /^\/posts\/([^/]+)$/
+
+/** Parse the single dynamic segment of a post detail URL. Returns null for any other route shape. */
+export function parsePostDetailRoute(pathname: string): string | null {
+  const match = POST_DETAIL_PATH_PATTERN.exec(pathname)
+  if (!match?.[1]) return null
+
+  try {
+    return decodeURIComponent(match[1])
+  } catch {
+    return null
+  }
+}
+
+/** Build the canonical redirect target for a post URL that does not match the configured link mode. */
+export function resolvePostCanonicalRedirect(
+  requestedSegment: string,
+  search: string,
+  post: { id: string; slug: string },
+  mode: PostLinkDisplayMode,
+): string | null {
+  const canonicalSegment = getPostRouteSegment(post, mode)
+  if (requestedSegment === canonicalSegment) return null
+
+  return `${getPostPath(post, { mode })}${search}`
+}
+
 export function getPostRouteSegment(post: { id: string; slug: string }, mode: PostLinkDisplayMode = "SLUG") {
   return mode === "ID" ? post.id : post.slug
 }
