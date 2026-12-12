@@ -1,5 +1,10 @@
 import { createAdminRouteHandler, apiError, apiSuccess, readJsonBody } from "@/lib/api-route"
-import { createVirtualPublisherAccounts } from "@/lib/open-api-publisher-pool"
+import {
+  createVirtualPublisherAccounts,
+  createVirtualPublisherAccountsFromUsernames,
+  MAX_PROVIDED_USERNAME_COUNT,
+  parseProvidedPublisherUsernames,
+} from "@/lib/open-api-publisher-pool"
 import { createOpenApiKey, hashOpenApiKey } from "@/lib/open-api-security"
 import { mergeOpenApiSensitiveConfig } from "@/lib/site-settings-sensitive-state"
 import { getOrCreateSiteSettings } from "@/lib/admin-site-settings-service"
@@ -46,6 +51,26 @@ export const POST = createAdminRouteHandler(async ({ request }) => {
       createdCount,
       ...(await getOpenApiSettingsOverview()),
     }, `已生成 ${createdCount} 个会员账号`)
+  }
+
+  if (action === "generate-publishers-from-usernames") {
+    const usernames = parseProvidedPublisherUsernames(
+      typeof body.usernames === "string"
+        ? body.usernames
+        : Array.isArray(body.usernames) ? body.usernames : [],
+    )
+    if (usernames.length < 1) {
+      apiError(400, "请至少填写一个会员账号")
+    }
+    if (usernames.length > MAX_PROVIDED_USERNAME_COUNT) {
+      apiError(400, `一次最多导入 ${MAX_PROVIDED_USERNAME_COUNT} 个会员账号`)
+    }
+
+    const result = await createVirtualPublisherAccountsFromUsernames(usernames)
+    return apiSuccess({
+      ...result,
+      ...(await getOpenApiSettingsOverview()),
+    }, `已按账号创建 ${result.createdCount} 个会员，跳过 ${result.skippedCount} 个账号`)
   }
 
   apiError(400, "不支持的开放 API 设置操作")

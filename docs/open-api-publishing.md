@@ -104,7 +104,11 @@ nicknames, bios, signatures, and gender. When the site's AI integration is
 enabled and configured, AI generates the profile details first; otherwise a
 local realistic-profile generator is used. Accounts carry the internal
 `User.isVirtual = true` flag and are excluded from password and phone-code
-login. The admin page can generate batches of 5, 20, 50, or 100. If fewer than
+login. The admin page can generate batches of 5, 20, 50, or 100. It can also
+import up to 100 supplied usernames at once: each username is stored exactly as
+provided, with no case, whitespace, prefix, or suffix changes; AI generates the
+remaining profile fields from that username; usernames that already exist (case
+insensitively) or that are invalid are skipped and reported. If fewer than
 five available accounts remain, a publishing request refills the pool to at
 least 50 before selecting a random author. Batch comment requests refill the
 pool when the available accounts are fewer than five or fewer than the number

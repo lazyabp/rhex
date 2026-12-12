@@ -26,24 +26,32 @@ async function readApiResponse<T>(response: Response) {
 export function AdminOpenApiSettingsPanel({ initialOverview }: { initialOverview: OpenApiOverview }) {
   const [overview, setOverview] = useState<OpenApiOverview>(initialOverview)
   const [generatedKey, setGeneratedKey] = useState("")
+  const [usernamesInput, setUsernamesInput] = useState("")
   const [message, setMessage] = useState("")
   const [errorMessage, setErrorMessage] = useState("")
+  const [skippedUsernames, setSkippedUsernames] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
 
-  async function submit(action: string, count?: number) {
+  async function submit(action: string, payload: Record<string, unknown> = {}) {
     setBusy(true)
     setErrorMessage("")
     setMessage("")
+    setSkippedUsernames([])
 
     try {
       const response = await fetch("/api/admin/open-api-settings", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action, ...(count ? { count } : {}) }),
+        body: JSON.stringify({ action, ...payload }),
       })
-      const result = await readApiResponse<OpenApiOverview & { apiKey?: string; createdCount?: number }>(response)
+      const result = await readApiResponse<OpenApiOverview & {
+        apiKey?: string
+        createdCount?: number
+        skippedUsernames?: string[]
+      }>(response)
       setOverview(result.data)
       setGeneratedKey(result.data?.apiKey ?? "")
+      setSkippedUsernames(result.data?.skippedUsernames ?? [])
       setMessage(result.message ?? "操作成功")
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "操作失败")
@@ -87,17 +95,41 @@ export function AdminOpenApiSettingsPanel({ initialOverview }: { initialOverview
           当前可用会员：{overview.poolMemberCount}。发布接口会从会员池中随机选择作者；会员资料按正常注册用户填写，包含昵称、简介、签名和性别。站点启用并配置 AI 时优先由 AI 完善资料，否则使用本地拟真资料。
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("generate-publishers", 5)}>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("generate-publishers", { count: 5 })}>
             生成 5 个会员
           </Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("generate-publishers", 20)}>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("generate-publishers", { count: 20 })}>
             生成 20 个会员
           </Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("generate-publishers", 50)}>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("generate-publishers", { count: 50 })}>
             生成 50 个会员
           </Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("generate-publishers", 100)}>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("generate-publishers", { count: 100 })}>
             生成 100 个会员
+          </Button>
+        </div>
+        <div className="mt-6 space-y-2 border-t pt-5">
+          <label className="block space-y-2" htmlFor="provided-publisher-usernames">
+            <span className="text-sm font-medium">按指定账号生成</span>
+            <textarea
+              id="provided-publisher-usernames"
+              className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
+              rows={6}
+              placeholder={"john_doe\nMary_2026\nchen123"}
+              value={usernamesInput}
+              onChange={(event) => setUsernamesInput(event.target.value)}
+            />
+            <span className="block text-xs text-muted-foreground">
+              每行一个账号，最多 100 个。账号会原样保存，不修改大小写、空格或任何字符；已存在或格式不合法的账号会自动跳过，其余资料仍由 AI 生成。
+            </span>
+          </label>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || !usernamesInput}
+            onClick={() => void submit("generate-publishers-from-usernames", { usernames: usernamesInput })}
+          >
+            按账号生成会员
           </Button>
         </div>
       </section>
@@ -110,6 +142,11 @@ export function AdminOpenApiSettingsPanel({ initialOverview }: { initialOverview
       </section>
 
       {message ? <p role="status" className="text-sm text-emerald-600">{message}</p> : null}
+      {skippedUsernames.length > 0 ? (
+        <p role="status" className="text-sm text-amber-600">
+          已跳过账号：{skippedUsernames.join("、")}
+        </p>
+      ) : null}
       {errorMessage ? <p role="alert" className="text-sm text-destructive">{errorMessage}</p> : null}
     </div>
   )

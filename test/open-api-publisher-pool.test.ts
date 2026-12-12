@@ -5,7 +5,9 @@ import {
   buildPublisherUsername,
   containsPoolMarker,
   createLocalPublisherProfiles,
+  isValidProvidedPublisherUsername,
   normalizePublisherProfile,
+  parseProvidedPublisherUsernames,
 } from "../src/lib/open-api-publisher-pool"
 
 test("publisher profiles reject virtual-account wording and accept realistic data", () => {
@@ -57,4 +59,14 @@ test("publisher usernames are pinyin-based and stay within username limits", () 
   assert.match(username, /^[a-z0-9]{3,20}$/)
   assert.ok(username.startsWith("linjianlaixin"))
   assert.match(buildPublisherUsername("林间来信", 5), /^linjianlaixin\d+$/)
+})
+
+test("provided usernames keep their exact text and deduplicate case-insensitively", () => {
+  const usernames = parseProvidedPublisherUsernames(" John_Doe \r\njohn_doe\r\nMary_2026\n\nchen123")
+
+  assert.deepEqual(usernames, [" John_Doe ", "john_doe", "Mary_2026", "chen123"])
+  assert.equal(isValidProvidedPublisherUsername("John_Doe"), true)
+  assert.equal(isValidProvidedPublisherUsername(" John_Doe "), false)
+  assert.equal(isValidProvidedPublisherUsername("ab"), false)
+  assert.deepEqual(parseProvidedPublisherUsernames(["Alpha_1", "alpha_1"]), ["Alpha_1"])
 })

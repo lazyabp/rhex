@@ -4,11 +4,14 @@ import { pinyin } from "pinyin-pro"
 
 import { prisma } from "@/db/client"
 import { currentUserRecordSelect } from "@/db/current-user"
+import { findUsersByUsernames } from "@/db/external-auth-user-queries"
 
 const POOL_LOCK_ID = 7_318_402
 const POOL_REFILL_THRESHOLD = 5
 const POOL_REFILL_BATCH_SIZE = 50
 const MAX_BATCH_SIZE = 100
+export const MAX_PROVIDED_USERNAME_COUNT = MAX_BATCH_SIZE
+const PROVIDED_USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,20}$/
 
 const NICKNAME_WORDS = [
   "林间", "晚风", "知夏", "青禾", "南枝", "云舒", "听雨", "山岚", "星野", "初晴",
@@ -56,6 +59,35 @@ export interface PublisherProfile {
   bio: string
   signature: string
   gender: "male" | "female" | "unknown"
+}
+
+export interface ProvidedPublisherImportResult {
+  createdCount: number
+  skippedCount: number
+  skippedUsernames: string[]
+}
+
+export function parseProvidedPublisherUsernames(input: string | string[]): string[] {
+  const lines = Array.isArray(input) ? input : input.split(/\r?\n/)
+  const seen = new Set<string>()
+  const usernames: string[] = []
+
+  for (const line of lines) {
+    if (typeof line !== "string") continue
+    const username = line.endsWith("\r") ? line.slice(0, -1) : line
+    if (!username) continue
+
+    const key = username.toLocaleLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    usernames.push(username)
+  }
+
+  return usernames
+}
+
+export function isValidProvidedPublisherUsername(username: string) {
+  return PROVIDED_USERNAME_PATTERN.test(username)
 }
 
 function cleanText(value: unknown, maxLength: number): string {
@@ -125,7 +157,10 @@ function parseAiProfiles(text: string, count: number): PublisherProfile[] {
     .filter((item): item is PublisherProfile => item !== null)
 }
 
-async function generateAiPublisherProfiles(count: number): Promise<PublisherProfile[]> {
+async function generateAiPublisherProfiles(
+  count: number,
+  accountHints?: string[],
+): Promise<PublisherProfile[]> {
   try {
     const [
       { getServerAiReplyConfig },
@@ -151,6 +186,10 @@ async function generateAiPublisherProfiles(count: number): Promise<PublisherProf
       apiKey: config.apiKey,
     })
 
+    const accountHint = accountHints?.length
+      ? `请参考以下账号的语感或主题来生成资料，但不要在昵称、简介或签名里原样写出账号：${accountHints.join("、")}`
+      : null
+
     const { text } = await runAiTask({
       kind: "chat",
       appKey: "app.ai-reply",
@@ -164,9 +203,10 @@ async function generateAiPublisherProfiles(count: number): Promise<PublisherProf
             `每条形如 {"nickname":"...","bio":"...","signature":"...","gender":"male|female|unknown"}。`,
             "昵称 2-12 个字符且不含空格；bio 20-120 字；signature 4-40 字；不要写邮箱、电话、网址。",
             "资料必须像真实用户自己填写的：兴趣、职业、生活片段都可以，但不要出现虚拟、机器人、系统、自动生成、测试、AI 等字样，也不要暗示账号由程序创建。",
+            ...(accountHint ? [accountHint] : []),
           ].join("\n"),
         },
-        { role: "user", content: `请生成 ${count} 位会员的资料。` },
+        { role: "user", content: accountHint ?? `请生成 ${count} 位会员的资料。` },
       ],
       options: {
         model: config.model,
@@ -194,9 +234,12 @@ function uniqueNickname(nickname: string, used: Set<string>) {
   return candidate
 }
 
-async function createPublisherProfiles(count: number): Promise<PublisherProfile[]> {
+async function createPublisherProfiles(
+  count: number,
+  accountHints?: string[],
+): Promise<PublisherProfile[]> {
   const localProfiles = createLocalPublisherProfiles(count)
-  const aiProfiles = await generateAiPublisherProfiles(count)
+  const aiProfiles = await generateAiPublisherProfiles(count, accountHints)
   const usedNicknames = new Set<string>()
 
   return Array.from({ length: count }, (_, index) => {
@@ -290,6 +333,97 @@ export function createVirtualPublisherAccounts(count: number) {
   }
 
   return createVirtualUsersWithLock(count, false)
+}
+
+export async function createVirtualPublisherAccountsFromUsernames(
+  input: string | string[],
+): Promise<ProvidedPublisherImportResult> {
+  const requested = parseProvidedPublisherUsernames(input)
+  if (requested.length > MAX_PROVIDED_USERNAME_COUNT) {
+    throw new Error(`一次最多导入 ${MAX_PROVIDED_USERNAME_COUNT} 个会员账号`)
+  }
+
+  const usernames: string[] = []
+  const invalidUsernames = new Set<string>()
+  for (const username of requested) {
+    if (isValidProvidedPublisherUsername(username)) {
+      usernames.push(username)
+    } else {
+      invalidUsernames.add(username)
+    }
+  }
+
+  if (usernames.length === 0) {
+    const skippedUsernames = requested.filter((username) => invalidUsernames.has(username))
+    return { createdCount: 0, skippedCount: skippedUsernames.length, skippedUsernames }
+  }
+
+  const profileSeeds = await createPublisherProfiles(usernames.length, usernames)
+  const passwordHashes = await Promise.all(
+    Array.from({ length: 8 }, () => bcrypt.hash(randomBytes(32).toString("base64url"), 10)),
+  )
+
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${POOL_LOCK_ID}::bigint)`
+
+    const existingUsers = await findUsersByUsernames(usernames, tx)
+    const takenUsernames = new Set(existingUsers.map((user) => user.username.toLocaleLowerCase()))
+    const candidates = usernames.filter((username) => !takenUsernames.has(username.toLocaleLowerCase()))
+    const skippedUsernames = requested.filter((username) => (
+      invalidUsernames.has(username) || takenUsernames.has(username.toLocaleLowerCase())
+    ))
+
+    if (candidates.length === 0) {
+      return { createdCount: 0, skippedCount: skippedUsernames.length, skippedUsernames }
+    }
+
+    const profiles = profileSeeds.slice(0, candidates.length)
+    const existingNicknameUsers = await tx.user.findMany({
+      where: { nickname: { in: profiles.map((profile) => profile.nickname) } },
+      select: { nickname: true },
+    })
+    const takenNicknames = new Set(
+      existingNicknameUsers
+        .map((user) => user.nickname?.toLocaleLowerCase())
+        .filter((nickname): nickname is string => Boolean(nickname)),
+    )
+    const now = Date.now()
+
+    const records = candidates.map((username, index) => {
+      const profile = profiles[index] ?? {
+        nickname: `${NICKNAME_WORDS[randomInt(NICKNAME_WORDS.length)]}${NICKNAME_TAILS[randomInt(NICKNAME_TAILS.length)]}`,
+        bio: BIO_TEMPLATES[randomInt(BIO_TEMPLATES.length)],
+        signature: SIGNATURE_TEMPLATES[randomInt(SIGNATURE_TEMPLATES.length)],
+        gender: "unknown" as const,
+      }
+
+      let nickname = profile.nickname
+      let nicknameSuffix = 2
+      while (takenNicknames.has(nickname.toLocaleLowerCase())) {
+        nickname = `${profile.nickname.slice(0, 17)}${nicknameSuffix}`.slice(0, 20)
+        nicknameSuffix += 1
+      }
+      takenNicknames.add(nickname.toLocaleLowerCase())
+
+      const createdAt = new Date(now - randomInt(1, 90) * 86_400_000 - randomInt(0, 86_399) * 1000)
+      const lastLoginAt = new Date(createdAt.getTime() + randomInt(0, Math.max(0, now - createdAt.getTime())))
+
+      return {
+        username,
+        nickname,
+        passwordHash: passwordHashes[randomInt(passwordHashes.length)] ?? "",
+        isVirtual: true,
+        gender: profile.gender,
+        bio: profile.bio,
+        signature: profile.signature,
+        createdAt,
+        lastLoginAt,
+      }
+    })
+
+    const created = await tx.user.createMany({ data: records })
+    return { createdCount: created.count, skippedCount: skippedUsernames.length, skippedUsernames }
+  }, { timeout: 60_000 })
 }
 
 export async function getRandomVirtualPublisher() {
