@@ -12,7 +12,7 @@ import { Tooltip } from "@/components/ui/tooltip"
 import { VipNameTooltip } from "@/components/vip/vip-name-tooltip"
 import type { PostRewardPoolMode } from "@/lib/post-reward-pool-config"
 
-import { MessageCircle, Paperclip } from "lucide-react"
+import { Eye, MessageCircle, Paperclip } from "lucide-react"
 
 
 
@@ -103,6 +103,7 @@ interface ForumPostListItemProps {
     latestReplyAuthorUsername?: string | null
     latestReplyCommentId?: string | null
     commentCount: number
+    viewCount?: number
     commentAccentColor: string
   }
   showBoard?: boolean
@@ -236,6 +237,15 @@ export function ForumPostListItem({
           <TimeTooltip value={item.metaPrimaryRaw}>
             <span>{item.metaPrimary}</span>
           </TimeTooltip>
+          {typeof item.viewCount === "number" ? (
+            <>
+              <span>•</span>
+              <span className="inline-flex items-center gap-0.5" title={`${formatNumber(item.viewCount)} 浏览`}>
+                <Eye className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                <span className="tabular-nums">{formatCompactNumber(item.viewCount)}</span>
+              </span>
+            </>
+          ) : null}
           {secondaryMeta ? (
             <>
               <span>•</span>

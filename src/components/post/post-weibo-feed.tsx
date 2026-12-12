@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useState, useTransition } from "react"
-import { Bookmark, Gift, MessageSquare, Paperclip, ThumbsUp, type LucideIcon } from "lucide-react"
+import { Bookmark, Eye, Gift, MessageSquare, Paperclip, ThumbsUp, type LucideIcon } from "lucide-react"
 
 import { LevelIcon } from "@/components/level-icon"
 import { MarkdownContentClient } from "@/components/markdown-content-client"
@@ -277,6 +277,12 @@ function PostNoteActions({ item, postPath }: { item: PostStreamDisplayItem; post
         )}
       </div>
       <div className="flex items-center gap-1.5">
+        {typeof item.viewCount === "number" ? (
+          <span className="inline-flex h-9 items-center gap-1 text-xs text-muted-foreground" title={`${formatNumber(item.viewCount)} 浏览`}>
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="tabular-nums">{formatCompactNumber(item.viewCount)}</span>
+          </span>
+        ) : null}
         <PostListLink href={`${postPath}#comments`} title={`${formatNumber(item.commentCount)} 回复`} className="inline-flex h-9 items-center gap-1 rounded-full px-2 transition-colors hover:opacity-90" style={{ backgroundColor: `${item.commentAccentColor}14`, color: item.commentAccentColor }}>
           <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="tabular-nums">{formatCompactNumber(item.commentCount)}</span>

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { ImageIcon, ImageOff, MessageCircle, type LucideIcon } from "lucide-react"
+import { Eye, ImageIcon, ImageOff, MessageCircle, type LucideIcon } from "lucide-react"
 
 import { LevelIcon } from "@/components/level-icon"
 import { PostListLink } from "@/components/post/post-list-link"
@@ -51,6 +51,7 @@ interface PostGalleryGridProps {
     metaPrimaryRaw?: string
     metaSecondary?: string | null
     commentCount: number
+    viewCount?: number
     commentAccentColor: string
   }>
   showBoard?: boolean
@@ -273,10 +274,18 @@ export function PostGalleryGrid({ items, showBoard = true, postLinkDisplayMode =
                       </VipNameTooltip>
                       {isRestrictedAuthor ? <UserStatusBadge status={item.authorStatus} compact /> : null}
                     </div>
-                    <PostListLink href={`${postPath}#comments`} title={`${formatNumber(item.commentCount)} 回复`} className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-normal tabular-nums transition-colors hover:opacity-90 sm:px-2 sm:text-[11px]" style={{ backgroundColor: `${item.commentAccentColor}14`, color: item.commentAccentColor }}>
-                      <MessageCircle className="h-3 w-3" />
-                      {formatCompactNumber(item.commentCount)}
-                    </PostListLink>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {typeof item.viewCount === "number" ? (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] tabular-nums sm:text-[11px]" title={`${formatNumber(item.viewCount)} 浏览`}>
+                          <Eye className="h-3 w-3" aria-hidden="true" />
+                          {formatCompactNumber(item.viewCount)}
+                        </span>
+                      ) : null}
+                      <PostListLink href={`${postPath}#comments`} title={`${formatNumber(item.commentCount)} 回复`} className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-normal tabular-nums transition-colors hover:opacity-90 sm:px-2 sm:text-[11px]" style={{ backgroundColor: `${item.commentAccentColor}14`, color: item.commentAccentColor }}>
+                        <MessageCircle className="h-3 w-3" />
+                        {formatCompactNumber(item.commentCount)}
+                      </PostListLink>
+                    </div>
                   </div>
                 </div>
               </div>
