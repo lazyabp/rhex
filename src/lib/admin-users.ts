@@ -15,6 +15,7 @@ import { requireSiteAdminActor } from "@/lib/moderator-permissions"
 interface GetAdminUsersOptions {
   keyword?: string
   role?: string
+  pool?: string
   status?: string
   vip?: string
   activity?: string
@@ -49,6 +50,7 @@ export async function getAdminUsers(options: GetAdminUsersOptions = {}): Promise
 
   const keyword = String(options.keyword ?? "").trim()
   const role = userRoleValues.has(options.role as UserRole) ? String(options.role) : "ALL"
+  const pool = options.pool === "pool" || options.pool === "regular" ? options.pool : "ALL"
   const status = userStatusValues.has(options.status as UserStatus) ? String(options.status) : "ALL"
   const vip = options.vip === "vip" || options.vip === "non-vip" ? options.vip : "ALL"
   const activity = options.activity === "online-7d" || options.activity === "never-login" ? options.activity : "ALL"
@@ -60,6 +62,8 @@ export async function getAdminUsers(options: GetAdminUsersOptions = {}): Promise
 
   const where: Prisma.UserWhereInput = {
     ...(role !== "ALL" ? { role: role as UserRole } : {}),
+    ...(pool === "pool" ? { isVirtual: true } : {}),
+    ...(pool === "regular" ? { isVirtual: false } : {}),
     ...(status !== "ALL" ? { status: status as UserStatus } : {}),
     ...(vip === "vip" ? { vipExpiresAt: { gt: now } } : {}),
     ...(vip === "non-vip" ? { OR: [{ vipExpiresAt: null }, { vipExpiresAt: { lte: now } }] } : {}),
@@ -114,6 +118,7 @@ export async function getAdminUsers(options: GetAdminUsersOptions = {}): Promise
     nickname: user.nickname ?? null,
     avatarPath: user.avatarPath ?? null,
     role: user.role,
+    isVirtual: user.isVirtual,
     status: user.status,
     statusExpiresAt: user.statusExpiresAt?.toISOString() ?? null,
     statusReason: user.statusReason ?? null,
@@ -169,6 +174,7 @@ export async function getAdminUsers(options: GetAdminUsersOptions = {}): Promise
     filters: {
       keyword,
       role,
+      pool,
       status,
       vip,
       activity,

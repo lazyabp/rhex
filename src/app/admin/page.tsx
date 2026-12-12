@@ -138,6 +138,7 @@ export default async function AdminPage(props: PageProps<"/admin">) {
   const currentStructurePosting = readSearchParam(searchParams?.structurePosting) ?? "ALL"
   const currentUserKeyword = readSearchParam(searchParams?.userKeyword) ?? ""
   const currentUserRole = readSearchParam(searchParams?.userRole) ?? "ALL"
+  const currentUserPool = readSearchParam(searchParams?.userPool) ?? "ALL"
   const currentUserStatus = readSearchParam(searchParams?.userStatus) ?? "ALL"
   const currentUserVip = readSearchParam(searchParams?.userVip) ?? "ALL"
   const currentUserActivity = readSearchParam(searchParams?.userActivity) ?? "ALL"
@@ -177,6 +178,7 @@ export default async function AdminPage(props: PageProps<"/admin">) {
       ? getAdminUsers({
         keyword: currentUserKeyword || undefined,
         role: currentUserRole,
+        pool: currentUserPool,
         status: currentUserStatus,
         vip: currentUserVip,
         activity: currentUserActivity,

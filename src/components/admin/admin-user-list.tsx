@@ -78,6 +78,12 @@ const roleOptions = [
   { value: "ADMIN", label: "管理员" },
 ]
 
+const poolOptions = [
+  { value: "ALL", label: "全部来源" },
+  { value: "pool", label: "仅会员池会员" },
+  { value: "regular", label: "仅普通注册会员" },
+]
+
 const statusOptions = [
   { value: "ALL", label: "全部状态" },
   { value: "ACTIVE", label: "正常" },
@@ -118,6 +124,7 @@ export function AdminUserList({ data, actorUserId, actorCanDemoteAdmins }: Admin
   const [filters, setFilters] = useState({
     keyword: data.filters.keyword,
     role: data.filters.role,
+    pool: data.filters.pool,
     status: data.filters.status,
     vip: data.filters.vip,
     activity: data.filters.activity,
@@ -193,6 +200,9 @@ export function AdminUserList({ data, actorUserId, actorCanDemoteAdmins }: Admin
     if (filters.role !== "ALL") {
       badges.push(`角色: ${roleOptions.find((item) => item.value === filters.role)?.label ?? filters.role}`)
     }
+    if (filters.pool !== "ALL") {
+      badges.push(`来源: ${poolOptions.find((item) => item.value === filters.pool)?.label ?? filters.pool}`)
+    }
     if (filters.status !== "ALL") {
       badges.push(`状态: ${statusOptions.find((item) => item.value === filters.status)?.label ?? filters.status}`)
     }
@@ -216,6 +226,7 @@ export function AdminUserList({ data, actorUserId, actorCanDemoteAdmins }: Admin
     tab: "users",
     userKeyword: data.filters.keyword,
     userRole: data.filters.role,
+    userPool: data.filters.pool,
     userStatus: data.filters.status,
     userVip: data.filters.vip,
     userActivity: data.filters.activity,
@@ -233,6 +244,7 @@ export function AdminUserList({ data, actorUserId, actorCanDemoteAdmins }: Admin
     { name: "tab", value: "users" },
     { name: "userKeyword", value: data.filters.keyword },
     { name: "userRole", value: data.filters.role },
+    { name: "userPool", value: data.filters.pool },
     { name: "userStatus", value: data.filters.status },
     { name: "userVip", value: data.filters.vip },
     { name: "userActivity", value: data.filters.activity },
@@ -345,14 +357,15 @@ export function AdminUserList({ data, actorUserId, actorCanDemoteAdmins }: Admin
     <div className="space-y-4">
       <AdminFilterCard
         title="用户筛选"
-        description="按角色、状态、VIP 和活跃度快速定位待运营或待处置用户。"
+        description="按角色、会员池来源、状态、VIP 和活跃度快速定位待运营或待处置用户。"
         badge={<Badge variant="secondary" className="rounded-full">已命中 {formatNumber(data.pagination.total)} 人</Badge>}
         activeBadges={activeFilterBadges}
       >
-        <form action="/admin" className="grid gap-2 xl:grid-cols-[minmax(180px,1.6fr)_repeat(6,minmax(84px,1fr))_auto] xl:items-end">
+        <form action="/admin" className="grid gap-2 xl:grid-cols-[minmax(180px,1.6fr)_repeat(7,minmax(84px,1fr))_auto] xl:items-end">
           <input type="hidden" name="tab" value="users" />
           <input type="hidden" name="userPage" value="1" />
           <input type="hidden" name="userRole" value={filters.role} />
+          <input type="hidden" name="userPool" value={filters.pool} />
           <input type="hidden" name="userStatus" value={filters.status} />
           <input type="hidden" name="userVip" value={filters.vip} />
           <input type="hidden" name="userActivity" value={filters.activity} />
@@ -372,6 +385,12 @@ export function AdminUserList({ data, actorUserId, actorCanDemoteAdmins }: Admin
             value={filters.role}
             onValueChange={(value) => setFilters((current) => ({ ...current, role: value }))}
             options={roleOptions}
+          />
+          <AdminFilterSelectField
+            label="会员池"
+            value={filters.pool}
+            onValueChange={(value) => setFilters((current) => ({ ...current, pool: value }))}
+            options={poolOptions}
           />
           <AdminFilterSelectField
             label="状态"
@@ -419,7 +438,10 @@ export function AdminUserList({ data, actorUserId, actorCanDemoteAdmins }: Admin
           <CardTitle>用户列表</CardTitle>
           <CardDescription>在同一行里查看身份、状态、活跃度和运营指标，并直接打开详情面板处理。</CardDescription>
           <CardAction>
-            <OverviewActionLink href="/admin?tab=users&userVip=vip" label="查看 VIP 用户" />
+            <div className="flex flex-wrap items-center gap-2">
+              <OverviewActionLink href="/admin?tab=users&userPool=pool" label="查看会员池用户" />
+              <OverviewActionLink href="/admin?tab=users&userVip=vip" label="查看 VIP 用户" />
+            </div>
           </CardAction>
         </CardHeader>
         {data.users.length > 0 ? (
@@ -740,6 +762,11 @@ function UserMobileCard({
         <Badge className={getRoleBadgeClassName(user.role)}>
           {getRoleLabel(user.role)}
         </Badge>
+        {user.isVirtual ? (
+          <Badge className={getPoolBadgeClassName()}>
+            会员池
+          </Badge>
+        ) : null}
         <Badge className={vipActive ? getVipBadgeClassName() : "border-border bg-background text-muted-foreground"}>
           {vipActive ? `VIP${user.vipLevel}` : "非 VIP"}
         </Badge>
@@ -820,6 +847,11 @@ function UserStatusCell({ user }: { user: AdminUserListItem }) {
         <Badge className={getRoleBadgeClassName(user.role)}>
           {getRoleLabel(user.role)}
         </Badge>
+        {user.isVirtual ? (
+          <Badge className={getPoolBadgeClassName()}>
+            会员池
+          </Badge>
+        ) : null}
         <Badge className={vipActive ? getVipBadgeClassName() : "border-border bg-background text-muted-foreground"}>
           {vipActive ? `VIP${user.vipLevel}` : "非 VIP"}
         </Badge>
@@ -948,4 +980,8 @@ function getStatusBadgeClassName(status: string) {
 
 function getVipBadgeClassName() {
   return "border-transparent bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-200"
+}
+
+function getPoolBadgeClassName() {
+  return "border-transparent bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-200"
 }

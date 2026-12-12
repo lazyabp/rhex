@@ -34,6 +34,7 @@ export interface AdminUserListItem {
   nickname: string | null
   avatarPath: string | null
   role: string
+  isVirtual: boolean
   status: string
   statusExpiresAt: string | null
   statusReason: string | null
@@ -87,6 +88,7 @@ export interface AdminUserListResult {
   filters: {
     keyword: string
     role: string
+    pool: string
     status: string
     vip: string
     activity: string
