@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import {
+  buildNicknameFromUsername,
   buildPublisherUsername,
   containsPoolMarker,
   createLocalPublisherProfiles,
@@ -69,4 +70,18 @@ test("provided usernames keep their exact text and deduplicate case-insensitivel
   assert.equal(isValidProvidedPublisherUsername(" John_Doe "), false)
   assert.equal(isValidProvidedPublisherUsername("ab"), false)
   assert.deepEqual(parseProvidedPublisherUsernames(["Alpha_1", "alpha_1"]), ["Alpha_1"])
+})
+
+test("nicknames derive from supplied accounts instead of fixed word pairs", () => {
+  const accounts = ["john_doe", "Mary2026", "chen123"]
+  const profiles = createLocalPublisherProfiles(3, accounts)
+
+  assert.deepEqual(
+    accounts.map((account) => buildNicknameFromUsername(account).toLowerCase().includes(account.replace(/[^a-z]/gi, "").toLowerCase())),
+    [true, true, true],
+  )
+  assert.ok(profiles[0]?.nickname.toLowerCase().includes("john"))
+  assert.ok(profiles[1]?.nickname.toLowerCase().includes("mary"))
+  assert.ok(profiles[2]?.nickname.toLowerCase().includes("chen"))
+  assert.ok(profiles.every((profile) => !profile.nickname.includes("_")))
 })

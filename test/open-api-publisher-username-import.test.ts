@@ -90,4 +90,5 @@ test("imported usernames are stored unchanged and existing accounts are skipped"
   assert.equal(createdRecords[0]?.username, "New_User")
   assert.equal(createdRecords[0]?.isVirtual, true)
   assert.ok(aiMessages.some((message) => message.content.includes("New_User")))
+  assert.ok(aiMessages[0]?.content.includes("昵称要结合对应账号"))
 })

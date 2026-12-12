@@ -24,6 +24,9 @@ const NICKNAME_TAILS = [
   "创作", "观影", "听歌", "随手记", "在路上", "的日常", "同学", "先生", "小姐", "爱好者",
 ]
 
+const NICKNAME_PREFIXES = ["小", "阿", "老", "半", "一只", "会写字的"]
+const NICKNAME_INTERESTS = ["日记", "手记", "日常", "随笔", "收藏", "攻略", "观察", "碎记"]
+
 const BIO_TEMPLATES = [
   "喜欢在午后泡一杯茶，慢慢读完一本书，也喜欢把生活里的小发现写下来。",
   "做设计，也写一点代码。周末常去老街拍照，记录城市里不起眼的角落。",
@@ -103,6 +106,43 @@ export function containsPoolMarker(value: string): boolean {
   return POOL_MARKER_PATTERN.test(value)
 }
 
+function deriveNicknameBase(username: string) {
+  const parts = username
+    .replace(/[0-9]+/g, "")
+    .replace(/[_\-.]+/g, " ")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+
+  const joined = parts.join("")
+  const longest = parts.sort((left, right) => right.length - left.length)[0]
+  const base = joined.length >= 3 && joined.length <= 10
+    ? joined
+    : longest || username.replace(/[^A-Za-z]/g, "") || "会员"
+
+  return base.slice(0, 12)
+}
+
+export function buildNicknameFromUsername(username: string) {
+  const base = deriveNicknameBase(username)
+  const patterns = [
+    () => `${base}${NICKNAME_TAILS[randomInt(NICKNAME_TAILS.length)]}`,
+    () => `${NICKNAME_PREFIXES[randomInt(NICKNAME_PREFIXES.length)]}${base}`,
+    () => `${base}的${NICKNAME_INTERESTS[randomInt(NICKNAME_INTERESTS.length)]}`,
+    () => `${NICKNAME_WORDS[randomInt(NICKNAME_WORDS.length)]}${base}`,
+  ]
+
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const candidate = patterns[randomInt(patterns.length)]().slice(0, 20)
+    if (/^[\p{L}\p{N}_-]{2,20}$/u.test(candidate) && !containsPoolMarker(candidate)) {
+      return candidate
+    }
+  }
+
+  return !containsPoolMarker(base) && base.length >= 2 ? base.slice(0, 20) : "会员"
+}
+
 export function normalizePublisherProfile(input: unknown): PublisherProfile | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null
 
@@ -126,13 +166,21 @@ export function normalizePublisherProfile(input: unknown): PublisherProfile | nu
   return { nickname, bio, signature, gender }
 }
 
-export function createLocalPublisherProfiles(count: number): PublisherProfile[] {
-  return Array.from({ length: Math.max(0, count) }, () => normalizePublisherProfile({
-    nickname: `${NICKNAME_WORDS[randomInt(NICKNAME_WORDS.length)]}${NICKNAME_TAILS[randomInt(NICKNAME_TAILS.length)]}`,
-    bio: BIO_TEMPLATES[randomInt(BIO_TEMPLATES.length)],
-    signature: SIGNATURE_TEMPLATES[randomInt(SIGNATURE_TEMPLATES.length)],
-    gender: (["male", "female", "unknown"] as const)[randomInt(3)],
-  })).filter((item): item is PublisherProfile => item !== null)
+export function createLocalPublisherProfiles(
+  count: number,
+  accountHints?: string[],
+): PublisherProfile[] {
+  return Array.from({ length: Math.max(0, count) }, (_, index) => {
+    const hint = accountHints?.[index % accountHints.length]
+    return normalizePublisherProfile({
+      nickname: hint
+        ? buildNicknameFromUsername(hint)
+        : `${NICKNAME_WORDS[randomInt(NICKNAME_WORDS.length)]}${NICKNAME_TAILS[randomInt(NICKNAME_TAILS.length)]}`,
+      bio: BIO_TEMPLATES[randomInt(BIO_TEMPLATES.length)],
+      signature: SIGNATURE_TEMPLATES[randomInt(SIGNATURE_TEMPLATES.length)],
+      gender: (["male", "female", "unknown"] as const)[randomInt(3)],
+    })
+  }).filter((item): item is PublisherProfile => item !== null)
 }
 
 export function buildPublisherUsername(nickname: string, suffix?: number) {
@@ -187,7 +235,7 @@ async function generateAiPublisherProfiles(
     })
 
     const accountHint = accountHints?.length
-      ? `请参考以下账号的语感或主题来生成资料，但不要在昵称、简介或签名里原样写出账号：${accountHints.join("、")}`
+      ? `昵称要结合对应账号：保留账号里可识别的字母片段，或按账号的语感延伸成自然称呼，不要机械照搬完整账号，也不要所有人都用同一种套路。账号按顺序为：${accountHints.join("、")}`
       : null
 
     const { text } = await runAiTask({
@@ -199,6 +247,7 @@ async function generateAiPublisherProfiles(
           role: "system",
           content: [
             "你是论坛会员资料撰写助手。请为普通注册会员生成自然、多样、可信的个人资料。",
+            "昵称要像真人自己起的，灵活多变；如果提供了账号，昵称应能看出与账号的关联，但不能生硬套用固定词库。",
             `每次输出恰好 ${count} 条，只输出 JSON 数组，不要解释、标题或代码块。`,
             `每条形如 {"nickname":"...","bio":"...","signature":"...","gender":"male|female|unknown"}。`,
             "昵称 2-12 个字符且不含空格；bio 20-120 字；signature 4-40 字；不要写邮箱、电话、网址。",
@@ -224,13 +273,19 @@ async function generateAiPublisherProfiles(
 }
 
 function uniqueNickname(nickname: string, used: Set<string>) {
+  const suffixes = [...NICKNAME_TAILS, ...NICKNAME_INTERESTS.map((value) => `的${value}`)]
   let candidate = nickname
-  let index = 2
-  while (used.has(candidate.toLowerCase())) {
-    candidate = `${nickname.slice(0, 17)}${index}`.slice(0, 20)
+  let index = 0
+
+  while (used.has(candidate.toLocaleLowerCase())) {
+    const suffix = suffixes[index % suffixes.length] ?? ""
+    const numeric = index >= suffixes.length ? String(Math.floor(index / suffixes.length) + 2) : ""
+    const maxBaseLength = Math.max(1, 20 - suffix.length - numeric.length)
+    candidate = `${nickname.slice(0, maxBaseLength)}${suffix}${numeric}`.slice(0, 20)
     index += 1
   }
-  used.add(candidate.toLowerCase())
+
+  used.add(candidate.toLocaleLowerCase())
   return candidate
 }
 
@@ -238,13 +293,16 @@ async function createPublisherProfiles(
   count: number,
   accountHints?: string[],
 ): Promise<PublisherProfile[]> {
-  const localProfiles = createLocalPublisherProfiles(count)
+  const localProfiles = createLocalPublisherProfiles(count, accountHints)
   const aiProfiles = await generateAiPublisherProfiles(count, accountHints)
   const usedNicknames = new Set<string>()
 
   return Array.from({ length: count }, (_, index) => {
+    const hint = accountHints?.[index % accountHints.length]
     const profile = aiProfiles[index] ?? localProfiles[index] ?? {
-      nickname: `${NICKNAME_WORDS[randomInt(NICKNAME_WORDS.length)]}${NICKNAME_TAILS[randomInt(NICKNAME_TAILS.length)]}`,
+      nickname: hint
+        ? buildNicknameFromUsername(hint)
+        : `${NICKNAME_WORDS[randomInt(NICKNAME_WORDS.length)]}${NICKNAME_TAILS[randomInt(NICKNAME_TAILS.length)]}`,
       bio: BIO_TEMPLATES[randomInt(BIO_TEMPLATES.length)],
       signature: SIGNATURE_TEMPLATES[randomInt(SIGNATURE_TEMPLATES.length)],
       gender: "unknown" as const,
@@ -298,13 +356,7 @@ async function createVirtualUsersWithLock(count: number, onlyIfPoolLow: boolean)
       }
       takenUsernames.add(username)
 
-      let nickname = profile.nickname
-      let nicknameSuffix = 2
-      while (takenNicknames.has(nickname.toLowerCase())) {
-        nickname = `${profile.nickname.slice(0, 17)}${nicknameSuffix}`.slice(0, 20)
-        nicknameSuffix += 1
-      }
-      takenNicknames.add(nickname.toLowerCase())
+      const nickname = uniqueNickname(profile.nickname, takenNicknames)
 
       const createdAt = new Date(now - randomInt(1, 90) * 86_400_000 - randomInt(0, 86_399) * 1000)
       const lastLoginAt = new Date(createdAt.getTime() + randomInt(0, Math.max(0, now - createdAt.getTime())))
@@ -397,13 +449,7 @@ export async function createVirtualPublisherAccountsFromUsernames(
         gender: "unknown" as const,
       }
 
-      let nickname = profile.nickname
-      let nicknameSuffix = 2
-      while (takenNicknames.has(nickname.toLocaleLowerCase())) {
-        nickname = `${profile.nickname.slice(0, 17)}${nicknameSuffix}`.slice(0, 20)
-        nicknameSuffix += 1
-      }
-      takenNicknames.add(nickname.toLocaleLowerCase())
+      const nickname = uniqueNickname(profile.nickname, takenNicknames)
 
       const createdAt = new Date(now - randomInt(1, 90) * 86_400_000 - randomInt(0, 86_399) * 1000)
       const lastLoginAt = new Date(createdAt.getTime() + randomInt(0, Math.max(0, now - createdAt.getTime())))

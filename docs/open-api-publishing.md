@@ -107,7 +107,8 @@ local realistic-profile generator is used. Accounts carry the internal
 login. The admin page can generate batches of 5, 20, 50, or 100. It can also
 import up to 100 supplied usernames at once: each username is stored exactly as
 provided, with no case, whitespace, prefix, or suffix changes; AI generates the
-remaining profile fields from that username; usernames that already exist (case
+remaining profile fields from that username, with nicknames derived from the
+account instead of generic preset pairs; usernames that already exist (case
 insensitively) or that are invalid are skipped and reported. If fewer than
 five available accounts remain, a publishing request refills the pool to at
 least 50 before selecting a random author. Batch comment requests refill the
