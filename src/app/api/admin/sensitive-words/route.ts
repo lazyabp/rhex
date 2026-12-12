@@ -1,7 +1,7 @@
 import { prisma } from "@/db/client"
 import { writeAdminLog } from "@/lib/admin"
 import { apiError, apiSuccess, createAdminRouteHandler, readJsonBody, requireStringField } from "@/lib/api-route"
-import { invalidateSensitiveWordRulesCache, normalizeSensitiveActionType, normalizeSensitiveMatchType } from "@/lib/content-safety"
+import { invalidateSensitiveWordRulesCache, normalizeSensitiveActionType, normalizeSensitiveMatchType, validateSensitivePattern } from "@/lib/content-safety"
 import { getRequestIp } from "@/lib/request-ip"
 
 export const POST = createAdminRouteHandler(async ({ request, adminUser }) => {
@@ -21,6 +21,13 @@ export const POST = createAdminRouteHandler(async ({ request, adminUser }) => {
 
   if (uniqueWords.length === 0) {
     apiError(400, "敏感词不能为空")
+  }
+
+  for (const word of uniqueWords) {
+    const validationError = validateSensitivePattern(word, matchType)
+    if (validationError) {
+      apiError(400, `规则“${word}”${validationError}`)
+    }
   }
 
   const existingWords = await prisma.sensitiveWord.findMany({
@@ -82,6 +89,57 @@ export const PUT = createAdminRouteHandler(async ({ request, adminUser }) => {
 }, {
   errorMessage: "更新敏感词规则失败",
   logPrefix: "[api/admin/sensitive-words:PUT] unexpected error",
+  unauthorizedMessage: "无权执行后台操作",
+  permission: "admin.operations.manage",
+})
+
+export const PATCH = createAdminRouteHandler(async ({ request, adminUser }) => {
+  const requestIp = getRequestIp(request)
+  const body = await readJsonBody(request)
+  const id = requireStringField(body, "id", "缺少规则ID")
+  const existing = await prisma.sensitiveWord.findUnique({ where: { id } })
+
+  if (!existing) {
+    apiError(404, "规则不存在或已被删除")
+  }
+
+  const word = body.word === undefined
+    ? existing.word
+    : requireStringField(body, "word", "敏感词不能为空")
+  const matchType = body.matchType === undefined
+    ? normalizeSensitiveMatchType(existing.matchType)
+    : normalizeSensitiveMatchType(String(body.matchType).trim().toUpperCase())
+  const actionType = body.actionType === undefined
+    ? normalizeSensitiveActionType(existing.actionType)
+    : normalizeSensitiveActionType(String(body.actionType).trim().toUpperCase())
+  const status = body.status === undefined ? existing.status : Boolean(body.status)
+
+  const validationError = validateSensitivePattern(word, matchType)
+  if (validationError) {
+    apiError(400, validationError)
+  }
+
+  if (word !== existing.word) {
+    const duplicate = await prisma.sensitiveWord.findFirst({
+      where: { word, id: { not: id } },
+      select: { id: true },
+    })
+    if (duplicate) {
+      apiError(409, "该敏感词规则已存在")
+    }
+  }
+
+  await prisma.sensitiveWord.update({
+    where: { id },
+    data: { word, matchType, actionType, status },
+  })
+  invalidateSensitiveWordRulesCache()
+  await writeAdminLog(adminUser.id, "sensitiveWord.update", "CONFIG", id, `更新敏感词规则“${word}”`, requestIp)
+
+  return apiSuccess(undefined, "规则已更新")
+}, {
+  errorMessage: "更新敏感词规则失败",
+  logPrefix: "[api/admin/sensitive-words:PATCH] unexpected error",
   unauthorizedMessage: "无权执行后台操作",
   permission: "admin.operations.manage",
 })

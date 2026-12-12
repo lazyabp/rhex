@@ -48,6 +48,8 @@ export interface SensitiveHit {
   word: string
   matchType: SensitiveMatchType
   actionType: SensitiveActionType
+  matchedTexts: string[]
+  matchCount: number
 }
 
 export interface SensitiveScanResult {
@@ -107,6 +109,44 @@ function buildMatcher(rule: SensitiveWordRule) {
   }
 
   return new RegExp(escapeRegExp(rule.word), "giu")
+}
+
+export function validateSensitivePattern(word: string, matchType: SensitiveMatchType): string | null {
+  if (!word.trim()) {
+    return "敏感词不能为空"
+  }
+
+  if (matchType !== "REGEX") {
+    return null
+  }
+
+  try {
+    new RegExp(word, "giu")
+    return null
+  } catch (error) {
+    const detail = error instanceof Error
+      ? error.message.replace(/^Invalid regular expression:.*?: /, "")
+      : String(error)
+    return `正则表达式无效：${detail}`
+  }
+}
+
+const MAX_MATCHED_TEXTS = 5
+
+function collectMatchedTexts(matcher: RegExp, text: string) {
+  const flags = matcher.flags.includes("g") ? matcher.flags : `${matcher.flags}g`
+  const globalMatcher = new RegExp(matcher.source, flags)
+  const matchedTexts: string[] = []
+  let matchCount = 0
+
+  for (const match of text.matchAll(globalMatcher)) {
+    matchCount += 1
+    if (matchedTexts.length < MAX_MATCHED_TEXTS) {
+      matchedTexts.push(match[0])
+    }
+  }
+
+  return { matchedTexts, matchCount }
 }
 
 function compileSensitiveWordRules(rules: Awaited<ReturnType<typeof findActiveSensitiveWords>>): CompiledSensitiveWordRule[] {
@@ -183,7 +223,10 @@ export async function scanSensitiveText(
       continue
     }
 
-    if (!rule.matcher.test(text)) {
+    // 带 g 标志的正则会保留 lastIndex，复用缓存规则前必须重置，否则会隔次漏判。
+    rule.matcher.lastIndex = 0
+    const { matchedTexts, matchCount } = collectMatchedTexts(rule.matcher, text)
+    if (matchCount === 0) {
       continue
     }
 
@@ -192,9 +235,12 @@ export async function scanSensitiveText(
       word: rule.word,
       matchType: rule.matchType,
       actionType: rule.actionType,
+      matchedTexts,
+      matchCount,
     })
 
     if (rule.actionType === "REPLACE") {
+      rule.matcher.lastIndex = 0
       sanitizedText = sanitizedText.replace(rule.matcher, DEFAULT_REPLACEMENT)
     }
   }
