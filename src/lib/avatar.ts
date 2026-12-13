@@ -50,7 +50,7 @@ export function createGeneratedAvatarDataUrl(name: string) {
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`
 }
 
-const DICEBEAR_AVATAR_BASE_URL = "https://api.dicebear.com/9.x/pixel-art/svg"
+const DICEBEAR_AVATAR_BASE_URL = "https://api.dicebear.com/10.x/adventurer-neutral/svg"
 
 export function getGeneratedAvatarUrl(name: string) {
   const seed = name.trim() || "U"
