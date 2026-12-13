@@ -575,7 +575,7 @@
   .markdown-body:not(.markdown-body--image-only) p:has(> img:only-child),
   .markdown-body:not(.markdown-body--image-only) p:has(> a:only-child > img:only-child) {
     display: inline-flex;
-    max-width: min(100%, 20em);
+    /* max-width: min(100%, 20em); */
     margin: 0.75rem 0.75rem 0.75rem 0;
     vertical-align: top;
     line-height: 1;
