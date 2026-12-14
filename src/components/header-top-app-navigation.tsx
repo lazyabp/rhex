@@ -62,7 +62,7 @@ function matchesHrefSearchParams(
   return true
 }
 
-function isActiveHref(
+export function isActiveHref(
   pathname: string,
   searchParams: Pick<URLSearchParams, "getAll" | "keys">,
   href: string,

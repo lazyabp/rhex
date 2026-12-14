@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { CheckCircle2, ChevronLeft, ChevronRight, Compass, Grid2x2, PenSquare, Search } from "lucide-react"
-import { Suspense, useEffect, useMemo, useState } from "react"
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 
 import { LevelIcon } from "@/components/level-icon"
 import { useCurrentUser } from "@/components/current-user-provider"
@@ -25,6 +25,12 @@ interface MobileHeaderQuickActionsProps {
   search?: SiteSearchSettings
   zones: SiteZoneItem[]
   boards: SiteBoardItem[]
+  hideTriggers?: boolean
+  hideTriggersWhenLoggedIn?: boolean
+  navOpen?: boolean
+  onNavOpenChange?: (open: boolean) => void
+  searchOpen?: boolean
+  onSearchOpenChange?: (open: boolean) => void
 }
 
 type MobileHeaderPanelView = "main" | "nodes"
@@ -42,6 +48,12 @@ export function MobileHeaderQuickActions({
   },
   zones,
   boards,
+  hideTriggers = false,
+  hideTriggersWhenLoggedIn = false,
+  navOpen: navOpenProp,
+  onNavOpenChange,
+  searchOpen: searchOpenProp,
+  onSearchOpenChange,
 }: MobileHeaderQuickActionsProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -49,12 +61,28 @@ export function MobileHeaderQuickActions({
   const { user, surface, refresh } = useCurrentUser()
   const isLoggedIn = Boolean(user)
   const initialCheckedInToday = surface?.checkedInToday ?? false
-  const [navOpen, setNavOpen] = useState(false)
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [internalNavOpen, setInternalNavOpen] = useState(false)
+  const [internalSearchOpen, setInternalSearchOpen] = useState(false)
+  const navOpen = navOpenProp ?? internalNavOpen
+  const searchOpen = searchOpenProp ?? internalSearchOpen
   const [view, setView] = useState<MobileHeaderPanelView>("main")
   const [checkedInToday, setCheckedInToday] = useState(initialCheckedInToday)
   const [loading, setLoading] = useState(false)
   const [keyword, setKeyword] = useState("")
+
+  const setNavOpen = useCallback((nextOpen: boolean) => {
+    if (navOpenProp === undefined) {
+      setInternalNavOpen(nextOpen)
+    }
+    onNavOpenChange?.(nextOpen)
+  }, [navOpenProp, onNavOpenChange])
+
+  const setSearchOpen = useCallback((nextOpen: boolean) => {
+    if (searchOpenProp === undefined) {
+      setInternalSearchOpen(nextOpen)
+    }
+    onSearchOpenChange?.(nextOpen)
+  }, [searchOpenProp, onSearchOpenChange])
 
   const zoneMap = useMemo(() => new Map(zones.map((zone) => [zone.id, zone])), [zones])
   const currentSearch = searchParams.toString()
@@ -110,7 +138,7 @@ export function MobileHeaderQuickActions({
       setNavOpen(false)
       setSearchOpen(false)
     })
-  }, [pathname])
+  }, [pathname, setNavOpen, setSearchOpen])
 
   const visibleAppLinks = useMemo(() => appLinks.filter((item) => item.href !== "/write"), [appLinks])
 
@@ -185,40 +213,42 @@ export function MobileHeaderQuickActions({
 
   return (
     <>
-      <div className="flex items-center gap-1 sm:hidden">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="relative size-8 rounded-md"
-          onClick={() => {
-            setSearchOpen(false)
-            setNavOpen(true)
-          }}
-          aria-label="打开移动导航"
-          title="打开移动导航"
-        >
-          <Grid2x2 className="h-4 w-4" />
-          {isLoggedIn && !checkedInToday ? (
-            <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-500" />
-          ) : null}
-        </Button>
+      {!hideTriggers && !(hideTriggersWhenLoggedIn && isLoggedIn) ? (
+        <div className="flex items-center gap-1 sm:hidden">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="relative size-8 rounded-md"
+            onClick={() => {
+              setSearchOpen(false)
+              setNavOpen(true)
+            }}
+            aria-label="打开移动导航"
+            title="打开移动导航"
+          >
+            <Grid2x2 className="h-4 w-4" />
+            {isLoggedIn && !checkedInToday ? (
+              <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-500" />
+            ) : null}
+          </Button>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-8 rounded-md"
-          onClick={() => {
-            setNavOpen(false)
-            setSearchOpen(true)
-          }}
-          aria-label="打开搜索"
-          title="打开搜索"
-        >
-          <Search className="h-4 w-4" />
-        </Button>
-      </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8 rounded-md"
+            onClick={() => {
+              setNavOpen(false)
+              setSearchOpen(true)
+            }}
+            aria-label="打开搜索"
+            title="打开搜索"
+          >
+            <Search className="h-4 w-4" />
+          </Button>
+        </div>
+      ) : null}
 
       <Modal
         open={navOpen}

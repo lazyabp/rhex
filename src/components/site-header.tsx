@@ -3,6 +3,7 @@ import Link from "next/link"
 import { Suspense } from "react"
 
 import { HeaderUserActions } from "@/components/header-user-actions"
+import { HeaderMobileMoreMenu } from "@/components/header-mobile-more-menu"
 import { HeaderTelegramContact } from "@/components/header-telegram-contact"
 import { ChineseVariantToggle } from "@/components/chinese-variant-toggle"
 import { HeaderTopAppNavigation } from "@/components/header-top-app-navigation"
@@ -78,6 +79,7 @@ export async function SiteHeader() {
                     search={settings.search}
                     zones={zones}
                     boards={boards}
+                    hideTriggersWhenLoggedIn
                   />
                 </Suspense>
               </div>
@@ -96,12 +98,29 @@ export async function SiteHeader() {
                 <Suspense fallback={null}>
                   <HeaderTopAppNavigation links={settings.topHeaderAppLinks} />
                 </Suspense>
-                <ChineseVariantToggle />
-                <ThemeToggle />
+                <div className="hidden items-center gap-1.5 sm:flex">
+                  <ChineseVariantToggle />
+                  <ThemeToggle />
+                </div>
+                <Suspense fallback={null}>
+                  <HeaderMobileMoreMenu
+                    appLinks={settings.topHeaderAppLinks}
+                    telegramContact={settings.telegramContact}
+                    quickActions={{
+                      checkInEnabled: settings.checkInEnabled,
+                      appLinks: settings.headerAppLinks,
+                      search: settings.search,
+                      zones,
+                      boards,
+                    }}
+                  />
+                </Suspense>
                 <Suspense fallback={null}>
                   <HeaderUserActions messageEnabled={settings.messageEnabled} />
                 </Suspense>
-                <HeaderTelegramContact contact={settings.telegramContact} />
+                <div className="hidden sm:flex">
+                  <HeaderTelegramContact contact={settings.telegramContact} />
+                </div>
               </div>
             </div>
           </div>
